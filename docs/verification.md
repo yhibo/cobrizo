@@ -43,6 +43,8 @@ cargo run --locked --example qr
 cargo run --locked --example qr_recovery
 cargo run --locked --example qr_refund
 cargo run --locked --example payment
+cargo run --locked --example checkout_pro
+cargo run --locked --example webhook
 cargo build --locked --release --examples
 cargo bench --locked --bench offline
 ```

@@ -1,0 +1,51 @@
+[English](checkout-pro.md) · **Español** · [README en español](../README.es.md) · [README](../README.md)
+
+# Creá una preferencia de Mercado Pago Checkout Pro en Rust
+
+Usá `client.preference().create(&request, &key).await?` para crear una preferencia por cada compra. Guardá el `id` que recibís junto con la venta. El frontend lo usa para abrir Checkout Pro. **La confirmación del pago es un paso aparte.**
+
+Esta guía cubre la [API de preferencias](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/create-preference/post) en Argentina con Cobrizo, un SDK de servidor no oficial.
+
+## Probá el ejemplo local
+
+Con los [requisitos de compilación](../README.es.md) instalados, ejecutá el [ejemplo completo en Rust](../examples/checkout_pro.rs) desde la raíz del repositorio.
+
+```sh
+cargo run --locked --example checkout_pro
+```
+
+Si la prueba sale bien, vas a ver `Verified a local Checkout Pro preference in ARS.`
+
+El ejemplo comprueba el JSON de dos cuadernos de ARS 1.250,50 cada uno. Envía un POST y un GET a un [simulador HTTP local](../examples/support/server.rs) y compara el ID, la referencia de la venta y los artículos. No necesitás cuenta ni credenciales. El ejemplo no se conecta a Mercado Pago ni prueba un pago del comprador.
+
+## Armá la solicitud en el servidor
+
+Usá los precios de tu catálogo. Antes de enviar la solicitud, verificá el ID del artículo, el título, la cantidad positiva, la moneda y el precio. Los [modelos de Rust](../src/preference/models.rs) permiten omitir campos, así que serializar el JSON por sí solo no garantiza que se cumplan las reglas del producto.
+
+```rust
+let unit_price: NumberAmount = "1250.50".parse()?;
+let item = Items {
+    id: Some("NOTE-A5".parse()?),
+    title: Some("A5 notebook".into()),
+    quantity: Some(2),
+    currency_id: Some("ARS".parse()?),
+    unit_price: Some(unit_price),
+    ..Items::default()
+};
+let request = Create {
+    external_reference: Some("demo-42".into()),
+    items: Some(vec![item]),
+    ..Create::default()
+};
+```
+
+Este fragmento usa `cobrizo::NumberAmount` y `cobrizo::preference::{Create, Items}`. Al convertir el texto decimal con punto, conservás los centavos y obtenés el número JSON `1250.50`. Asignale a cada venta una `external_reference` única y sin datos personales.
+
+## Creá y consultá la preferencia y conciliá el pago
+
+El ejemplo usa `Client::loopback`. **`Client::new` apunta a la API compartida.** Antes de cualquier prueba externa, verificá por separado la aplicación, el vendedor de prueba y el entorno. Mantené el token de acceso en el servidor.
+
+1. **Antes del POST**, guardá la solicitud y una `IdempotencyKey` única para esa operación. Usá la clave fija del ejemplo solo en el simulador. Cobrizo envía la clave, pero no puede garantizar que la API de preferencias descarte solicitudes duplicadas.
+2. **Después de crear la preferencia**, pasale el ID que guardaste al [SDK del frontend](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/web-integration/add-frontend-sdk). Para volver a consultar la preferencia, usá `client.preference().get(&created.id).await?`.
+3. **Si perdés la respuesta**, usá [`search`](../src/preference.rs) con [`external_reference`](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/search-preferences/get) y el mismo vendedor. Revisá todas las páginas y consultá por ID cada posible coincidencia. Si quedan dudas, dejá la operación pendiente. Evitá repetir el POST a ciegas.
+4. **Antes de entregar la compra**, recordá que las [URLs de retorno](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/configure-back-urls) solo sirven para navegar. Verificá las [notificaciones de pago](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/payment-notifications) y [consultá el pago](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/get-payment/get) con `client.payment().get(&payment_id).await?`. Acá usá el **ID del pago**. Compará el vendedor, la referencia de la venta, la moneda y el importe. Comprobá la aprobación y las devoluciones. Dejá pendientes los casos sin resolver y [evitá procesar dos veces una notificación](notifications.md).

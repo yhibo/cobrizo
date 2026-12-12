@@ -1,6 +1,12 @@
-# Webhook verification and reconciliation
+# Verify Mercado Pago webhook signatures in Rust with Cobrizo
 
 A valid v1 signature authenticates a small manifest. The JSON body, topic, environment, seller, amount and payment status are outside it. **Confirm the resource with an authenticated API read before acting.**
+
+## How do I test a webhook without a server?
+
+Run the [offline example](../examples/webhook.rs) with `cargo run --locked --example webhook`. It verifies an independently signed synthetic manifest with a fixed clock and rejects the same signature after the query ID changes. The public vector and simulated timestamp belong only in tests. For live deliveries use `Delivery::verify` with the application's own signing key and a trusted clock.
+
+The [Rust implementation](../src/webhook.rs) and [regressions](../tests/webhook.rs) cover duplicate inputs, invalid signatures, timestamp handling and binding the event to an expected resource. Use `cargo test --locked --test webhook` to reproduce them. The [local QR example](../examples/qr.rs) separately demonstrates reading an order.
 
 ## Handling a delivery
 

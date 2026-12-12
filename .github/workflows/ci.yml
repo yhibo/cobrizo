@@ -39,6 +39,8 @@ jobs:
           cargo test --frozen --all-features
           cargo run --frozen --example qr
           cargo run --frozen --example payment
+          cargo run --frozen --example checkout_pro
+          cargo run --frozen --example webhook
       - name: Check style and API documentation
         if: matrix.rust == 'stable'
         run: |
