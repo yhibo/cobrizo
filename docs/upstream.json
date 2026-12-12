@@ -1,0 +1,3901 @@
+{
+  "upstream": {
+    "version": "3.7.0",
+    "commit": "5215c03d77573ca6ae746ced6a3faab48ad299a3",
+    "published": "2026-12-04T14:14:08.825Z",
+    "integrity": "sha512-yFXBDGqZKGV3spYyXppi38WV5AlD1tDFB5gHO1bfj+BvUstDiBwGr0S6U8rc5ewtvkhgwMkOh1A0Bg/oYvpEsQ==",
+    "tarball": "https://registry.npmjs.org/mercadopago/-/mercadopago-3.7.0.tgz",
+    "files": 399
+  },
+  "exports": [
+    "MercadoPagoConfig",
+    "CardToken",
+    "CustomerCard",
+    "Customer",
+    "AdvancedPayment",
+    "Chargeback",
+    "DisbursementRefund",
+    "Invoice",
+    "IdentificationType",
+    "PaymentRefund",
+    "PaymentMethod",
+    "Payment",
+    "PreApproval",
+    "PreApprovalPlan",
+    "Point",
+    "Preference",
+    "OAuth",
+    "MerchantOrder",
+    "User",
+    "Order",
+    "MercadoPagoError",
+    "MPBadRequestError",
+    "MPAuthenticationError",
+    "MPPaymentError",
+    "MPForbiddenError",
+    "MPNotFoundError",
+    "MPIdempotencyError",
+    "MPValidationError",
+    "MPResourceLockedError",
+    "MPDependencyError",
+    "MPRateLimitError",
+    "MPServerError",
+    "MPConnectionError",
+    "buildError",
+    "WebhookSignatureValidator",
+    "InvalidWebhookSignatureError",
+    "SignatureFailureReason",
+    "default"
+  ],
+  "typeExports": [
+    "ValidateOptions"
+  ],
+  "clients": [
+    "CardToken",
+    "CustomerCard",
+    "Customer",
+    "AdvancedPayment",
+    "Chargeback",
+    "DisbursementRefund",
+    "Invoice",
+    "IdentificationType",
+    "PaymentRefund",
+    "PaymentMethod",
+    "Payment",
+    "PreApproval",
+    "PreApprovalPlan",
+    "Point",
+    "Preference",
+    "OAuth",
+    "MerchantOrder",
+    "User",
+    "Order"
+  ],
+  "config": {
+    "options": [
+      "timeout",
+      "idempotencyKey",
+      "platformId",
+      "integratorId",
+      "corporationId",
+      "meliSessionId",
+      "expandResponseNodes",
+      "cardValidation",
+      "testToken",
+      "maxRetries",
+      "retryOn",
+      "initialDelay",
+      "maxDelay",
+      "jitter",
+      "onRetry"
+    ],
+    "headers": {
+      "AUTHORIZATION": "Authorization",
+      "CONTENT_TYPE": "Content-Type",
+      "USER_AGENT": "User-Agent",
+      "IDEMPOTENCY_KEY": "X-Idempotency-Key",
+      "PRODUCT_ID": "X-Product-Id",
+      "TRACKING_ID": "X-Tracking-Id",
+      "CORPORATION_ID": "X-Corporation-Id",
+      "INTEGRATOR_ID": "X-Integrator-Id",
+      "PLATFORM_ID": "X-Platform-Id",
+      "MELI_SESSION_ID": "X-Meli-Session-Id",
+      "EXPAND_RESPONDE_NODES": "X-Expand-Responde-Nodes",
+      "CARD_VALIDATION": "X-Card-Validation",
+      "TEST_TOKEN": "X-Test-Token"
+    },
+    "defaults": {
+      "timeout": 60000,
+      "maxRetries": 3,
+      "retryOn": [
+        429,
+        500,
+        502,
+        503,
+        504
+      ],
+      "initialDelay": 1000,
+      "maxDelay": 30000,
+      "jitter": false
+    }
+  },
+  "errors": {
+    "400": "MPBadRequestError",
+    "401": "MPAuthenticationError",
+    "402": "MPPaymentError",
+    "403": "MPForbiddenError",
+    "404": "MPNotFoundError",
+    "409": "MPIdempotencyError",
+    "418": "MercadoPagoError",
+    "422": "MPValidationError",
+    "423": "MPResourceLockedError",
+    "424": "MPDependencyError",
+    "429": "MPRateLimitError",
+    "500": "MPServerError",
+    "503": "MPServerError",
+    ">=500": "MPServerError",
+    "other": "MercadoPagoError",
+    "network": "MPConnectionError"
+  },
+  "signatureFailures": [
+    "MissingSignatureHeader",
+    "MalformedSignatureHeader",
+    "MissingTimestamp",
+    "MissingHash",
+    "SignatureMismatch",
+    "TimestampOutOfTolerance"
+  ],
+  "operations": [
+    {
+      "id": "CardToken.create",
+      "method": "POST",
+      "path": "/v1/card_tokens",
+      "input": "CardTokenCreateData",
+      "output": "Promise<CardTokenResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/cardToken/create/create.spec.ts#L9",
+        "e2e/cardToken/create.spec.ts#L7"
+      ]
+    },
+    {
+      "id": "CardToken.get",
+      "method": "GET",
+      "path": "/v1/card_tokens/{id}",
+      "input": "CardTokenGetData",
+      "output": "Promise<CardTokenResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/cardToken/get/get.spec.ts#L8"
+      ]
+    },
+    {
+      "id": "CustomerCard.create",
+      "method": "POST",
+      "path": "/v1/customers/{customerId}/cards",
+      "input": "CustomerCardCreateData",
+      "output": "Promise<CustomerCardResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/customerCard/create/create.spec.ts#L9",
+        "e2e/customerCard/create.spec.ts#L7"
+      ]
+    },
+    {
+      "id": "CustomerCard.get",
+      "method": "GET",
+      "path": "/v1/customers/{customerId}/cards/{cardId}",
+      "input": "CustomerCardGetRemoveData",
+      "output": "Promise<CustomerCardResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/customerCard/get/get.spec.ts#L9",
+        "e2e/customerCard/get.spec.ts#L7"
+      ]
+    },
+    {
+      "id": "CustomerCard.remove",
+      "method": "DELETE",
+      "path": "/v1/customers/{customerId}/cards/{cardId}",
+      "input": "CustomerCardGetRemoveData",
+      "output": "Promise<CustomerCardResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/customerCard/remove/remove.spec.ts#L9",
+        "e2e/customerCard/remove.spec.ts#L7"
+      ]
+    },
+    {
+      "id": "CustomerCard.update",
+      "method": "PUT",
+      "path": "/v1/customers/{customerId}/cards/{cardId}",
+      "input": "CustomerCardUpdateData",
+      "output": "Promise<CustomerCardResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/customerCard/update/update.spec.ts#L9",
+        "e2e/customerCard/update.spec.ts#L7"
+      ]
+    },
+    {
+      "id": "CustomerCard.list",
+      "method": "GET",
+      "path": "/v1/customers/{customerId}/cards",
+      "input": "CustomerCardListData",
+      "output": "Promise<CustomerCardResponse[]>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/customerCard/list/list.spec.ts#L9",
+        "e2e/customerCard/list.spec.ts#L7"
+      ]
+    },
+    {
+      "id": "Customer.create",
+      "method": "POST",
+      "path": "/v1/customers",
+      "input": "CustomerCreateData",
+      "output": "Promise<CustomerResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/customer/create/create.spec.ts#L9",
+        "e2e/customer/create.spec.ts#L6"
+      ]
+    },
+    {
+      "id": "Customer.get",
+      "method": "GET",
+      "path": "/v1/customers/{customerId}",
+      "input": "CustomerGetRemoveData",
+      "output": "Promise<CustomerResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/customer/get/get.spec.ts#L9",
+        "src/clients/customer/get/get.spec.ts#L16",
+        "e2e/customer/get.spec.ts#L6"
+      ]
+    },
+    {
+      "id": "Customer.remove",
+      "method": "DELETE",
+      "path": "/v1/customers/{customerId}",
+      "input": "CustomerGetRemoveData",
+      "output": "Promise<CustomerResponse>",
+      "sites": [],
+      "tests": [
+        "src/clients/customer/remove/remove.spec.ts#L9",
+        "e2e/customer/remove.spec.ts#L6"
+      ]
+    },
+    {
+      "id": "Customer.update",
+      "method": "PUT",
+      "path": "/v1/customers/{customerId}",
+      "input": "CustomerUpdateData",
+      "output": "Promise<CustomerResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/customer/update/update.spec.ts#L9",
+        "e2e/customer/update.spec.ts#L6"
+      ]
+    },
+    {
+      "id": "Customer.search",
+      "method": "GET",
+      "path": "/v1/customers/search",
+      "input": "CustomerSearchData",
+      "output": "Promise<CustomerSearchResultsPage>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/customer/search/search.spec.ts#L9",
+        "e2e/customer/search.spec.ts#L5"
+      ]
+    },
+    {
+      "id": "Customer.createCard",
+      "method": "POST",
+      "path": "/v1/customers/{customerId}/cards",
+      "input": "CustomerCardCreateData",
+      "output": "Promise<CustomerCardResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [],
+      "alias": "CustomerCard.create"
+    },
+    {
+      "id": "Customer.getCard",
+      "method": "GET",
+      "path": "/v1/customers/{customerId}/cards/{cardId}",
+      "input": "CustomerCardGetRemoveData",
+      "output": "Promise<CustomerCardResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [],
+      "alias": "CustomerCard.get"
+    },
+    {
+      "id": "Customer.removeCard",
+      "method": "DELETE",
+      "path": "/v1/customers/{customerId}/cards/{cardId}",
+      "input": "CustomerCardGetRemoveData",
+      "output": "Promise<CustomerCardResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [],
+      "alias": "CustomerCard.remove"
+    },
+    {
+      "id": "Customer.listCards",
+      "method": "GET",
+      "path": "/v1/customers/{customerId}/cards",
+      "input": "CustomerCardListData",
+      "output": "Promise<CustomerCardResponse[]>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [],
+      "alias": "CustomerCard.list"
+    },
+    {
+      "id": "Customer.searchAll",
+      "method": "GET",
+      "path": "/v1/customers/search",
+      "input": "CustomerSearchData",
+      "output": "AsyncIterable<CustomerResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/customer/searchAll/searchAll.spec.ts#L8",
+        "src/clients/customer/searchAll/searchAll.spec.ts#L16"
+      ],
+      "alias": "Customer.search"
+    },
+    {
+      "id": "AdvancedPayment.create",
+      "method": "POST",
+      "path": "/v1/advanced_payments",
+      "input": "AdvancedPaymentCreateData",
+      "output": "Promise<AdvancedPaymentResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/advancedPayment/create/create.spec.ts#L8"
+      ]
+    },
+    {
+      "id": "AdvancedPayment.get",
+      "method": "GET",
+      "path": "/v1/advanced_payments/{id}",
+      "input": "AdvancedPaymentGetData",
+      "output": "Promise<AdvancedPaymentResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/advancedPayment/get/get.spec.ts#L8"
+      ]
+    },
+    {
+      "id": "AdvancedPayment.search",
+      "method": "GET",
+      "path": "/v1/advanced_payments/search",
+      "input": "AdvancedPaymentSearchData",
+      "output": "Promise<AdvancedPaymentSearchResponse>",
+      "sites": [],
+      "tests": [
+        "src/clients/advancedPayment/search/search.spec.ts#L8"
+      ]
+    },
+    {
+      "id": "AdvancedPayment.update",
+      "method": "PUT",
+      "path": "/v1/advanced_payments/{id}",
+      "input": "AdvancedPaymentUpdateData",
+      "output": "Promise<AdvancedPaymentResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/advancedPayment/update/update.spec.ts#L8"
+      ]
+    },
+    {
+      "id": "AdvancedPayment.cancel",
+      "method": "PUT",
+      "path": "/v1/advanced_payments/{id}",
+      "input": "AdvancedPaymentCancelData",
+      "output": "Promise<AdvancedPaymentResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/advancedPayment/cancel/cancel.spec.ts#L8"
+      ]
+    },
+    {
+      "id": "AdvancedPayment.capture",
+      "method": "PUT",
+      "path": "/v1/advanced_payments/{id}",
+      "input": "AdvancedPaymentCaptureData",
+      "output": "Promise<AdvancedPaymentResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/advancedPayment/capture/capture.spec.ts#L8"
+      ]
+    },
+    {
+      "id": "AdvancedPayment.updateReleaseDate",
+      "method": "POST",
+      "path": "/v1/advanced_payments/{id}/disburses",
+      "input": "AdvancedPaymentUpdateReleaseDateData",
+      "output": "Promise<AdvancedPaymentResponse>",
+      "sites": [],
+      "tests": [
+        "src/clients/advancedPayment/updateReleaseDate/updateReleaseDate.spec.ts#L8"
+      ]
+    },
+    {
+      "id": "Chargeback.get",
+      "method": "GET",
+      "path": "/v1/chargebacks/{id}",
+      "input": "ChargebackGetData",
+      "output": "Promise<ChargebackResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/chargeback/get/get.spec.ts#L8"
+      ]
+    },
+    {
+      "id": "Chargeback.search",
+      "method": "GET",
+      "path": "/v1/chargebacks/search",
+      "input": "ChargebackSearchData",
+      "output": "Promise<ChargebackSearchResponse>",
+      "sites": [],
+      "tests": [
+        "src/clients/chargeback/search/search.spec.ts#L8"
+      ]
+    },
+    {
+      "id": "DisbursementRefund.listAll",
+      "method": "GET",
+      "path": "/v1/advanced_payments/{advancedPaymentId}/refunds",
+      "input": "DisbursementRefundListAllData",
+      "output": "Promise<DisbursementRefundListAllResponse>",
+      "sites": [],
+      "tests": [
+        "src/clients/disbursementRefund/listAll/listAll.spec.ts#L8"
+      ]
+    },
+    {
+      "id": "DisbursementRefund.createAll",
+      "method": "POST",
+      "path": "/v1/advanced_payments/{advancedPaymentId}/refunds",
+      "input": "DisbursementRefundCreateAllData",
+      "output": "Promise<DisbursementRefundResponse>",
+      "sites": [],
+      "tests": []
+    },
+    {
+      "id": "DisbursementRefund.create",
+      "method": "POST",
+      "path": "/v1/advanced_payments/{advancedPaymentId}/disbursements/{disbursementId}/refunds",
+      "input": "DisbursementRefundCreateData",
+      "output": "Promise<DisbursementRefundResponse>",
+      "sites": [],
+      "tests": [
+        "src/clients/disbursementRefund/create/create.spec.ts#L8"
+      ]
+    },
+    {
+      "id": "Invoice.get",
+      "method": "GET",
+      "path": "/authorized_payments/{id}",
+      "input": "InvoiceGetData",
+      "output": "Promise<InvoiceResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/invoice/get/get.spec.ts#L9"
+      ]
+    },
+    {
+      "id": "Invoice.search",
+      "method": "GET",
+      "path": "/authorized_payments/search",
+      "input": "InvoiceSearchData",
+      "output": "Promise<InvoiceSearchResponse>",
+      "sites": [],
+      "tests": [
+        "src/clients/invoice/search/search.spec.ts#L9"
+      ]
+    },
+    {
+      "id": "IdentificationType.list",
+      "method": "GET",
+      "path": "/v1/identification_types",
+      "input": "IdentificationTypeListData",
+      "output": "Promise<IdentificationTypeResponse[]>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/identificationType/list/list.spec.ts#L9",
+        "e2e/identificationType/list.spec.ts#L5"
+      ]
+    },
+    {
+      "id": "PaymentRefund.get",
+      "method": "GET",
+      "path": "/v1/payments/{payment_id}/refunds/{refund_id}",
+      "input": "PaymentRefundGetData",
+      "output": "Promise<RefundResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/paymentRefund/get/get.spec.ts#L11",
+        "e2e/paymentRefund/get.spec.ts#L9"
+      ]
+    },
+    {
+      "id": "PaymentRefund.create",
+      "method": "POST",
+      "path": "/v1/payments/{payment_id}/refunds",
+      "input": "PaymentRefundCreateData",
+      "output": "Promise<RefundResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/paymentRefund/create/create.spec.ts#L11",
+        "src/clients/paymentRefund/create/create.spec.ts#L38",
+        "e2e/paymentRefund/create.spec.ts#L8"
+      ]
+    },
+    {
+      "id": "PaymentRefund.total",
+      "method": "POST",
+      "path": "/v1/payments/{payment_id}/refunds",
+      "input": "PaymentRefundTotalData",
+      "output": "Promise<RefundResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/paymentRefund/total/refundTotal.spec.ts#L10",
+        "src/clients/paymentRefund/total/refundTotal.spec.ts#L34",
+        "e2e/paymentRefund/total.spec.ts#L9"
+      ],
+      "alias": "PaymentRefund.create"
+    },
+    {
+      "id": "PaymentRefund.list",
+      "method": "GET",
+      "path": "/v1/payments/{payment_id}/refunds/",
+      "input": "PaymentRefundListData",
+      "output": "Promise<Array<RefundResponse>>",
+      "sites": [],
+      "tests": [
+        "src/clients/paymentRefund/list/list.spec.ts#L11",
+        "e2e/paymentRefund/list.spec.ts#L9"
+      ]
+    },
+    {
+      "id": "PaymentMethod.get",
+      "method": "GET",
+      "path": "/v1/payment_methods",
+      "input": "{ requestOptions?: Options; }",
+      "output": "Promise<PaymentMethodResponse[]>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/paymentMethod/get/get.spec.ts#L9",
+        "e2e/paymentMethod/get.spec.ts#L5"
+      ]
+    },
+    {
+      "id": "Payment.search",
+      "method": "GET",
+      "path": "/v1/payments/search",
+      "input": "PaymentSearchData",
+      "output": "Promise<PaymentSearch>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/payment/search/search.spec.ts#L8",
+        "e2e/payment/search.spec.ts#L5",
+        "e2e/payment/search.spec.ts#L15"
+      ]
+    },
+    {
+      "id": "Payment.cancel",
+      "method": "PUT",
+      "path": "/v1/payments/{id}",
+      "input": "PaymentCancelData",
+      "output": "Promise<PaymentResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/payment/cancel/cancel.spec.ts#L8",
+        "e2e/payment/cancel.spec.ts#L6"
+      ]
+    },
+    {
+      "id": "Payment.capture",
+      "method": "PUT",
+      "path": "/v1/payments/{id}",
+      "input": "PaymentCaptureData",
+      "output": "Promise<PaymentResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/payment/capture/capture.spec.ts#L8",
+        "e2e/payment/capture.spec.ts#L7",
+        "e2e/payment/capture.spec.ts#L80"
+      ]
+    },
+    {
+      "id": "Payment.create",
+      "method": "POST",
+      "path": "/v1/payments",
+      "input": "PaymentCreateData",
+      "output": "Promise<PaymentResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/payment/create/create.spec.ts#L11",
+        "src/clients/payment/create/create.spec.ts#L38",
+        "src/clients/payment/create/create.spec.ts#L62",
+        "e2e/payment/create.spec.ts#L7",
+        "e2e/payment/create.spec.ts#L67"
+      ]
+    },
+    {
+      "id": "Payment.get",
+      "method": "GET",
+      "path": "/v1/payments/{id}",
+      "input": "PaymentGetData",
+      "output": "Promise<PaymentResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/payment/get/get.spec.ts#L8",
+        "e2e/payment/get.spec.ts#L7"
+      ]
+    },
+    {
+      "id": "Payment.update",
+      "method": "PUT",
+      "path": "/v1/payments/{id}",
+      "input": "PaymentUpdateData",
+      "output": "Promise<PaymentResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/payment/update/update.spec.ts#L8"
+      ]
+    },
+    {
+      "id": "Payment.searchAll",
+      "method": "GET",
+      "path": "/v1/payments/search",
+      "input": "PaymentSearchData",
+      "output": "AsyncIterable<PaymentSearchResult>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/payment/searchAll/searchAll.spec.ts#L8",
+        "src/clients/payment/searchAll/searchAll.spec.ts#L16"
+      ],
+      "alias": "Payment.search"
+    },
+    {
+      "id": "PreApproval.create",
+      "method": "POST",
+      "path": "/preapproval/",
+      "input": "PreApprovalCreateData",
+      "output": "Promise<PreApprovalResponse>",
+      "sites": [],
+      "tests": [
+        "src/clients/preApproval/create/create.spec.ts#L11",
+        "e2e/preApproval/create.spec.ts#L5"
+      ]
+    },
+    {
+      "id": "PreApproval.get",
+      "method": "GET",
+      "path": "/preapproval/{id}",
+      "input": "PreApprovalGetData",
+      "output": "Promise<PreApprovalResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/preApproval/get/get.spec.ts#L9",
+        "e2e/preApproval/get.spec.ts#L5"
+      ]
+    },
+    {
+      "id": "PreApproval.search",
+      "method": "GET",
+      "path": "/preapproval/search",
+      "input": "PreApprovalSearchData",
+      "output": "Promise<PreApprovalSearchResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/preApproval/search/search.spec.ts#L9",
+        "e2e/preApproval/search.spec.ts#L5"
+      ]
+    },
+    {
+      "id": "PreApproval.update",
+      "method": "PUT",
+      "path": "/preapproval/{id}",
+      "input": "PreApprovalUpdateData",
+      "output": "Promise<PreApprovalUpdateResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/preApproval/update/update.spec.ts#L11",
+        "e2e/preApproval/update.spec.ts#L5"
+      ]
+    },
+    {
+      "id": "PreApprovalPlan.create",
+      "method": "POST",
+      "path": "/preapproval_plan/",
+      "input": "PreApprovalPlanCreateData",
+      "output": "Promise<PreApprovalPlanResponse>",
+      "sites": [],
+      "tests": [
+        "src/clients/preApprovalPlan/create/create.spec.ts#L11",
+        "e2e/preApprovalPlan/create.spec.ts#L5"
+      ]
+    },
+    {
+      "id": "PreApprovalPlan.get",
+      "method": "GET",
+      "path": "/preapproval_plan/{preApprovalPlanId}",
+      "input": "PreApprovalPlanGetData",
+      "output": "Promise<PreApprovalPlanResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/preApprovalPlan/get/get.spec.ts#L9",
+        "e2e/preApprovalPlan/get.spec.ts#L5"
+      ]
+    },
+    {
+      "id": "PreApprovalPlan.update",
+      "method": "PUT",
+      "path": "/preapproval_plan/{id}",
+      "input": "UpdatePreApprovalPlanUpdateData",
+      "output": "Promise<PreApprovalPlanResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/preApprovalPlan/update/update.spec.ts#L11",
+        "e2e/preApprovalPlan/update.spec.ts#L5"
+      ]
+    },
+    {
+      "id": "PreApprovalPlan.search",
+      "method": "GET",
+      "path": "/preapproval_plan/search",
+      "input": "PreApprovalPlanSearchData",
+      "output": "Promise<PreApprovalPlanSearchResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/preApprovalPlan/search/search.spec.ts#L9",
+        "e2e/preApprovalPlan/search.spec.ts#L5"
+      ]
+    },
+    {
+      "id": "Point.createPaymentIntent",
+      "method": "POST",
+      "path": "/point/integration-api/devices/{device_id}/payment-intents",
+      "input": "PointCreatePaymentIntentData",
+      "output": "Promise<PaymentIntentResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/point/createPaymentIntent/createPaymentIntent.spec.ts#L11"
+      ]
+    },
+    {
+      "id": "Point.searchPaymentIntent",
+      "method": "GET",
+      "path": "/point/integration-api/payment-intents/{payment_intent_id}",
+      "input": "PointSearchPaymentIntentData",
+      "output": "Promise<PaymentIntentResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/point/searchPaymentIntent/searchPaymenyIntent.spec.ts#L9"
+      ]
+    },
+    {
+      "id": "Point.cancelPaymentIntent",
+      "method": "DELETE",
+      "path": "/point/integration-api/devices/{device_id}/payment-intents/{payment_intent_id}",
+      "input": "PointCancelPaymentIntentData",
+      "output": "Promise<CancelPaymentIntentResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/point/cancelPaymentIntent/cancelPaymentIntent.spec.ts#L9"
+      ]
+    },
+    {
+      "id": "Point.getPaymentIntentList",
+      "method": "GET",
+      "path": "/point/integration-api/payment-intents/events",
+      "input": "PointGetPaymentIntentListData",
+      "output": "Promise<GetPaymentIntentListResponse>",
+      "sites": [],
+      "tests": [
+        "src/clients/point/getPaymentIntentList/getPaymentIntentList.spec.ts#L11"
+      ]
+    },
+    {
+      "id": "Point.getPaymentIntentStatus",
+      "method": "GET",
+      "path": "/point/integration-api/payment-intents/{payment_intent_id}/events",
+      "input": "PointGetPaymentIntentStatusData",
+      "output": "Promise<PaymentIntentStatusResponse>",
+      "sites": [],
+      "tests": [
+        "src/clients/point/getPaymentIntentStatus/getPaymentIntentStatus.spec.ts#L9"
+      ]
+    },
+    {
+      "id": "Point.getDevices",
+      "method": "GET",
+      "path": "/point/integration-api/devices",
+      "input": "PointGetDevicesData",
+      "output": "Promise<GetDevicesResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/point/getDevices/getDevices.spec.ts#L9"
+      ]
+    },
+    {
+      "id": "Point.changeDeviceOperatingMode",
+      "method": "PATCH",
+      "path": "/point/integration-api/devices/{device_id}",
+      "input": "PointChangeDeviceOperatingModeData",
+      "output": "Promise<ChangeDeviceOperatingModeResponse>",
+      "sites": [],
+      "tests": [
+        "src/clients/point/changeDeviceOperatingMode/changeDeviceOperatingMode.spec.ts#L9"
+      ]
+    },
+    {
+      "id": "Preference.get",
+      "method": "GET",
+      "path": "/checkout/preferences/{preferenceId}",
+      "input": "PreferenceGetData",
+      "output": "Promise<PreferenceResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/preference/get/get.spec.ts#L9",
+        "e2e/preference/get.spec.ts#L6"
+      ]
+    },
+    {
+      "id": "Preference.create",
+      "method": "POST",
+      "path": "/checkout/preferences/",
+      "input": "PreferenceCreateData",
+      "output": "Promise<PreferenceResponse>",
+      "sites": [],
+      "tests": [
+        "src/clients/preference/create/create.spec.ts#L12",
+        "e2e/preference/create.spec.ts#L6"
+      ]
+    },
+    {
+      "id": "Preference.update",
+      "method": "PUT",
+      "path": "/checkout/preferences/{id}",
+      "input": "PreferenceUpdateData",
+      "output": "Promise<PreferenceResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/preference/update/update.spec.ts#L11",
+        "e2e/preference/update.spec.ts#L7"
+      ]
+    },
+    {
+      "id": "Preference.search",
+      "method": "GET",
+      "path": "/checkout/preferences/search",
+      "input": "PreferenceSearchData",
+      "output": "Promise<PreferenceSearchResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/preference/search/search.spec.ts#L9",
+        "e2e/preference/search.spec.ts#L5"
+      ]
+    },
+    {
+      "id": "OAuth.create",
+      "method": "POST",
+      "path": "/oauth/token",
+      "input": "OAuthCreateData",
+      "output": "Promise<OAuthResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/oAuth/create/create.spec.ts#L10"
+      ]
+    },
+    {
+      "id": "OAuth.refresh",
+      "method": "POST",
+      "path": "/oauth/token",
+      "input": "OAuthRefreshData",
+      "output": "Promise<OAuthResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/oAuth/refresh/refresh.spec.ts#L11"
+      ]
+    },
+    {
+      "id": "OAuth.getAuthorizationURL",
+      "method": "LOCAL",
+      "path": "https://auth.mercadopago.com/authorization",
+      "input": "OAuthGetAuthorizationURLData",
+      "output": "string",
+      "sites": [],
+      "tests": [
+        "src/clients/oAuth/getAuthorizationURL/getAuthorizationURL.spec.ts#L4"
+      ]
+    },
+    {
+      "id": "MerchantOrder.create",
+      "method": "POST",
+      "path": "/merchant_orders",
+      "input": "MerchantOrderCreateData",
+      "output": "Promise<MerchantOrderResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/merchantOrder/create/create.spec.ts#L9",
+        "e2e/merchantOrder/create.spec.ts#L6"
+      ]
+    },
+    {
+      "id": "MerchantOrder.get",
+      "method": "GET",
+      "path": "/merchant_orders/{merchantOrderId}",
+      "input": "MerchantOrderGetData",
+      "output": "Promise<MerchantOrderResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/merchantOrder/get/get.spec.ts#L9",
+        "e2e/merchantOrder/get.spec.ts#L6"
+      ]
+    },
+    {
+      "id": "MerchantOrder.update",
+      "method": "PUT",
+      "path": "/merchant_orders/{merchantOrderId}",
+      "input": "MerchantOrderUpdateData",
+      "output": "Promise<MerchantOrderResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/merchantOrder/update/update.spec.ts#L9",
+        "e2e/merchantOrder/update.spec.ts#L6"
+      ]
+    },
+    {
+      "id": "MerchantOrder.search",
+      "method": "GET",
+      "path": "/merchant_orders/search",
+      "input": "MerchantOrderSearchData",
+      "output": "Promise<MerchantOrderSearchResultsPage>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/merchantOrder/search/search.spec.ts#L11",
+        "e2e/merchantOrder/search.spec.ts#L6"
+      ]
+    },
+    {
+      "id": "User.get",
+      "method": "GET",
+      "path": "/users/me",
+      "input": "UserGetData",
+      "output": "Promise<UserResponse>",
+      "sites": [],
+      "tests": [
+        "src/clients/user/get/get.spec.ts#L9",
+        "e2e/user/get.spec.ts#L5"
+      ]
+    },
+    {
+      "id": "Order.create",
+      "method": "POST",
+      "path": "/v1/orders",
+      "input": "OrderCreateData",
+      "output": "Promise<OrderResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/order/create/create.spec.ts#L13",
+        "src/clients/order/create/create.spec.ts#L56",
+        "src/clients/order/create/create.spec.ts#L142",
+        "src/clients/order/create/create.spec.ts#L176",
+        "src/clients/order/create/create.spec.ts#L240",
+        "src/clients/order/create/create.spec.ts#L301",
+        "src/clients/order/create/create.spec.ts#L347",
+        "src/clients/order/create/create.spec.ts#L410",
+        "src/clients/order/create/create.spec.ts#L450",
+        "src/clients/order/create/create.spec.ts#L491",
+        "src/clients/order/create/create.spec.ts#L535",
+        "src/clients/order/create/create.spec.ts#L566",
+        "src/clients/order/create/create.spec.ts#L597",
+        "src/clients/order/create/create.spec.ts#L621",
+        "src/clients/order/create/create.spec.ts#L655",
+        "src/clients/order/ordersContract.spec.ts#L9",
+        "src/clients/order/ordersContract.spec.ts#L34",
+        "e2e/order/create.spec.ts#L7",
+        "e2e/order/create3DS.spec.ts#L15",
+        "e2e/order/create3DS.spec.ts#L78",
+        "e2e/order/create3DS.spec.ts#L123",
+        "e2e/order/create3DS.spec.ts#L171"
+      ]
+    },
+    {
+      "id": "Order.get",
+      "method": "GET",
+      "path": "/v1/orders/{id}",
+      "input": "OrderGetData",
+      "output": "Promise<OrderResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/order/get/get.spec.ts#L9",
+        "src/clients/order/get/get.spec.ts#L36",
+        "src/clients/order/get/get.spec.ts#L79",
+        "src/clients/order/get/get.spec.ts#L105",
+        "src/clients/order/get/get.spec.ts#L132",
+        "src/clients/order/get/get.spec.ts#L164",
+        "src/clients/order/get/get.spec.ts#L187",
+        "src/clients/order/get/get.spec.ts#L214",
+        "src/clients/order/ordersContract.spec.ts#L67",
+        "e2e/order/get.spec.ts#L7",
+        "e2e/order/get3DS.spec.ts#L14",
+        "e2e/order/get3DS.spec.ts#L103",
+        "e2e/order/get3DS.spec.ts#L144"
+      ]
+    },
+    {
+      "id": "Order.process",
+      "method": "POST",
+      "path": "/v1/orders/{id}/process",
+      "input": "OrderProcessData",
+      "output": "Promise<OrderResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/order/process/process.spec.ts#L9",
+        "src/clients/order/process/process.spec.ts#L39",
+        "e2e/order/process.spec.ts#L37"
+      ]
+    },
+    {
+      "id": "Order.capture",
+      "method": "POST",
+      "path": "/v1/orders/{id}/capture",
+      "input": "OrderCaptureData",
+      "output": "Promise<OrderResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/order/capture/capture.spec.ts#L9",
+        "e2e/order/capture.spec.ts#L38"
+      ]
+    },
+    {
+      "id": "Order.events",
+      "method": "POST",
+      "path": "/v1/orders/{id}/events",
+      "input": "OrderEventsData",
+      "output": "Promise<OrderEventsResponse>",
+      "sites": [],
+      "tests": [
+        "src/clients/order/events/events.spec.ts#L6",
+        "src/clients/order/events/events.spec.ts#L66",
+        "src/clients/order/events/events.spec.ts#L99"
+      ]
+    },
+    {
+      "id": "Order.cancel",
+      "method": "POST",
+      "path": "/v1/orders/{id}/cancel",
+      "input": "OrderCancelData",
+      "output": "Promise<OrderResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/order/cancel/cancel.spec.ts#L9",
+        "src/clients/order/cancel/cancel.spec.ts#L47",
+        "src/clients/order/cancel/cancel.spec.ts#L68",
+        "src/clients/order/cancel/cancel.spec.ts#L94",
+        "src/clients/order/cancel/cancel.spec.ts#L126",
+        "src/clients/order/cancel/cancel.spec.ts#L147",
+        "src/clients/order/cancel/cancel.spec.ts#L172",
+        "src/clients/order/cancel/cancel.spec.ts#L205",
+        "e2e/order/cancel.spec.ts#L38"
+      ]
+    },
+    {
+      "id": "Order.refund",
+      "method": "POST",
+      "path": "/v1/orders/{id}/refund",
+      "input": "OrderRefundData",
+      "output": "Promise<OrderResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/order/refund/refund.spec.ts#L10",
+        "src/clients/order/refund/refund.spec.ts#L48",
+        "src/clients/order/refund/refund.spec.ts#L95",
+        "src/clients/order/refund/refund.spec.ts#L122",
+        "e2e/order/refund.spec.ts#L38",
+        "e2e/order/refund.spec.ts#L64"
+      ]
+    },
+    {
+      "id": "Order.search",
+      "method": "GET",
+      "path": "/v1/orders",
+      "input": "OrderSearchData",
+      "output": "Promise<OrderSearchResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/order/search/search.spec.ts#L10",
+        "src/clients/order/search/search.spec.ts#L53",
+        "src/clients/order/search/search.spec.ts#L103"
+      ]
+    },
+    {
+      "id": "Order.createTransaction",
+      "method": "POST",
+      "path": "/v1/orders/{id}/transactions",
+      "input": "OrderCreateTransactionData",
+      "output": "Promise<TransactionsApiResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/order/transaction/create/createTransaction.spec.ts#L11",
+        "src/clients/order/transaction/create/createTransaction.spec.ts#L66",
+        "src/clients/order/transaction/create/createTransaction.spec.ts#L96",
+        "src/clients/order/transaction/create/createTransaction.spec.ts#L120",
+        "e2e/order/transaction/create.spec.ts#L7"
+      ]
+    },
+    {
+      "id": "Order.updateTransaction",
+      "method": "PUT",
+      "path": "/v1/orders/{id}/transactions/{transactionId}",
+      "input": "OrderUpdateTransactionData",
+      "output": "Promise<PaymentApiResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/order/transaction/update/updateTransaction.spec.ts#L11",
+        "src/clients/order/transaction/update/updateTransaction.spec.ts#L52",
+        "src/clients/order/transaction/update/updateTransaction.spec.ts#L77",
+        "src/clients/order/transaction/update/updateTransaction.spec.ts#L99",
+        "e2e/order/transaction/update.spec.ts#L8"
+      ]
+    },
+    {
+      "id": "Order.deleteTransaction",
+      "method": "DELETE",
+      "path": "/v1/orders/{id}/transactions/{transactionId}",
+      "input": "OrderDeleteTransactionData",
+      "output": "Promise<ApiResponse>",
+      "sites": [
+        "MCO",
+        "MLA",
+        "MLB",
+        "MLC",
+        "MLM",
+        "MLU",
+        "MPE"
+      ],
+      "tests": [
+        "src/clients/order/transaction/delete/deleteTransaction.spec.ts#L9",
+        "src/clients/order/transaction/delete/deleteTransaction.spec.ts#L40",
+        "e2e/order/transaction/delete.spec.ts#L37"
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "id": "src/clients/advancedPayment/cancel/cancel.spec.ts#L8",
+      "operation": "AdvancedPayment.cancel",
+      "case": "should make a PUT request to /v1/advanced_payments/:id with cancelled status"
+    },
+    {
+      "id": "src/clients/advancedPayment/capture/capture.spec.ts#L8",
+      "operation": "AdvancedPayment.capture",
+      "case": "should make a PUT request to /v1/advanced_payments/:id with capture true"
+    },
+    {
+      "id": "src/clients/advancedPayment/create/create.spec.ts#L8",
+      "operation": "AdvancedPayment.create",
+      "case": "should make a POST request to /v1/advanced_payments with correct headers"
+    },
+    {
+      "id": "src/clients/advancedPayment/get/get.spec.ts#L8",
+      "operation": "AdvancedPayment.get",
+      "case": "should make a GET request to /v1/advanced_payments/:id with correct headers"
+    },
+    {
+      "id": "src/clients/advancedPayment/search/search.spec.ts#L8",
+      "operation": "AdvancedPayment.search",
+      "case": "should make a GET request to /v1/advanced_payments/search with correct headers"
+    },
+    {
+      "id": "src/clients/advancedPayment/update/update.spec.ts#L8",
+      "operation": "AdvancedPayment.update",
+      "case": "should make a PUT request to /v1/advanced_payments/:id with body"
+    },
+    {
+      "id": "src/clients/advancedPayment/updateReleaseDate/updateReleaseDate.spec.ts#L8",
+      "operation": "AdvancedPayment.updateReleaseDate",
+      "case": "should make a POST request to /v1/advanced_payments/:id/disburses with release date"
+    },
+    {
+      "id": "src/clients/cardToken/create/create.spec.ts#L9",
+      "operation": "CardToken.create",
+      "case": "should pass forward request options from create to RestClient.fetch"
+    },
+    {
+      "id": "src/clients/cardToken/get/get.spec.ts#L8",
+      "operation": "CardToken.get",
+      "case": "should pass forward request options from get to RestClient.fetch"
+    },
+    {
+      "id": "src/clients/chargeback/get/get.spec.ts#L8",
+      "operation": "Chargeback.get",
+      "case": "should make a GET request to /v1/chargebacks/:id with correct headers"
+    },
+    {
+      "id": "src/clients/chargeback/search/search.spec.ts#L8",
+      "operation": "Chargeback.search",
+      "case": "should make a GET request to /v1/chargebacks/search with correct headers"
+    },
+    {
+      "id": "src/clients/customer/create/create.spec.ts#L9",
+      "operation": "Customer.create",
+      "case": "should pass forward request options from create to RestClient.fetch"
+    },
+    {
+      "id": "src/clients/customer/get/get.spec.ts#L9",
+      "operation": "Customer.get",
+      "case": "should pass forward request options from get to RestClient.fetch"
+    },
+    {
+      "id": "src/clients/customer/get/get.spec.ts#L16",
+      "operation": "Customer.get",
+      "case": "should encode customer id as a path segment"
+    },
+    {
+      "id": "src/clients/customer/remove/remove.spec.ts#L9",
+      "operation": "Customer.remove",
+      "case": "should pass forward request options from remove to RestClient.fetch"
+    },
+    {
+      "id": "src/clients/customer/search/search.spec.ts#L9",
+      "operation": "Customer.search",
+      "case": "should pass forward request options from search to RestClient.fetch"
+    },
+    {
+      "id": "src/clients/customer/searchAll/searchAll.spec.ts#L8",
+      "operation": "Customer.searchAll",
+      "case": "should return an AsyncIterable when searchAll is called"
+    },
+    {
+      "id": "src/clients/customer/searchAll/searchAll.spec.ts#L16",
+      "operation": "Customer.searchAll",
+      "case": "should call RestClient.fetch when iterating searchAll"
+    },
+    {
+      "id": "src/clients/customer/update/update.spec.ts#L9",
+      "operation": "Customer.update",
+      "case": "should pass forward request options from update to RestClient.fetch"
+    },
+    {
+      "id": "src/clients/customerCard/create/create.spec.ts#L9",
+      "operation": "CustomerCard.create",
+      "case": "should pass forward request options from create to RestClient.fetch"
+    },
+    {
+      "id": "src/clients/customerCard/get/get.spec.ts#L9",
+      "operation": "CustomerCard.get",
+      "case": "should pass forward request options from get to RestClient.fetch"
+    },
+    {
+      "id": "src/clients/customerCard/list/list.spec.ts#L9",
+      "operation": "CustomerCard.list",
+      "case": "should pass forward request options from list to RestClient.fetch"
+    },
+    {
+      "id": "src/clients/customerCard/remove/remove.spec.ts#L9",
+      "operation": "CustomerCard.remove",
+      "case": "should pass forward request options from remove to RestClient.fetch"
+    },
+    {
+      "id": "src/clients/customerCard/update/update.spec.ts#L9",
+      "operation": "CustomerCard.update",
+      "case": "should pass forward request options from update to RestClient.fetch"
+    },
+    {
+      "id": "src/clients/disbursementRefund/create/create.spec.ts#L8",
+      "operation": "DisbursementRefund.create",
+      "case": "should make a POST request to /v1/advanced_payments/:id/disbursements/:disbId/refunds"
+    },
+    {
+      "id": "src/clients/disbursementRefund/listAll/listAll.spec.ts#L8",
+      "operation": "DisbursementRefund.listAll",
+      "case": "should make a GET request to /v1/advanced_payments/:id/refunds"
+    },
+    {
+      "id": "src/clients/identificationType/list/list.spec.ts#L9",
+      "operation": "IdentificationType.list",
+      "case": "should pass forward request options from get to RestClient.fetch"
+    },
+    {
+      "id": "src/clients/invoice/get/get.spec.ts#L9",
+      "operation": "Invoice.get",
+      "case": "should make a GET request with the correct parameters"
+    },
+    {
+      "id": "src/clients/invoice/search/search.spec.ts#L9",
+      "operation": "Invoice.search",
+      "case": "should make a SEARCH request with the correct parameters"
+    },
+    {
+      "id": "src/clients/merchantOrder/create/create.spec.ts#L9",
+      "operation": "MerchantOrder.create",
+      "case": "should pass forward request options from create to RestClient.fetch"
+    },
+    {
+      "id": "src/clients/merchantOrder/get/get.spec.ts#L9",
+      "operation": "MerchantOrder.get",
+      "case": "should pass forward request options from get to RestClient.fetch"
+    },
+    {
+      "id": "src/clients/merchantOrder/search/search.spec.ts#L11",
+      "operation": "MerchantOrder.search",
+      "case": "should pass forward request options from search to RestClient.fetch"
+    },
+    {
+      "id": "src/clients/merchantOrder/update/update.spec.ts#L9",
+      "operation": "MerchantOrder.update",
+      "case": "should pass forward request options from update to RestClient.fetch"
+    },
+    {
+      "id": "src/clients/oAuth/create/create.spec.ts#L10",
+      "operation": "OAuth.create",
+      "case": "should make a request with the input params and add grant_type"
+    },
+    {
+      "id": "src/clients/oAuth/getAuthorizationURL/getAuthorizationURL.spec.ts#L4",
+      "operation": "OAuth.getAuthorizationURL",
+      "case": "getAuthorizationURL should correctly append query params to URL"
+    },
+    {
+      "id": "src/clients/oAuth/refresh/refresh.spec.ts#L11",
+      "operation": "OAuth.refresh",
+      "case": "should make a request with input params and add grant_type"
+    },
+    {
+      "id": "src/clients/order/cancel/cancel.spec.ts#L9",
+      "operation": "Order.cancel",
+      "case": "should cancel an Order"
+    },
+    {
+      "id": "src/clients/order/cancel/cancel.spec.ts#L47",
+      "operation": "Order.cancel",
+      "case": "should expose Point configuration from a successful cancellation"
+    },
+    {
+      "id": "src/clients/order/cancel/cancel.spec.ts#L68",
+      "operation": "Order.cancel",
+      "case": "should return the Point cancellation response without sending a body"
+    },
+    {
+      "id": "src/clients/order/cancel/cancel.spec.ts#L94",
+      "operation": "Order.cancel",
+      "case": "public cancel sends the Point terminal header only when opted in"
+    },
+    {
+      "id": "src/clients/order/cancel/cancel.spec.ts#L126",
+      "operation": "Order.cancel",
+      "case": "public cancel omits the Point terminal header by default"
+    },
+    {
+      "id": "src/clients/order/cancel/cancel.spec.ts#L147",
+      "operation": "Order.cancel",
+      "case": "exposes QR configuration in the typed cancellation response"
+    },
+    {
+      "id": "src/clients/order/cancel/cancel.spec.ts#L172",
+      "operation": "Order.cancel",
+      "case": "exposes QR CA cash_outs in the typed cancellation response"
+    },
+    {
+      "id": "src/clients/order/cancel/cancel.spec.ts#L205",
+      "operation": "Order.cancel",
+      "case": "public cancel returns typed QR CA cash-out details without a request body"
+    },
+    {
+      "id": "src/clients/order/capture/capture.spec.ts#L9",
+      "operation": "Order.capture",
+      "case": "should capture Order"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L13",
+      "operation": "Order.create",
+      "case": "should create Order"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L56",
+      "operation": "Order.create",
+      "case": "should accept newly added typed request fields"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L142",
+      "operation": "Order.create",
+      "case": "should serialize automatic payment subscription fields"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L176",
+      "operation": "Order.create",
+      "case": "should support payment_method.id = \"boleto\" in request and response"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L240",
+      "operation": "Order.create",
+      "case": "should support capture_mode = \"automatic_async\" in request and response"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L301",
+      "operation": "Order.create",
+      "case": "should support additional_info.payer.authentication_type in request"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L347",
+      "operation": "Order.create",
+      "case": "should create a Checkout PRO order with type=\"online\" and processing_mode=\"manual\""
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L410",
+      "operation": "Order.create",
+      "case": "should support config.online.tracks with google_ad and facebook_ad pixels"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L450",
+      "operation": "Order.create",
+      "case": "should support config.payment_method.installments.interest_free with range type"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L491",
+      "operation": "Order.create",
+      "case": "should support shipment with mode, cost, and full address including floor and apartment"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L535",
+      "operation": "Order.create",
+      "case": "serializes checkout location, callback and 3DS settings"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L566",
+      "operation": "Order.create",
+      "case": "serializes Point terminal configuration"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L597",
+      "operation": "Order.create",
+      "case": "returns typed QR configuration and payment fields through the public create method"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L621",
+      "operation": "Order.create",
+      "case": "returns typed QR CA cash-out status details and additional information"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L655",
+      "operation": "Order.create",
+      "case": "keeps QR CA cash-outs in the typed create response rather than the request body"
+    },
+    {
+      "id": "src/clients/order/events/events.spec.ts#L6",
+      "operation": "Order.events",
+      "case": "posts a typed final status and returns real 204 transport metadata"
+    },
+    {
+      "id": "src/clients/order/events/events.spec.ts#L66",
+      "operation": "Order.events",
+      "case": "preserves default options when no per-call override is supplied"
+    },
+    {
+      "id": "src/clients/order/events/events.spec.ts#L99",
+      "operation": "Order.events",
+      "case": "posts a typed failed debit-card simulation through the public 204 response path"
+    },
+    {
+      "id": "src/clients/order/get/get.spec.ts#L9",
+      "operation": "Order.get",
+      "case": "should get Order"
+    },
+    {
+      "id": "src/clients/order/get/get.spec.ts#L36",
+      "operation": "Order.get",
+      "case": "should return Checkout PRO response fields"
+    },
+    {
+      "id": "src/clients/order/get/get.spec.ts#L79",
+      "operation": "Order.get",
+      "case": "should expose automatic payment subscription response fields"
+    },
+    {
+      "id": "src/clients/order/get/get.spec.ts#L105",
+      "operation": "Order.get",
+      "case": "should expose Checkout Pro payment and Point card response fields"
+    },
+    {
+      "id": "src/clients/order/get/get.spec.ts#L132",
+      "operation": "Order.get",
+      "case": "should expose Point GET payment and configuration fields without a request body"
+    },
+    {
+      "id": "src/clients/order/get/get.spec.ts#L164",
+      "operation": "Order.get",
+      "case": "should expose QR GET configuration and payment response fields"
+    },
+    {
+      "id": "src/clients/order/get/get.spec.ts#L187",
+      "operation": "Order.get",
+      "case": "should expose QR cash-out GET response details"
+    },
+    {
+      "id": "src/clients/order/get/get.spec.ts#L214",
+      "operation": "Order.get",
+      "case": "should expose QR CA GET payment and cash-out details through the typed order response"
+    },
+    {
+      "id": "src/clients/order/ordersContract.spec.ts#L9",
+      "operation": "Order.create",
+      "case": "sends a typed split and retains receiver allocation in the HTTP response"
+    },
+    {
+      "id": "src/clients/order/ordersContract.spec.ts#L34",
+      "operation": "Order.create",
+      "case": "sends QR discounts, taxes, cash-out details and shipping without dropping fields"
+    },
+    {
+      "id": "src/clients/order/ordersContract.spec.ts#L67",
+      "operation": "Order.get",
+      "case": "reads channel-specific card digits alongside cardholder and expiration details"
+    },
+    {
+      "id": "src/clients/order/process/process.spec.ts#L9",
+      "operation": "Order.process",
+      "case": "should process Order"
+    },
+    {
+      "id": "src/clients/order/process/process.spec.ts#L39",
+      "operation": "Order.process",
+      "case": "should expose Checkout API processed payment taxes without sending a body"
+    },
+    {
+      "id": "src/clients/order/refund/refund.spec.ts#L10",
+      "operation": "Order.refund",
+      "case": "should refund an Order totally"
+    },
+    {
+      "id": "src/clients/order/refund/refund.spec.ts#L48",
+      "operation": "Order.refund",
+      "case": "should refund an Order partially"
+    },
+    {
+      "id": "src/clients/order/refund/refund.spec.ts#L95",
+      "operation": "Order.refund",
+      "case": "public refund serializes a Split 1:N receiver refund"
+    },
+    {
+      "id": "src/clients/order/refund/refund.spec.ts#L122",
+      "operation": "Order.refund",
+      "case": "public refund serializes a Checkout Pro participant refund"
+    },
+    {
+      "id": "src/clients/order/search/search.spec.ts#L10",
+      "operation": "Order.search",
+      "case": "should search orders"
+    },
+    {
+      "id": "src/clients/order/search/search.spec.ts#L53",
+      "operation": "Order.search",
+      "case": "should return Checkout PRO response fields in search results"
+    },
+    {
+      "id": "src/clients/order/search/search.spec.ts#L103",
+      "operation": "Order.search",
+      "case": "should forward Checkout Pro offset and limit through public Order.search alongside page pagination"
+    },
+    {
+      "id": "src/clients/order/transaction/create/createTransaction.spec.ts#L11",
+      "operation": "Order.createTransaction",
+      "case": "should create Order transaction"
+    },
+    {
+      "id": "src/clients/order/transaction/create/createTransaction.spec.ts#L66",
+      "operation": "Order.createTransaction",
+      "case": "public createTransaction serializes the financial institution in its payment method"
+    },
+    {
+      "id": "src/clients/order/transaction/create/createTransaction.spec.ts#L96",
+      "operation": "Order.createTransaction",
+      "case": "public createTransaction exposes payment method financial institution and installment amount"
+    },
+    {
+      "id": "src/clients/order/transaction/create/createTransaction.spec.ts#L120",
+      "operation": "Order.createTransaction",
+      "case": "public createTransaction accepts a shared payment method request with only a financial institution"
+    },
+    {
+      "id": "src/clients/order/transaction/delete/deleteTransaction.spec.ts#L9",
+      "operation": "Order.deleteTransaction",
+      "case": "should delete Order transaction sucessfully"
+    },
+    {
+      "id": "src/clients/order/transaction/delete/deleteTransaction.spec.ts#L40",
+      "operation": "Order.deleteTransaction",
+      "case": "should handle error when transaction fails to delete"
+    },
+    {
+      "id": "src/clients/order/transaction/update/updateTransaction.spec.ts#L11",
+      "operation": "Order.updateTransaction",
+      "case": "should update Order transaction"
+    },
+    {
+      "id": "src/clients/order/transaction/update/updateTransaction.spec.ts#L52",
+      "operation": "Order.updateTransaction",
+      "case": "public updateTransaction serializes the financial institution in its payment method"
+    },
+    {
+      "id": "src/clients/order/transaction/update/updateTransaction.spec.ts#L77",
+      "operation": "Order.updateTransaction",
+      "case": "public updateTransaction exposes payment method financial institution and installment amount"
+    },
+    {
+      "id": "src/clients/order/transaction/update/updateTransaction.spec.ts#L99",
+      "operation": "Order.updateTransaction",
+      "case": "public updateTransaction accepts a shared payment method request with only a financial institution"
+    },
+    {
+      "id": "src/clients/payment/cancel/cancel.spec.ts#L8",
+      "operation": "Payment.cancel",
+      "case": "should pass forward request options from cancel to RestClient.cancel"
+    },
+    {
+      "id": "src/clients/payment/capture/capture.spec.ts#L8",
+      "operation": "Payment.capture",
+      "case": "should pass forward request options from capture to RestClient.capture"
+    },
+    {
+      "id": "src/clients/payment/create/create.spec.ts#L11",
+      "operation": "Payment.create",
+      "case": "should pass forward request options from create to RestClient.create"
+    },
+    {
+      "id": "src/clients/payment/create/create.spec.ts#L38",
+      "operation": "Payment.create",
+      "case": "should serialize credential-on-file network data inside transaction data"
+    },
+    {
+      "id": "src/clients/payment/create/create.spec.ts#L62",
+      "operation": "Payment.create",
+      "case": "should expose credential-on-file network data and subscription fields in responses"
+    },
+    {
+      "id": "src/clients/payment/get/get.spec.ts#L8",
+      "operation": "Payment.get",
+      "case": "should pass forward request options from get to RestClient.get"
+    },
+    {
+      "id": "src/clients/payment/search/search.spec.ts#L8",
+      "operation": "Payment.search",
+      "case": "should pass forward request options from search to RestClient.fetch"
+    },
+    {
+      "id": "src/clients/payment/searchAll/searchAll.spec.ts#L8",
+      "operation": "Payment.searchAll",
+      "case": "should return an AsyncIterable when searchAll is called"
+    },
+    {
+      "id": "src/clients/payment/searchAll/searchAll.spec.ts#L16",
+      "operation": "Payment.searchAll",
+      "case": "should call RestClient.fetch when iterating searchAll"
+    },
+    {
+      "id": "src/clients/payment/update/update.spec.ts#L8",
+      "operation": "Payment.update",
+      "case": "should call RestClient.fetch with PUT method and provided body"
+    },
+    {
+      "id": "src/clients/paymentMethod/get/get.spec.ts#L9",
+      "operation": "PaymentMethod.get",
+      "case": "should pass forward request options from get to RestClient.fetch"
+    },
+    {
+      "id": "src/clients/paymentRefund/create/create.spec.ts#L11",
+      "operation": "PaymentRefund.create",
+      "case": "should successfully make a request with \"amount\" in the body"
+    },
+    {
+      "id": "src/clients/paymentRefund/create/create.spec.ts#L38",
+      "operation": "PaymentRefund.create",
+      "case": "should successfully make a request without a body"
+    },
+    {
+      "id": "src/clients/paymentRefund/get/get.spec.ts#L11",
+      "operation": "PaymentRefund.get",
+      "case": "should include the refund_id in the path of the url"
+    },
+    {
+      "id": "src/clients/paymentRefund/list/list.spec.ts#L11",
+      "operation": "PaymentRefund.list",
+      "case": "should include the payment_id in the path of the url"
+    },
+    {
+      "id": "src/clients/paymentRefund/total/refundTotal.spec.ts#L10",
+      "operation": "PaymentRefund.total",
+      "case": "should successfully make a request with \"amount\" in the body"
+    },
+    {
+      "id": "src/clients/paymentRefund/total/refundTotal.spec.ts#L34",
+      "operation": "PaymentRefund.total",
+      "case": "should successfully make a request without a body"
+    },
+    {
+      "id": "src/clients/point/cancelPaymentIntent/cancelPaymentIntent.spec.ts#L9",
+      "operation": "Point.cancelPaymentIntent",
+      "case": "should make a DELETE request with the correct parameters"
+    },
+    {
+      "id": "src/clients/point/changeDeviceOperatingMode/changeDeviceOperatingMode.spec.ts#L9",
+      "operation": "Point.changeDeviceOperatingMode",
+      "case": "should make a PATCH request with the correct parameters"
+    },
+    {
+      "id": "src/clients/point/createPaymentIntent/createPaymentIntent.spec.ts#L11",
+      "operation": "Point.createPaymentIntent",
+      "case": "should make a POST request with the correct parameters"
+    },
+    {
+      "id": "src/clients/point/getDevices/getDevices.spec.ts#L9",
+      "operation": "Point.getDevices",
+      "case": "should make a GET request with the correct parameters"
+    },
+    {
+      "id": "src/clients/point/getPaymentIntentList/getPaymentIntentList.spec.ts#L11",
+      "operation": "Point.getPaymentIntentList",
+      "case": "should make a GET request with the correct parameters"
+    },
+    {
+      "id": "src/clients/point/getPaymentIntentStatus/getPaymentIntentStatus.spec.ts#L9",
+      "operation": "Point.getPaymentIntentStatus",
+      "case": "should make a GET request with the correct parameters"
+    },
+    {
+      "id": "src/clients/point/searchPaymentIntent/searchPaymenyIntent.spec.ts#L9",
+      "operation": "Point.searchPaymentIntent",
+      "case": "should make a GET request with the correct parameters"
+    },
+    {
+      "id": "src/clients/preApproval/create/create.spec.ts#L11",
+      "operation": "PreApproval.create",
+      "case": "should make a POST request with the correct parameters"
+    },
+    {
+      "id": "src/clients/preApproval/get/get.spec.ts#L9",
+      "operation": "PreApproval.get",
+      "case": "should make a GET request with the correct parameters"
+    },
+    {
+      "id": "src/clients/preApproval/search/search.spec.ts#L9",
+      "operation": "PreApproval.search",
+      "case": "should make a SEARCH request with the correct parameters"
+    },
+    {
+      "id": "src/clients/preApproval/update/update.spec.ts#L11",
+      "operation": "PreApproval.update",
+      "case": "should make a PUT request with the correct parameters"
+    },
+    {
+      "id": "src/clients/preApprovalPlan/create/create.spec.ts#L11",
+      "operation": "PreApprovalPlan.create",
+      "case": "should make a POST request with the correct parameters"
+    },
+    {
+      "id": "src/clients/preApprovalPlan/get/get.spec.ts#L9",
+      "operation": "PreApprovalPlan.get",
+      "case": "should make a GET request with the correct parameters"
+    },
+    {
+      "id": "src/clients/preApprovalPlan/search/search.spec.ts#L9",
+      "operation": "PreApprovalPlan.search",
+      "case": "should make a SEARCH request with the correct parameters"
+    },
+    {
+      "id": "src/clients/preApprovalPlan/update/update.spec.ts#L11",
+      "operation": "PreApprovalPlan.update",
+      "case": "should make a PUT request with the correct parameters"
+    },
+    {
+      "id": "src/clients/preference/create/create.spec.ts#L12",
+      "operation": "Preference.create",
+      "case": "should make a POST request with the correct parameters"
+    },
+    {
+      "id": "src/clients/preference/get/get.spec.ts#L9",
+      "operation": "Preference.get",
+      "case": "should make a GET request with the correct parameters"
+    },
+    {
+      "id": "src/clients/preference/search/search.spec.ts#L9",
+      "operation": "Preference.search",
+      "case": "should make a SEARCH request with the correct parameters"
+    },
+    {
+      "id": "src/clients/preference/update/update.spec.ts#L11",
+      "operation": "Preference.update",
+      "case": "should make a PUT request with the correct parameters"
+    },
+    {
+      "id": "src/clients/user/get/get.spec.ts#L9",
+      "operation": "User.get",
+      "case": "should pass forward request options from get to RestClient.fetch"
+    },
+    {
+      "id": "src/utils/config/config.spec.ts#L29",
+      "operation": "utils.config",
+      "case": "should have correct constants"
+    },
+    {
+      "id": "src/utils/config/config.spec.ts#L39",
+      "operation": "utils.config",
+      "case": "should return correct tracking ID"
+    },
+    {
+      "id": "src/utils/config/config.spec.ts#L44",
+      "operation": "utils.config",
+      "case": "should return correct user agent"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L26",
+      "operation": "utils.errors",
+      "case": "all subtypes extend MercadoPagoError"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L40",
+      "operation": "utils.errors",
+      "case": "all subtypes extend Error (backward compat)"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L47",
+      "operation": "utils.errors",
+      "case": "catch by base type catches subtype"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L56",
+      "operation": "utils.errors",
+      "case": "MPRateLimitError stores retryAfter in seconds"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L61",
+      "operation": "utils.errors",
+      "case": "MPRateLimitError null retryAfter when absent"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L66",
+      "operation": "utils.errors",
+      "case": "MPConnectionError wraps cause"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L93-400",
+      "operation": "utils.errors",
+      "case": "HTTP 400"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L93-401",
+      "operation": "utils.errors",
+      "case": "HTTP 401"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L93-402",
+      "operation": "utils.errors",
+      "case": "HTTP 402"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L93-403",
+      "operation": "utils.errors",
+      "case": "HTTP 403"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L93-404",
+      "operation": "utils.errors",
+      "case": "HTTP 404"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L93-409",
+      "operation": "utils.errors",
+      "case": "HTTP 409"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L93-422",
+      "operation": "utils.errors",
+      "case": "HTTP 422"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L93-423",
+      "operation": "utils.errors",
+      "case": "HTTP 423"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L93-424",
+      "operation": "utils.errors",
+      "case": "HTTP 424"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L93-429",
+      "operation": "utils.errors",
+      "case": "HTTP 429"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L93-500",
+      "operation": "utils.errors",
+      "case": "HTTP 500"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L93-503",
+      "operation": "utils.errors",
+      "case": "HTTP 503"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L93-418",
+      "operation": "utils.errors",
+      "case": "HTTP 418"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L98",
+      "operation": "utils.errors",
+      "case": "429 with retryAfter creates MPRateLimitError with seconds"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L108",
+      "operation": "utils.config",
+      "case": "DEFAULT_TIMEOUT is 60 000 ms"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L112",
+      "operation": "utils.config",
+      "case": "DEFAULT_RETRIES is 3"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L116",
+      "operation": "utils.config",
+      "case": "DEFAULT_RETRY_ON includes 429"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L120",
+      "operation": "utils.config",
+      "case": "DEFAULT_RETRY_ON includes 500, 502, 503, 504"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L130",
+      "operation": "utils.pagination",
+      "case": "yields all items from a single page"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L142",
+      "operation": "utils.pagination",
+      "case": "fetches multiple pages until exhausted"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L155",
+      "operation": "utils.pagination",
+      "case": "stops immediately on empty results"
+    },
+    {
+      "id": "src/utils/restClient/restClient.spec.ts#L13",
+      "operation": "utils.restClient",
+      "case": "Should set 60000 timeout as default (via AbortSignal)"
+    },
+    {
+      "id": "src/utils/restClient/restClient.spec.ts#L27",
+      "operation": "utils.restClient",
+      "case": "Should set GET http as default method"
+    },
+    {
+      "id": "src/utils/restClient/restClient.spec.ts#L41",
+      "operation": "utils.restClient",
+      "case": "Should set Idempotency-Key header when method is not GET if it is received"
+    },
+    {
+      "id": "src/utils/restClient/restClient.spec.ts#L62",
+      "operation": "utils.restClient",
+      "case": "Should set the canonical Node SDK Product-Id header"
+    },
+    {
+      "id": "src/utils/restClient/restClient.spec.ts#L76",
+      "operation": "utils.restClient",
+      "case": "Should append query parameters to the URL"
+    },
+    {
+      "id": "src/utils/restClient/restClient.spec.ts#L91",
+      "operation": "utils.restClient",
+      "case": "Should handle network errors and retry according to the retry count"
+    },
+    {
+      "id": "src/utils/restClient/restClient.spec.ts#L116",
+      "operation": "utils.restClient",
+      "case": "Should allow custom headers to be set in the request"
+    },
+    {
+      "id": "src/utils/restClient/restClient.spec.ts#L150",
+      "operation": "utils.restClient",
+      "case": "Should support custom request methods"
+    },
+    {
+      "id": "src/utils/restClient/restClient.spec.ts#L166",
+      "operation": "utils.restClient",
+      "case": "Should generate Idempotency-Key header if not provided"
+    },
+    {
+      "id": "src/utils/restClient/restClient.spec.ts#L187",
+      "operation": "utils.restClient",
+      "case": "Should retry for 5xx errors"
+    },
+    {
+      "id": "src/utils/restClient/restClient.spec.ts#L222",
+      "operation": "utils.restClient",
+      "case": "Should not retry for 4xx errors"
+    },
+    {
+      "id": "src/utils/restClient/restClient.spec.ts#L243",
+      "operation": "utils.restClient",
+      "case": "Should return only the api_response when response status is NO_CONTENT"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L36",
+      "operation": "utils.webhook",
+      "case": "case 1 — lowercase dataId passes"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L42",
+      "operation": "utils.webhook",
+      "case": "case 2 — uppercase dataId is preserved in HMAC"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L52",
+      "operation": "utils.webhook",
+      "case": "case 3 — malformed header throws MalformedSignatureHeader"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L65",
+      "operation": "utils.webhook",
+      "case": "case 4 — missing header throws MissingSignatureHeader"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L76",
+      "operation": "utils.webhook",
+      "case": "case 5 — missing ts throws MissingTimestamp"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L87",
+      "operation": "utils.webhook",
+      "case": "case 6 — missing v1 throws MissingHash"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L101",
+      "operation": "utils.webhook",
+      "case": "case 7 — wrong hash throws SignatureMismatch"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L115",
+      "operation": "utils.webhook",
+      "case": "case 8 — ts outside tolerance throws TimestampOutOfTolerance"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L131",
+      "operation": "utils.webhook",
+      "case": "ts within tolerance passes"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L144",
+      "operation": "utils.webhook",
+      "case": "case 9 — dataId absent excludes id:"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L151",
+      "operation": "utils.webhook",
+      "case": "case 10 — requestId absent excludes request-id:"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L158",
+      "operation": "utils.webhook",
+      "case": "case 11 — both absent yields ts: only"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L167",
+      "operation": "utils.webhook",
+      "case": "case 12 — non-payment topic uses same algorithm"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L177",
+      "operation": "utils.webhook",
+      "case": "finds v1 when both v1 and v2 are present and only v1 is supported"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L185",
+      "operation": "utils.webhook",
+      "case": "throws MissingHash when only v2 is in header and only v1 is supported"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L199",
+      "operation": "utils.webhook",
+      "case": "accepts array values (Express headers can be arrays)"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L207",
+      "operation": "utils.webhook",
+      "case": "issue #458 — ts in seconds is accepted when within toleranceSeconds"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L223",
+      "operation": "utils.webhook",
+      "case": "issue #459 — multibyte v1 hash throws InvalidWebhookSignatureError, not RangeError"
+    },
+    {
+      "id": "e2e/cardToken/create.spec.ts#L7",
+      "operation": "CardToken.create",
+      "case": "should make a request and return created card token id"
+    },
+    {
+      "id": "e2e/customer/create.spec.ts#L6",
+      "operation": "Customer.create",
+      "case": "should create a client and match response object"
+    },
+    {
+      "id": "e2e/customer/get.spec.ts#L6",
+      "operation": "Customer.get",
+      "case": "should get a client and match response object"
+    },
+    {
+      "id": "e2e/customer/remove.spec.ts#L6",
+      "operation": "Customer.remove",
+      "case": "should delete a customer and match response object"
+    },
+    {
+      "id": "e2e/customer/search.spec.ts#L5",
+      "operation": "Customer.search",
+      "case": "should search a client and match response object"
+    },
+    {
+      "id": "e2e/customer/update.spec.ts#L6",
+      "operation": "Customer.update",
+      "case": "should update a customer and match response object"
+    },
+    {
+      "id": "e2e/customerCard/create.spec.ts#L7",
+      "operation": "CustomerCard.create",
+      "case": "should create customer card and match response object"
+    },
+    {
+      "id": "e2e/customerCard/get.spec.ts#L7",
+      "operation": "CustomerCard.get",
+      "case": "should get customer card and match response object"
+    },
+    {
+      "id": "e2e/customerCard/list.spec.ts#L7",
+      "operation": "CustomerCard.list",
+      "case": "should get list of cards and match response object"
+    },
+    {
+      "id": "e2e/customerCard/remove.spec.ts#L7",
+      "operation": "CustomerCard.remove",
+      "case": "should remove card and match response object"
+    },
+    {
+      "id": "e2e/customerCard/update.spec.ts#L7",
+      "operation": "CustomerCard.update",
+      "case": "should update card and match response object"
+    },
+    {
+      "id": "e2e/identificationType/list.spec.ts#L5",
+      "operation": "IdentificationType.list",
+      "case": "should return all types of documents available by country"
+    },
+    {
+      "id": "e2e/merchantOrder/create.spec.ts#L6",
+      "operation": "MerchantOrder.create",
+      "case": "should generate an order and match with declared shape"
+    },
+    {
+      "id": "e2e/merchantOrder/get.spec.ts#L6",
+      "operation": "MerchantOrder.get",
+      "case": "should get an order and match with declared shape"
+    },
+    {
+      "id": "e2e/merchantOrder/search.spec.ts#L6",
+      "operation": "MerchantOrder.search",
+      "case": "should search an order and match with declared shape"
+    },
+    {
+      "id": "e2e/merchantOrder/update.spec.ts#L6",
+      "operation": "MerchantOrder.update",
+      "case": "should update an order and match with declared shape"
+    },
+    {
+      "id": "e2e/order/cancel.spec.ts#L38",
+      "operation": "Order.cancel",
+      "case": "should cancel an Order successfully"
+    },
+    {
+      "id": "e2e/order/capture.spec.ts#L38",
+      "operation": "Order.capture",
+      "case": "should capture an Order successfully"
+    },
+    {
+      "id": "e2e/order/create.spec.ts#L7",
+      "operation": "Order.create",
+      "case": "should create Order"
+    },
+    {
+      "id": "e2e/order/create3DS.spec.ts#L15",
+      "operation": "Order.create",
+      "case": "should create Order with 3DS on_fraud_risk validation"
+    },
+    {
+      "id": "e2e/order/create3DS.spec.ts#L78",
+      "operation": "Order.create",
+      "case": "should create Order with 3DS always validation"
+    },
+    {
+      "id": "e2e/order/create3DS.spec.ts#L123",
+      "operation": "Order.create",
+      "case": "should create Order with 3DS never validation"
+    },
+    {
+      "id": "e2e/order/create3DS.spec.ts#L171",
+      "operation": "Order.create",
+      "case": "should handle 3DS challenge response correctly"
+    },
+    {
+      "id": "e2e/order/get.spec.ts#L7",
+      "operation": "Order.get",
+      "case": "should get an Order by Id"
+    },
+    {
+      "id": "e2e/order/get3DS.spec.ts#L14",
+      "operation": "Order.get",
+      "case": "should get Order with 3DS transaction security information"
+    },
+    {
+      "id": "e2e/order/get3DS.spec.ts#L103",
+      "operation": "Order.get",
+      "case": "should handle different 3DS status scenarios"
+    },
+    {
+      "id": "e2e/order/get3DS.spec.ts#L144",
+      "operation": "Order.get",
+      "case": "should validate 3DS response structure"
+    },
+    {
+      "id": "e2e/order/process.spec.ts#L37",
+      "operation": "Order.process",
+      "case": "should process an Order successfully"
+    },
+    {
+      "id": "e2e/order/refund.spec.ts#L38",
+      "operation": "Order.refund",
+      "case": "should refund partially an Order successfully"
+    },
+    {
+      "id": "e2e/order/refund.spec.ts#L64",
+      "operation": "Order.refund",
+      "case": "should refund the total amount of an Order successfully"
+    },
+    {
+      "id": "e2e/order/transaction/create.spec.ts#L7",
+      "operation": "Order.createTransaction",
+      "case": "should create Order transaction"
+    },
+    {
+      "id": "e2e/order/transaction/delete.spec.ts#L37",
+      "operation": "Order.deleteTransaction",
+      "case": "should delete a transaction successfully"
+    },
+    {
+      "id": "e2e/order/transaction/update.spec.ts#L8",
+      "operation": "Order.updateTransaction",
+      "case": "should update Order transaction"
+    },
+    {
+      "id": "e2e/payment/cancel.spec.ts#L6",
+      "operation": "Payment.cancel",
+      "case": "should cancel Payment and match response object"
+    },
+    {
+      "id": "e2e/payment/capture.spec.ts#L7",
+      "operation": "Payment.capture",
+      "case": "should capture, return partial transaction_amount passed at the request and match response object"
+    },
+    {
+      "id": "e2e/payment/capture.spec.ts#L80",
+      "operation": "Payment.capture",
+      "case": "should capture without transaction_amount, return total transaction_amount and match response object"
+    },
+    {
+      "id": "e2e/payment/create.spec.ts#L7",
+      "operation": "Payment.create",
+      "case": "should create Payment and match response object"
+    },
+    {
+      "id": "e2e/payment/create.spec.ts#L67",
+      "operation": "Payment.create",
+      "case": "should create Payment when payer`s \"address\" field is filled"
+    },
+    {
+      "id": "e2e/payment/get.spec.ts#L7",
+      "operation": "Payment.get",
+      "case": "should get Payment and match response object"
+    },
+    {
+      "id": "e2e/payment/search.spec.ts#L5",
+      "operation": "Payment.search",
+      "case": "should search Payment and match response object"
+    },
+    {
+      "id": "e2e/payment/search.spec.ts#L15",
+      "operation": "Payment.search",
+      "case": "should search payments with filtered by external_reference"
+    },
+    {
+      "id": "e2e/paymentMethod/get.spec.ts#L5",
+      "operation": "PaymentMethod.get",
+      "case": "should return all available payment methods"
+    },
+    {
+      "id": "e2e/paymentRefund/create.spec.ts#L8",
+      "operation": "PaymentRefund.create",
+      "case": "should make a request with partial amount and match response object"
+    },
+    {
+      "id": "e2e/paymentRefund/get.spec.ts#L9",
+      "operation": "PaymentRefund.get",
+      "case": "should make a request and match response object"
+    },
+    {
+      "id": "e2e/paymentRefund/list.spec.ts#L9",
+      "operation": "PaymentRefund.list",
+      "case": "should make a request, return a list and match response object"
+    },
+    {
+      "id": "e2e/paymentRefund/total.spec.ts#L9",
+      "operation": "PaymentRefund.total",
+      "case": "should make a request, refund total amount and match response object"
+    },
+    {
+      "id": "e2e/preApproval/create.spec.ts#L5",
+      "operation": "PreApproval.create",
+      "case": "should make a POST request with the correct parameters"
+    },
+    {
+      "id": "e2e/preApproval/get.spec.ts#L5",
+      "operation": "PreApproval.get",
+      "case": "should make a POST request with the correct parameters"
+    },
+    {
+      "id": "e2e/preApproval/search.spec.ts#L5",
+      "operation": "PreApproval.search",
+      "case": "should make a POST request with the correct parameters"
+    },
+    {
+      "id": "e2e/preApproval/update.spec.ts#L5",
+      "operation": "PreApproval.update",
+      "case": "should make a POST request with the correct parameters"
+    },
+    {
+      "id": "e2e/preApprovalPlan/create.spec.ts#L5",
+      "operation": "PreApprovalPlan.create",
+      "case": "should make a POST request with the correct parameters"
+    },
+    {
+      "id": "e2e/preApprovalPlan/get.spec.ts#L5",
+      "operation": "PreApprovalPlan.get",
+      "case": "should make a POST request with the correct parameters"
+    },
+    {
+      "id": "e2e/preApprovalPlan/search.spec.ts#L5",
+      "operation": "PreApprovalPlan.search",
+      "case": "should make a POST request with the correct parameters"
+    },
+    {
+      "id": "e2e/preApprovalPlan/update.spec.ts#L5",
+      "operation": "PreApprovalPlan.update",
+      "case": "should make a POST request with the correct parameters"
+    },
+    {
+      "id": "e2e/preference/create.spec.ts#L6",
+      "operation": "Preference.create",
+      "case": "should create Preference and match response object"
+    },
+    {
+      "id": "e2e/preference/get.spec.ts#L6",
+      "operation": "Preference.get",
+      "case": "should get preference and match response object"
+    },
+    {
+      "id": "e2e/preference/search.spec.ts#L5",
+      "operation": "Preference.search",
+      "case": "should search a request and match response object"
+    },
+    {
+      "id": "e2e/preference/update.spec.ts#L7",
+      "operation": "Preference.update",
+      "case": "should update request and match response object"
+    },
+    {
+      "id": "e2e/user/get.spec.ts#L5",
+      "operation": "User.get",
+      "case": "should return user data with success"
+    }
+  ],
+  "types": {
+    "dist/clients/advancedPayment/cancel/index.d.ts": [
+      "cancel"
+    ],
+    "dist/clients/advancedPayment/cancel/types.d.ts": [
+      "AdvancedPaymentCancelClient",
+      "AdvancedPaymentCancelData"
+    ],
+    "dist/clients/advancedPayment/capture/index.d.ts": [
+      "capture"
+    ],
+    "dist/clients/advancedPayment/capture/types.d.ts": [
+      "AdvancedPaymentCaptureClient",
+      "AdvancedPaymentCaptureData"
+    ],
+    "dist/clients/advancedPayment/commonTypes.d.ts": [
+      "AdvancedPaymentDisbursement",
+      "AdvancedPaymentResponse"
+    ],
+    "dist/clients/advancedPayment/create/index.d.ts": [
+      "create"
+    ],
+    "dist/clients/advancedPayment/create/types.d.ts": [
+      "AdvancedPaymentPaymentRequest",
+      "AdvancedPaymentDisbursementRequest",
+      "AdvancedPaymentPayerRequest",
+      "AdvancedPaymentCreateRequest",
+      "AdvancedPaymentCreateClient",
+      "AdvancedPaymentCreateData"
+    ],
+    "dist/clients/advancedPayment/get/index.d.ts": [
+      "get"
+    ],
+    "dist/clients/advancedPayment/get/types.d.ts": [
+      "AdvancedPaymentGetClient",
+      "AdvancedPaymentGetData"
+    ],
+    "dist/clients/advancedPayment/index.d.ts": [
+      "AdvancedPayment"
+    ],
+    "dist/clients/advancedPayment/search/index.d.ts": [
+      "search"
+    ],
+    "dist/clients/advancedPayment/search/types.d.ts": [
+      "AdvancedPaymentSearchOptions",
+      "AdvancedPaymentSearchData",
+      "AdvancedPaymentSearchClient",
+      "AdvancedPaymentSearchResponse"
+    ],
+    "dist/clients/advancedPayment/update/index.d.ts": [
+      "update"
+    ],
+    "dist/clients/advancedPayment/update/types.d.ts": [
+      "AdvancedPaymentUpdateRequest",
+      "AdvancedPaymentUpdateClient",
+      "AdvancedPaymentUpdateData"
+    ],
+    "dist/clients/advancedPayment/updateReleaseDate/index.d.ts": [
+      "updateReleaseDate"
+    ],
+    "dist/clients/advancedPayment/updateReleaseDate/types.d.ts": [
+      "AdvancedPaymentUpdateReleaseDateClient",
+      "AdvancedPaymentUpdateReleaseDateData"
+    ],
+    "dist/clients/cardToken/commonTypes.d.ts": [
+      "CardTokenResponse"
+    ],
+    "dist/clients/cardToken/create/index.d.ts": [
+      "create"
+    ],
+    "dist/clients/cardToken/create/types.d.ts": [
+      "CardTokenCreateClient",
+      "CardTokenCreateBody",
+      "CardTokenCreateData"
+    ],
+    "dist/clients/cardToken/get/index.d.ts": [
+      "get"
+    ],
+    "dist/clients/cardToken/get/types.d.ts": [
+      "CardTokenGetData",
+      "CardTokenGetClient"
+    ],
+    "dist/clients/cardToken/index.d.ts": [
+      "CardToken"
+    ],
+    "dist/clients/chargeback/commonTypes.d.ts": [
+      "ChargebackResponse"
+    ],
+    "dist/clients/chargeback/get/index.d.ts": [
+      "get"
+    ],
+    "dist/clients/chargeback/get/types.d.ts": [
+      "ChargebackGetClient",
+      "ChargebackGetData"
+    ],
+    "dist/clients/chargeback/index.d.ts": [
+      "Chargeback"
+    ],
+    "dist/clients/chargeback/search/index.d.ts": [
+      "search"
+    ],
+    "dist/clients/chargeback/search/types.d.ts": [
+      "ChargebackSearchOptions",
+      "ChargebackSearchData",
+      "ChargebackSearchClient",
+      "ChargebackSearchResponse"
+    ],
+    "dist/clients/commonTypes.d.ts": [
+      "Identification",
+      "Address",
+      "Items",
+      "Phone",
+      "Shipments",
+      "FreeMethods",
+      "ReceiverAddress",
+      "Paging",
+      "CustomerCardCardholder",
+      "Tax",
+      "DifferentialPricing",
+      "CategoryDescriptor",
+      "Passenger",
+      "Route"
+    ],
+    "dist/clients/customer/commonTypes.d.ts": [
+      "CustomerRequestBody",
+      "CustomerAddressRequest",
+      "CustomerAddressCity",
+      "CustomerResponse",
+      "CustomerDefaultAddress",
+      "CustomerGetRemoveData"
+    ],
+    "dist/clients/customer/create/index.d.ts": [
+      "create"
+    ],
+    "dist/clients/customer/create/types.d.ts": [
+      "CustomerCreateData",
+      "CustomerCreateClient"
+    ],
+    "dist/clients/customer/get/index.d.ts": [
+      "get"
+    ],
+    "dist/clients/customer/get/types.d.ts": [
+      "CustomerGetClient"
+    ],
+    "dist/clients/customer/index.d.ts": [
+      "Customer"
+    ],
+    "dist/clients/customer/remove/index.d.ts": [
+      "remove"
+    ],
+    "dist/clients/customer/remove/types.d.ts": [
+      "CustomerRemoveClient"
+    ],
+    "dist/clients/customer/search/index.d.ts": [
+      "search"
+    ],
+    "dist/clients/customer/search/types.d.ts": [
+      "CustomerSearchClient",
+      "CustomerSearchOptions",
+      "CustomerSearchData",
+      "CustomerSearchResultsPage"
+    ],
+    "dist/clients/customer/update/index.d.ts": [
+      "update"
+    ],
+    "dist/clients/customer/update/types.d.ts": [
+      "CustomerUpdateData",
+      "CustomerUpdateClient"
+    ],
+    "dist/clients/customerCard/commonTypes.d.ts": [
+      "CustomerCardResponse",
+      "CustomerCardPaymentMethod",
+      "CustomerCardSecurityCode",
+      "CustomerCardIssuer",
+      "CustomerCardGetRemoveData"
+    ],
+    "dist/clients/customerCard/create/index.d.ts": [
+      "create"
+    ],
+    "dist/clients/customerCard/create/types.d.ts": [
+      "CustomerCardCreateClient",
+      "CustomerCardBody",
+      "CustomerCardCreateData"
+    ],
+    "dist/clients/customerCard/get/index.d.ts": [
+      "get"
+    ],
+    "dist/clients/customerCard/get/types.d.ts": [
+      "CustomerCardGetRemoveClient"
+    ],
+    "dist/clients/customerCard/index.d.ts": [
+      "CustomerCard"
+    ],
+    "dist/clients/customerCard/list/index.d.ts": [
+      "list"
+    ],
+    "dist/clients/customerCard/list/types.d.ts": [
+      "CustomerCardListClient",
+      "CustomerCardListData"
+    ],
+    "dist/clients/customerCard/remove/index.d.ts": [
+      "remove"
+    ],
+    "dist/clients/customerCard/update/index.d.ts": [
+      "update"
+    ],
+    "dist/clients/customerCard/update/types.d.ts": [
+      "CustomerCardUpdateClient",
+      "CustomerCardUpdateBody",
+      "CustomerCardUpdateData"
+    ],
+    "dist/clients/disbursementRefund/commonTypes.d.ts": [
+      "DisbursementRefundResponse"
+    ],
+    "dist/clients/disbursementRefund/create/index.d.ts": [
+      "create"
+    ],
+    "dist/clients/disbursementRefund/create/types.d.ts": [
+      "DisbursementRefundCreateRequest",
+      "DisbursementRefundCreateClient",
+      "DisbursementRefundCreateData"
+    ],
+    "dist/clients/disbursementRefund/createAll/index.d.ts": [
+      "createAll"
+    ],
+    "dist/clients/disbursementRefund/createAll/types.d.ts": [
+      "DisbursementRefundCreateAllRequest",
+      "DisbursementRefundCreateAllClient",
+      "DisbursementRefundCreateAllData"
+    ],
+    "dist/clients/disbursementRefund/index.d.ts": [
+      "DisbursementRefund"
+    ],
+    "dist/clients/disbursementRefund/listAll/index.d.ts": [
+      "listAll"
+    ],
+    "dist/clients/disbursementRefund/listAll/types.d.ts": [
+      "DisbursementRefundListAllClient",
+      "DisbursementRefundListAllData",
+      "DisbursementRefundListAllResponse"
+    ],
+    "dist/clients/identificationType/index.d.ts": [
+      "IdentificationType"
+    ],
+    "dist/clients/identificationType/list/index.d.ts": [
+      "list"
+    ],
+    "dist/clients/identificationType/list/types.d.ts": [
+      "IdentificationTypeListData",
+      "IdentificationTypeGet",
+      "IdentificationTypeResponse"
+    ],
+    "dist/clients/invoice/commonTypes.d.ts": [
+      "InvoicePayment",
+      "InvoiceResponse"
+    ],
+    "dist/clients/invoice/get/index.d.ts": [
+      "get"
+    ],
+    "dist/clients/invoice/get/types.d.ts": [
+      "InvoiceGetData",
+      "InvoiceGetClient"
+    ],
+    "dist/clients/invoice/index.d.ts": [
+      "Invoice"
+    ],
+    "dist/clients/invoice/search/index.d.ts": [
+      "search"
+    ],
+    "dist/clients/invoice/search/types.d.ts": [
+      "InvoiceSearchData",
+      "InvoiceSearchClient",
+      "InvoiceSearchOptions",
+      "InvoiceSearchResponse"
+    ],
+    "dist/clients/merchantOrder/commonTypes.d.ts": [
+      "MerchantOrderResponse",
+      "MerchantOrderPayer",
+      "MerchantOrderCollector",
+      "MerchantOrderPayment",
+      "MerchantOrderItem",
+      "MerchantOrderShipment",
+      "MerchantOrderReceiverAddress",
+      "MerchantOrderShippingOption",
+      "MerchantOrderReceiverAddressCity",
+      "MerchantOrderReceiverAddressState",
+      "MerchantOrderReceiverAddressCountry",
+      "MerchantOrderShippingEstimateDelivery",
+      "MerchantOrderShippingSpeed",
+      "MerchantOrderItemRequest",
+      "MerchantOrderPayerRequest",
+      "Collector"
+    ],
+    "dist/clients/merchantOrder/create/index.d.ts": [
+      "create"
+    ],
+    "dist/clients/merchantOrder/create/types.d.ts": [
+      "MerchantOrderCreateData",
+      "MerchantOrderCreateClient",
+      "MerchantOrderCreateRequestBody"
+    ],
+    "dist/clients/merchantOrder/get/index.d.ts": [
+      "get"
+    ],
+    "dist/clients/merchantOrder/get/types.d.ts": [
+      "MerchantOrderGetClient",
+      "MerchantOrderGetData"
+    ],
+    "dist/clients/merchantOrder/index.d.ts": [
+      "MerchantOrder"
+    ],
+    "dist/clients/merchantOrder/search/index.d.ts": [
+      "search"
+    ],
+    "dist/clients/merchantOrder/search/types.d.ts": [
+      "MerchantOrderSearchClient",
+      "MerchantOrderSearchData",
+      "MerchantOrderSearchOptions",
+      "MerchantOrderSearchResultsPage"
+    ],
+    "dist/clients/merchantOrder/update/index.d.ts": [
+      "update"
+    ],
+    "dist/clients/merchantOrder/update/types.d.ts": [
+      "MerchantOrderUpdateClient",
+      "MerchantOrderUpdateData",
+      "MerchantOrderUpdateBody",
+      "MerchantOrderShipmentRequest",
+      "MerchantOrderReceiverAddressRequest",
+      "MerchantOrderShippingOptionRequest",
+      "MerchantOrderReceiverAddressCityRequest",
+      "MerchantOrderReceiverAddressStateRequest",
+      "MerchantOrderReceiverAddressCountryRequest",
+      "MerchantOrderShippingEstimateDeliveryRequest",
+      "MerchantOrderShippingSpeedRequest"
+    ],
+    "dist/clients/oAuth/commonTypes.d.ts": [
+      "OAuthResponse"
+    ],
+    "dist/clients/oAuth/create/index.d.ts": [
+      "create"
+    ],
+    "dist/clients/oAuth/create/types.d.ts": [
+      "OAuthCreateClient",
+      "OAuthRequest",
+      "OAuthCreateData"
+    ],
+    "dist/clients/oAuth/getAuthorizationURL/index.d.ts": [
+      "getAuthorizationURL"
+    ],
+    "dist/clients/oAuth/getAuthorizationURL/types.d.ts": [
+      "OAuthGetAuthorizationURLClient",
+      "AuthorizationRequest",
+      "AuthorizationResponse",
+      "OAuthGetAuthorizationURLData"
+    ],
+    "dist/clients/oAuth/index.d.ts": [
+      "OAuth"
+    ],
+    "dist/clients/oAuth/refresh/index.d.ts": [
+      "refresh"
+    ],
+    "dist/clients/oAuth/refresh/types.d.ts": [
+      "OAuthRefreshClient",
+      "OAuthRefresh",
+      "OAuthRefreshData"
+    ],
+    "dist/clients/order/cancel/index.d.ts": [
+      "cancel"
+    ],
+    "dist/clients/order/cancel/types.d.ts": [
+      "OrderCancelData",
+      "OrderCancelClient"
+    ],
+    "dist/clients/order/capture/index.d.ts": [
+      "capture"
+    ],
+    "dist/clients/order/capture/types.d.ts": [
+      "OrderCaptureData",
+      "OrderCaptureClient"
+    ],
+    "dist/clients/order/commonTypes.d.ts": [
+      "OrderResponse",
+      "PayerResponse",
+      "Config",
+      "PointConfigResponse",
+      "QrConfigResponse",
+      "PaymentMethodConfig",
+      "InstallmentsConfig",
+      "InstallmentsInterestFreeConfig",
+      "OnlineConfig",
+      "RetriesConfig",
+      "Track",
+      "TrackValues",
+      "IntegrationDataResponse",
+      "SponsorResponse",
+      "TransactionsResponse",
+      "TransactionsApiResponse",
+      "CashOutResponse",
+      "PaymentResponse",
+      "AutomaticPayments",
+      "AutomaticPaymentsSubscription",
+      "AutomaticPaymentsInvoice",
+      "AutomaticPaymentsPeriod",
+      "StoredCredential",
+      "SubscriptionData",
+      "SubscriptionSequence",
+      "InvoicePeriod",
+      "Attempt",
+      "PaymentApiResponse",
+      "PaymentMethodResponse",
+      "RefundResponse",
+      "Identification",
+      "Address",
+      "Item",
+      "PaymentRequest",
+      "PaymentMethodRequest",
+      "TransactionSecurity",
+      "TransactionSecurityResponse",
+      "TypeResponse",
+      "TaxResponse",
+      "DiscountsResponse",
+      "DiscountPaymentMethodResponse",
+      "DiscountResponse",
+      "InstallmentsResponse",
+      "InstallmentsInterestFreeResponse",
+      "InstallmentsAvailableResponse",
+      "ChargebackResponse",
+      "ExternalCategoryResponse",
+      "SplitRules",
+      "OrderSplitResponse",
+      "CashOutAdditionalInfo",
+      "PaymentCardResponse",
+      "OrderShipmentResponse",
+      "OrderShipmentAddressResponse"
+    ],
+    "dist/clients/order/create/index.d.ts": [
+      "create"
+    ],
+    "dist/clients/order/create/types.d.ts": [
+      "OrderCreateClient",
+      "OrderCreateData",
+      "CreateOrderRequest",
+      "CreateOrderConfig",
+      "OnlineConfigRequest",
+      "PaymentMethodConfigRequest",
+      "TransactionsRequest",
+      "PaymentRequest",
+      "PaymentMethodRequest",
+      "PayerRequest",
+      "ShipmentRequest",
+      "ShippingFreeMethod",
+      "ShipmentAddressRequest",
+      "IntegrationDataRequest",
+      "SponsorRequest",
+      "QrConfigRequest",
+      "OrderSplitRequest",
+      "OrderTaxRequest",
+      "OrderDiscountsRequest",
+      "CashOutRequest"
+    ],
+    "dist/clients/order/events/index.d.ts": [
+      "events"
+    ],
+    "dist/clients/order/events/types.d.ts": [
+      "OrderEventsRequest",
+      "OrderEventsPaymentMethodId",
+      "OrderEventsFailureReason",
+      "OrderEventsClient",
+      "OrderEventsData",
+      "OrderEventsResponse",
+      "OrderEventsStatus"
+    ],
+    "dist/clients/order/get/index.d.ts": [
+      "get"
+    ],
+    "dist/clients/order/get/types.d.ts": [
+      "OrderGetData",
+      "OrderGetClient"
+    ],
+    "dist/clients/order/index.d.ts": [
+      "Order"
+    ],
+    "dist/clients/order/process/index.d.ts": [
+      "process"
+    ],
+    "dist/clients/order/process/types.d.ts": [
+      "OrderProcessData",
+      "OrderProcessClient"
+    ],
+    "dist/clients/order/refund/index.d.ts": [
+      "refund"
+    ],
+    "dist/clients/order/refund/types.d.ts": [
+      "OrderRefundData",
+      "OrderRefundClient",
+      "RefundRequest",
+      "SplitReceiverRefundRequest",
+      "SplitUserRefundRequest",
+      "TransactionRefundRequest"
+    ],
+    "dist/clients/order/search/index.d.ts": [
+      "search"
+    ],
+    "dist/clients/order/search/types.d.ts": [
+      "OrderSearchData",
+      "OrderSearchClient",
+      "OrderSearchRequest",
+      "OrderSearchResponse",
+      "PagingResponse"
+    ],
+    "dist/clients/order/transaction/create/index.d.ts": [
+      "createTransaction"
+    ],
+    "dist/clients/order/transaction/create/types.d.ts": [
+      "OrderCreateTransactionClient",
+      "OrderCreateTransactionData",
+      "OrderCreateTransactionRequest"
+    ],
+    "dist/clients/order/transaction/delete/index.d.ts": [
+      "deleteTransaction"
+    ],
+    "dist/clients/order/transaction/delete/types.d.ts": [
+      "OrderDeleteTransactionClient",
+      "OrderDeleteTransactionData"
+    ],
+    "dist/clients/order/transaction/update/index.d.ts": [
+      "updateTransaction"
+    ],
+    "dist/clients/order/transaction/update/types.d.ts": [
+      "OrderUpdateTransactionClient",
+      "OrderUpdateTransactionData"
+    ],
+    "dist/clients/payment/cancel/index.d.ts": [
+      "cancel"
+    ],
+    "dist/clients/payment/cancel/types.d.ts": [
+      "PaymentCancelData",
+      "PaymentCancelClient"
+    ],
+    "dist/clients/payment/capture/index.d.ts": [
+      "capture"
+    ],
+    "dist/clients/payment/capture/types.d.ts": [
+      "PaymentCaptureData",
+      "PaymentCaptureClient"
+    ],
+    "dist/clients/payment/commonTypes.d.ts": [
+      "MerchantAccount",
+      "Discount",
+      "Fee",
+      "Rules",
+      "Data",
+      "PaymentMethod",
+      "Identification",
+      "Phone",
+      "Payer",
+      "PayerAdditionalInfo",
+      "ShipmentsPayment",
+      "ShipmentsReceiverAddress",
+      "AdditionalInfo",
+      "TransactionDetails",
+      "Barcode",
+      "FeeDetails",
+      "Accounts",
+      "Amounts",
+      "ChargesDetails",
+      "Cardholder",
+      "Card",
+      "BusinessInfo",
+      "ApplicationData",
+      "PayerBankInfo",
+      "CollectorBankInfo",
+      "BankInfo",
+      "TransactionDataReference",
+      "TransactionData",
+      "PointOfInteraction",
+      "NetworkData",
+      "SubscriptionSequenceResponse",
+      "InvoicePeriodResponse",
+      "PaymentOrder",
+      "ThreeDSInfo",
+      "GatewayReference",
+      "Gateway",
+      "Expanded",
+      "PaymentResponse"
+    ],
+    "dist/clients/payment/create/index.d.ts": [
+      "create"
+    ],
+    "dist/clients/payment/create/types.d.ts": [
+      "PaymentCreateClient",
+      "PaymentCreateData",
+      "PaymentCreateRequest",
+      "PayerRequest",
+      "ForwardDataRequest",
+      "NetworkTransactionData",
+      "AddressRequest",
+      "SubMerchant",
+      "PointOfInteractionRequest",
+      "TransactionDataRequest",
+      "NetworkDataRequest",
+      "SubscriptionSequenceRequest",
+      "InvoicePeriodRequest",
+      "PaymentReferenceRequest",
+      "ReferenceRequest",
+      "AdditionalInfo",
+      "PaymentMethod",
+      "PaymentMethodData",
+      "PaymentMethodDataAuthentication",
+      "TransactionDetailsRequest"
+    ],
+    "dist/clients/payment/get/index.d.ts": [
+      "get"
+    ],
+    "dist/clients/payment/get/types.d.ts": [
+      "PaymentGetData",
+      "PaymentGetClient"
+    ],
+    "dist/clients/payment/index.d.ts": [
+      "Payment"
+    ],
+    "dist/clients/payment/search/index.d.ts": [
+      "search"
+    ],
+    "dist/clients/payment/search/types.d.ts": [
+      "PaymentSearchClient",
+      "PaymentSearch",
+      "PaymentSearchResult",
+      "Payer",
+      "TransactionDetails",
+      "PaymentSearchPaging",
+      "PaymentSearchOptions",
+      "PaymentSearchData"
+    ],
+    "dist/clients/payment/update/index.d.ts": [
+      "update"
+    ],
+    "dist/clients/payment/update/types.d.ts": [
+      "PaymentUpdateData",
+      "PaymentUpdateClient"
+    ],
+    "dist/clients/paymentMethod/get/index.d.ts": [
+      "get"
+    ],
+    "dist/clients/paymentMethod/get/types.d.ts": [
+      "PaymentMethodGetClient",
+      "PaymentMethodResponse",
+      "PaymentMethodSettings",
+      "PaymentMethodFinancialInstitutions",
+      "PaymentMethodSettingsBin",
+      "PaymentMethodSettingsCardNumber",
+      "PaymentMethodSettingsSecurityCode"
+    ],
+    "dist/clients/paymentMethod/index.d.ts": [
+      "PaymentMethod"
+    ],
+    "dist/clients/paymentRefund/commonTypes.d.ts": [
+      "Source",
+      "RefundResponse"
+    ],
+    "dist/clients/paymentRefund/create/index.d.ts": [
+      "create"
+    ],
+    "dist/clients/paymentRefund/create/types.d.ts": [
+      "PaymentRefundCreateData",
+      "CreateRefundBody",
+      "PaymentRefundCreateClient"
+    ],
+    "dist/clients/paymentRefund/get/index.d.ts": [
+      "get"
+    ],
+    "dist/clients/paymentRefund/get/types.d.ts": [
+      "PaymentRefundGetData",
+      "PaymentRefundGetClient"
+    ],
+    "dist/clients/paymentRefund/index.d.ts": [
+      "PaymentRefund"
+    ],
+    "dist/clients/paymentRefund/list/index.d.ts": [
+      "list"
+    ],
+    "dist/clients/paymentRefund/list/types.d.ts": [
+      "PaymentRefundListData",
+      "PaymentRefundListClient"
+    ],
+    "dist/clients/paymentRefund/total/index.d.ts": [
+      "total"
+    ],
+    "dist/clients/paymentRefund/total/types.d.ts": [
+      "PaymentRefundTotalData",
+      "PaymentRefundTotalClient"
+    ],
+    "dist/clients/point/cancelPaymentIntent/index.d.ts": [
+      "cancelPaymentIntent"
+    ],
+    "dist/clients/point/cancelPaymentIntent/types.d.ts": [
+      "PointCancelPaymentIntentClient",
+      "PointCancelPaymentIntentData"
+    ],
+    "dist/clients/point/changeDeviceOperatingMode/index.d.ts": [
+      "changeDeviceOperatingMode"
+    ],
+    "dist/clients/point/changeDeviceOperatingMode/types.d.ts": [
+      "PointChangeDeviceOperatingModeClient",
+      "PointChangeDeviceOperatingModeData",
+      "OperatingMode"
+    ],
+    "dist/clients/point/commonTypes.d.ts": [
+      "CancelPaymentIntentResponse",
+      "PaymentIntentStatusResponse",
+      "GetPaymentIntentListResponse",
+      "Event",
+      "GetDevicesResponse",
+      "Device",
+      "ChangeDeviceOperatingModeResponse",
+      "PaymentIntentResponse",
+      "PaymentIntentRequest",
+      "AdditionalInfo",
+      "Payment"
+    ],
+    "dist/clients/point/createPaymentIntent/index.d.ts": [
+      "createPaymentIntent"
+    ],
+    "dist/clients/point/createPaymentIntent/types.d.ts": [
+      "PointCreatePaymentIntentClient",
+      "PointCreatePaymentIntentData"
+    ],
+    "dist/clients/point/getDevices/index.d.ts": [
+      "getDevices"
+    ],
+    "dist/clients/point/getDevices/types.d.ts": [
+      "PointGetDevicesClient",
+      "GetDevicesRequest",
+      "GetDevicesSearch",
+      "PointGetDevicesData"
+    ],
+    "dist/clients/point/getPaymentIntentList/index.d.ts": [
+      "getPaymentIntentList"
+    ],
+    "dist/clients/point/getPaymentIntentList/types.d.ts": [
+      "PointGetPaymentIntentListClient",
+      "GetPaymentIntentListRequest",
+      "GetPaymentIntentList",
+      "PointGetPaymentIntentListData"
+    ],
+    "dist/clients/point/getPaymentIntentStatus/index.d.ts": [
+      "getPaymentIntentStatus"
+    ],
+    "dist/clients/point/getPaymentIntentStatus/types.d.ts": [
+      "PointGetPaymentIntentStatusClient",
+      "PointGetPaymentIntentStatusData"
+    ],
+    "dist/clients/point/index.d.ts": [
+      "Point"
+    ],
+    "dist/clients/point/searchPaymentIntent/index.d.ts": [
+      "searchPaymentIntent"
+    ],
+    "dist/clients/point/searchPaymentIntent/types.d.ts": [
+      "PointSearchPaymentIntentClient",
+      "PointSearchPaymentIntentData"
+    ],
+    "dist/clients/preApproval/commonTypes.d.ts": [
+      "AutoRecurringRequest",
+      "AutoRecurringWithFreeTrial",
+      "FreeTrial",
+      "AutoRecurringResponse",
+      "PreApprovalRequest",
+      "SummarizedResponse",
+      "PreApprovalResponse"
+    ],
+    "dist/clients/preApproval/create/index.d.ts": [
+      "create"
+    ],
+    "dist/clients/preApproval/create/types.d.ts": [
+      "PreApprovalCreateData",
+      "PreApprovalCreateClient"
+    ],
+    "dist/clients/preApproval/get/index.d.ts": [
+      "get"
+    ],
+    "dist/clients/preApproval/get/types.d.ts": [
+      "PreApprovalGetData",
+      "PreApprovalGetClient"
+    ],
+    "dist/clients/preApproval/index.d.ts": [
+      "PreApproval"
+    ],
+    "dist/clients/preApproval/search/index.d.ts": [
+      "search"
+    ],
+    "dist/clients/preApproval/search/types.d.ts": [
+      "PreApprovalSearchClient",
+      "PreApprovalSearchData",
+      "PreApprovalSearchOptions",
+      "PreApprovalSearchResponse",
+      "PreApprovalResults"
+    ],
+    "dist/clients/preApproval/update/index.d.ts": [
+      "update"
+    ],
+    "dist/clients/preApproval/update/types.d.ts": [
+      "PreApprovalUpdateClient",
+      "updatePreApprovalRequest",
+      "AutoRecurringRequest",
+      "PreApprovalUpdateData",
+      "PreApprovalUpdateResponse"
+    ],
+    "dist/clients/preApprovalPlan/commonTypes.d.ts": [
+      "AutoRecurring",
+      "FreeTrial",
+      "PaymentMethodsAllowed",
+      "PaymentType",
+      "PaymentMethod",
+      "PreApprovalPlanRequest",
+      "PreApprovalPlanResponse"
+    ],
+    "dist/clients/preApprovalPlan/create/index.d.ts": [
+      "create"
+    ],
+    "dist/clients/preApprovalPlan/create/types.d.ts": [
+      "PreApprovalPlanCreateClient",
+      "PreApprovalPlanCreateData"
+    ],
+    "dist/clients/preApprovalPlan/get/index.d.ts": [
+      "get"
+    ],
+    "dist/clients/preApprovalPlan/get/types.d.ts": [
+      "PreApprovalPlanGetClient",
+      "PreApprovalPlanGetData"
+    ],
+    "dist/clients/preApprovalPlan/index.d.ts": [
+      "PreApprovalPlan"
+    ],
+    "dist/clients/preApprovalPlan/search/index.d.ts": [
+      "search"
+    ],
+    "dist/clients/preApprovalPlan/search/types.d.ts": [
+      "PreApprovalPlanSearchClient",
+      "PreApprovalPlanSearchOptions",
+      "PreApprovalPlanSearchResponse",
+      "PreApprovalPlanSearchPaging",
+      "PreApprovalPlanSearchData"
+    ],
+    "dist/clients/preApprovalPlan/update/index.d.ts": [
+      "update"
+    ],
+    "dist/clients/preApprovalPlan/update/types.d.ts": [
+      "PreApprovalPlanId",
+      "UpdatePreApprovalPlanUpdateClient",
+      "UpdatePreApprovalPlanUpdateData"
+    ],
+    "dist/clients/preference/commonTypes.d.ts": [
+      "Phone",
+      "Payer",
+      "ExcludedPaymentMethods",
+      "ExcludedPaymentTypes",
+      "PaymentMethods",
+      "TrackValues",
+      "Track",
+      "BackUrls",
+      "RedirectUrls",
+      "PreferenceRequest",
+      "PreferenceResponse"
+    ],
+    "dist/clients/preference/create/index.d.ts": [
+      "create"
+    ],
+    "dist/clients/preference/create/types.d.ts": [
+      "PreferenceCreateClient",
+      "PreferenceCreateData"
+    ],
+    "dist/clients/preference/get/index.d.ts": [
+      "get"
+    ],
+    "dist/clients/preference/get/types.d.ts": [
+      "PreferenceGetClient",
+      "PreferenceGetData"
+    ],
+    "dist/clients/preference/index.d.ts": [
+      "Preference"
+    ],
+    "dist/clients/preference/search/index.d.ts": [
+      "search"
+    ],
+    "dist/clients/preference/search/types.d.ts": [
+      "PreferenceSearchClient",
+      "PreferenceSearchResponse",
+      "Elements",
+      "PreferenceSearchOptions",
+      "PreferenceSearchData"
+    ],
+    "dist/clients/preference/update/index.d.ts": [
+      "update"
+    ],
+    "dist/clients/preference/update/types.d.ts": [
+      "PreferenceId",
+      "PreferenceUpdateClient",
+      "PreferenceUpdateData"
+    ],
+    "dist/clients/user/get/index.d.ts": [
+      "get"
+    ],
+    "dist/clients/user/get/types.d.ts": [
+      "UserGetClient",
+      "UserResponse",
+      "Identification",
+      "Address",
+      "Phone",
+      "AlternativePhone",
+      "BillData",
+      "SellerReputation",
+      "SellerReputationMetrics",
+      "SellerReputationMetricsSales",
+      "SellerReputationTransactions",
+      "SellerReputationTransactionsRatings",
+      "BuyerReputation",
+      "BuyerReputationTransactions",
+      "BuyerReputationTransactionsWithoutUnits",
+      "BuyerReputationTransactionsWithUnits",
+      "Status",
+      "StatusBilling",
+      "StatusShoppingCart",
+      "StatusAllowImmediatePayment",
+      "Company",
+      "Credit",
+      "Context",
+      "SellerReputationMetricsRating",
+      "StatusImmediatePayment",
+      "UserGetData"
+    ],
+    "dist/clients/user/index.d.ts": [
+      "User"
+    ],
+    "dist/mercadoPagoConfig.d.ts": [
+      "MercadoPagoConfig"
+    ],
+    "dist/types.d.ts": [
+      "Config",
+      "Options",
+      "SearchOptions",
+      "ApiResponse",
+      "ResponseFields"
+    ],
+    "dist/utils/config/index.d.ts": [
+      "AppConfig"
+    ],
+    "dist/utils/errors/index.d.ts": [
+      "MercadoPagoError",
+      "MPBadRequestError",
+      "MPAuthenticationError",
+      "MPPaymentError",
+      "MPForbiddenError",
+      "MPNotFoundError",
+      "MPIdempotencyError",
+      "MPValidationError",
+      "MPResourceLockedError",
+      "MPDependencyError",
+      "MPRateLimitError",
+      "MPServerError",
+      "MPConnectionError",
+      "buildError"
+    ],
+    "dist/utils/pagination/index.d.ts": [
+      "createAutoPagingIterable"
+    ],
+    "dist/utils/pagination/types.d.ts": [
+      "Paging",
+      "PageResult"
+    ],
+    "dist/utils/types.d.ts": [
+      "RestClientConfig"
+    ],
+    "dist/utils/webhook/index.d.ts": [
+      "SignatureFailureReason",
+      "InvalidWebhookSignatureError",
+      "ValidateOptions",
+      "WebhookSignatureValidator"
+    ]
+  }
+}
