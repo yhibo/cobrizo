@@ -13,6 +13,7 @@ crate::model! {
 
 crate::model! {
     OAuthResponse {
+        #[serde(deserialize_with="access_token")]
         required access_token: String;
         public_key: String,
         refresh_token: String,
@@ -41,4 +42,12 @@ crate::model! {
         code_challenge: String,
         code_challenge_method: String,
     }
+}
+
+fn access_token<'de, D: serde::Deserializer<'de>>(de: D) -> Result<String, D::Error> {
+    let token = <String as serde::Deserialize>::deserialize(de)?;
+    if !crate::client::valid_token(&token) {
+        return Err(serde::de::Error::custom("invalid OAuth access token"));
+    }
+    Ok(token)
 }

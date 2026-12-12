@@ -23,12 +23,16 @@ impl<'a> Api<'a> {
     /// `POST /point/integration-api/devices/{device_id}/payment-intents`. Use a distinct, persisted key for this intent.
     /// # Errors
     /// Returns a local validation failure or a redacted request error.
+    /// Supply the amount in minor units. For example ARS 15.00 is 1500.
     pub async fn create_payment_intent(
         &self,
         device_id: &crate::Id,
         input: &CreatePaymentIntent,
         key: &crate::IdempotencyKey,
     ) -> Result<PaymentIntentResponse, Error> {
+        if input.amount.unwrap_or_default() == 0 {
+            return Err(Error::InvalidInput("expected positive Point minor units"));
+        }
         self.0
             .send(
                 Method::POST,

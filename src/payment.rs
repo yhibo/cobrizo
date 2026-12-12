@@ -136,6 +136,15 @@ impl<'a> Api<'a> {
         input: &Update,
         key: &crate::IdempotencyKey,
     ) -> Result<PaymentResponse, Error> {
+        match (&input.capture, &input.transaction_amount) {
+            (crate::Field::Value(true), crate::Field::Value(amount)) => positive(amount.as_str())?,
+            (crate::Field::Value(true) | crate::Field::Null, _) => {
+                return Err(Error::InvalidInput(
+                    "use explicit capture or provide a positive amount",
+                ));
+            }
+            _ => {}
+        }
         self.0
             .send(
                 Method::PUT,

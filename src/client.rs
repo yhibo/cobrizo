@@ -61,6 +61,10 @@ pub struct Client {
 }
 crate::redact!(Client, Options);
 
+pub(crate) fn valid_token(value: &str) -> bool {
+    !value.is_empty() && value.bytes().all(|b| b.is_ascii_graphic())
+}
+
 fn sensitive(value: &str) -> Result<HeaderValue, Error> {
     let mut h = HeaderValue::from_str(value).map_err(|_| Error::InvalidInput("invalid header"))?;
     h.set_sensitive(true);
@@ -71,7 +75,7 @@ impl Client {
     /// # Errors
     /// Rejects malformed credentials and transport initialization failures.
     pub fn new(access_token: &str) -> Result<Self, Error> {
-        if access_token.is_empty() || !access_token.bytes().all(|b| b.is_ascii_graphic()) {
+        if !valid_token(access_token) {
             return Err(Error::InvalidInput("invalid access token"));
         }
         Self::build(API, Some(access_token))
@@ -255,6 +259,7 @@ impl Client {
                 status: None,
                 request_id: None,
                 retry_after: None,
+                invalid_retry_after: false,
                 indeterminate: write,
             })?;
         let status = response.status().as_u16();
@@ -264,15 +269,18 @@ impl Client {
             .and_then(|v| v.to_str().ok())
             .filter(|s| valid_request_id(s))
             .map(str::to_owned);
-        let retry_after = if status == 429 {
-            headers
-                .get("retry-after")
-                .and_then(|v| v.to_str().ok())
-                .and_then(|s| s.parse().ok())
-                .map(Duration::from_secs)
-        } else {
-            None
-        };
+        // Never replace a duplicate, invalid or HTTP-date Retry-After with a shorter local delay.
+        let mut delays = headers.get_all("retry-after").iter();
+        let delay = delays
+            .next()
+            .filter(|_| matches!(status, 408 | 429 | 500..=599));
+        let retry_after = delay
+            .filter(|_| delays.next().is_none())
+            .and_then(|v| v.to_str().ok())
+            .filter(|s| s.bytes().all(|b| b.is_ascii_digit()))
+            .and_then(|s| s.parse().ok())
+            .map(Duration::from_secs);
+        let invalid_retry_after = delay.is_some() && retry_after.is_none();
         if let Some(observer) = &self.on_response {
             observer(&ResponseInfo {
                 status,
@@ -285,6 +293,7 @@ impl Client {
             status: Some(status),
             request_id: request_id.clone(),
             retry_after,
+            invalid_retry_after,
             indeterminate: write
                 && (!matches!(status, 400..=499) || matches!(status, 408 | 409 | 423 | 424 | 425)),
         };

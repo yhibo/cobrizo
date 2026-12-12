@@ -8,14 +8,14 @@
 | 400 or 422 | Compare the typed request with the country and product contract. Check omitted versus null fields, payment method and currency. Resolve the reported cause privately. |
 | 401, 403 or unexpected 404 | Check application, seller, permissions, product availability and resource ownership. Avoid retrying another route or switching credentials automatically. |
 | 409, 423, 424, 425 or 408 on a write | The request may conflict with an operation already in progress. Keep the original key and reconcile. |
-| 429 | Stop sending new work and honor the provider delay. A numeric Retry-After is available in the error. Only explicit read policies perform automatic retries. |
+| 429 | Stop sending new work and honor the provider delay. A numeric Retry-After is available for throttling, timeouts and server errors. An HTTP date, duplicate header or invalid value stops automatic retries. Only explicit read policies perform automatic retries. |
 | Lost response, redirect, malformed success, 5xx, timeout or canceled task | Treat a dispatched write as unresolved. Keep the original payload and key. Retrieve the resource or find the existing order by reference. Escalate multiple matches. |
 | Unknown status or missing transaction | Preserve the raw status, keep the intent pending and retrieve it again later. Never turn a new status into a paid sale. |
 | Missing or invalid signature | Check the raw header multiplicity, exact request ID, query data ID and local clock. Reject the delivery on a signed route. Use authenticated readback on a separate reconciliation path. |
 
 ## Reconciliation
 
-Use `Error::is_indeterminate()` for a returned error. Cancellation can leave no error at all. Persist a pending record before polling the future. A definitive rejection of a later attempt cannot settle an earlier unknown one.
+Prefer a fresh UUID v4 per keyed intent where the product permits it. Save the key for every subsequent attempt of that intent. Use `Error::is_indeterminate()` for a returned error. Cancellation can leave no error at all. Persist a pending record before polling the future. A definitive rejection of a later attempt cannot settle an earlier unknown one.
 
 For a partial refund, locate its payment and compare the individual refund ID, amount and cumulative refunded amount against the saved intent. Never replace a partial refund with a total one. For a store write with no idempotency key, use a unique external reference and check ownership before any manual retry. A timeout during OAuth token exchange or a terminal print also requires endpoint-specific recovery. Replaying a grant or print action can have lasting effects.
 

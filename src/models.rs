@@ -23,19 +23,24 @@ macro_rules! model {
         }
         $crate::redact!(Search);
     };
-    ($name:ident { required $required:ident: $rt:ty; $($fields:tt)* }) => {
-        $crate::model!(@model [] $name { $required:$rt } { $($fields)* });
+    ($name:ident { $(#[$attr:meta])* required $required:ident: $rt:ty; $($fields:tt)* }) => {
+        $crate::model!(@model [] [] $name { $(#[$attr])* $required:$rt } { $($fields)* });
+    };
+    (strict $name:ident { $($fields:tt)* }) => {
+        $crate::model!(@model [Default,] [#[serde(deny_unknown_fields)]] $name {} { $($fields)* });
     };
     ($name:ident { $($fields:tt)* }) => {
-        $crate::model!(@model [Default,] $name {} { $($fields)* });
+        $crate::model!(@model [Default,] [] $name {} { $($fields)* });
     };
-    (@model [$($default:tt)*] $name:ident { $($required:ident:$rt:ty)? }
+    (@model [$($default:tt)*] [$($config:tt)*] $name:ident { $($(#[$rattr:meta])* $required:ident:$rt:ty)? }
           { $($(#[$attr:meta])* $field:ident:$ty:ty,)* }) => {
         #[doc=concat!("Typed `",stringify!($name),"` wire object. Absent optional fields are omitted.")]
         #[derive($($default)* Clone, serde::Serialize, serde::Deserialize)]
+        $($config)*
         pub struct $name {
             $(
                 #[doc=concat!("Required `",stringify!($required),"` value.")]
+                $(#[$rattr])*
                 pub $required:$rt,
             )?
             $(
@@ -54,6 +59,7 @@ macro_rules! patch {
     ($name:ident { $($(#[$attr:meta])* $field:ident:$ty:ty,)* }) => {
         /// Partial update. Unset fields are omitted. Use explicit null only when supported.
         #[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
         pub struct $name {
             $(
                 #[doc=concat!("Update for `",stringify!($field),"`.")]
@@ -66,3 +72,12 @@ macro_rules! patch {
     }
 }
 pub(crate) use patch;
+
+/// Omission uses the provider default. Explicit null is ambiguous for capture settings.
+pub(crate) fn present<'de, D, T>(de: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::Deserialize<'de>,
+{
+    T::deserialize(de).map(Some)
+}

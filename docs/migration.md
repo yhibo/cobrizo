@@ -17,6 +17,14 @@ Start with [the local order](../examples/qr.rs) and [the in-memory payment](../e
 | SDK-generated key or automatic write retries | Create the key in the application and save it before sending. Reconcile the original attempt before any retry. |
 | Go typed errors or Node exceptions | Match `Error::Request` and `Failure`. Check `is_indeterminate()`. An observer can receive sanitized response metadata. |
 
+## Guard against accidental capture
+
+When importing JSON, use snake_case API field names. Payment, advanced payment and order creation reject unknown top-level keys. Updates reject unknown fields as well. Omitting `capture` leaves the provider default in effect. Send `false` explicitly when reserving funds without capture. Null capture flags are invalid.
+
+For a partial payment capture, prefer `capture_amount`. An update with `capture: true` requires a positive transaction amount. For full capture call `payment().capture(&id, None, &key)` or `advanced_payment().capture(&id, &key)`. Advanced payment updates cannot initiate capture. Older Point payment intents express `amount` in integer minor units, so ARS 15.00 is 1500. Do not pass the Orders decimal string to that endpoint.
+
+Transaction creation and updates return the complete Go models. A malformed success or empty receipt leaves the write unresolved. Review the [regressions](../tests/guardrails.rs) before adapting a serializer.
+
 ## Rehearse a migration
 
 Run these commands from the checkout. The first two commands demonstrate the different JSON forms. The tests exercise the corresponding operations and recovery paths against a local HTTP server.
@@ -24,7 +32,7 @@ Run these commands from the checkout. The first two commands demonstrate the dif
 ```sh
 cargo run --locked --example payment
 cargo run --locked --example qr
-cargo test --locked --test go --test go_models --test wire --test safety
+cargo test --locked --test go --test go_models --test wire --test safety --test guardrails
 ```
 
 Before switching a consumer, compare saved synthetic request fixtures, including exact types, product eligibility and keys. Keep pending intents under a single writer during cutover. Reconcile them with the original seller and reference. Never send a second live payment for comparison.

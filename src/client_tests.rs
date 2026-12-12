@@ -78,7 +78,7 @@ async fn errors_are_safe_even_for_hostile_bodies() {
         assert_eq!(err.is_indeterminate(), uncertain);
         assert!(!format!("{err:?} {err}").contains("secret"));
         assert!(
-            matches!(err,Error::Request{kind:k,status:Some(s),request_id:None,retry_after,..} if k==kind && s==status && retry_after==(status==429).then_some(Duration::from_secs(9))),
+            matches!(err,Error::Request{kind:k,status:Some(s),request_id:None,retry_after,..} if k==kind && s==status && retry_after==matches!(status,429|503|408).then_some(Duration::from_secs(9))),
             "{err:?}"
         );
     }

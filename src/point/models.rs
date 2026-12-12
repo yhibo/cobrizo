@@ -3,6 +3,7 @@
 crate::model! {
     CreatePaymentIntent {
         additional_info: AdditionalInfo,
+        /// Integer minor units. For example ARS 15.00 is 1500.
         amount: u64,
         description: String,
         payment: Payment,
@@ -13,6 +14,7 @@ crate::model! {
     PaymentIntentResponse {
         required id: crate::Id;
         additional_info: AdditionalInfo,
+        /// Integer minor units. For example ARS 15.00 is 1500.
         amount: u64,
         description: String,
         device_id: String,
@@ -76,7 +78,7 @@ crate::model! {
 
 crate::model! {
     ChangeDeviceOperatingModeResponse {
-        operating_mode: String,
+        required operating_mode: String;
     }
 }
 

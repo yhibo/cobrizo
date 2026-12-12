@@ -1,14 +1,16 @@
 //! Wire models for Order. Sensitive fields are redacted in Debug.
 
 crate::model! {
-    Create {
+    strict Create {
         #[serde(rename = "type")]
         kind: String,
         external_reference: String,
         transactions: TransactionsRequest,
         payer: PayerRequest,
         total_amount: crate::Amount,
+        #[serde(default, deserialize_with = "crate::models::present")]
         capture_mode: String,
+        #[serde(default, deserialize_with = "crate::models::present")]
         processing_mode: String,
         description: String,
         marketplace: String,
@@ -36,7 +38,7 @@ crate::model! {
         country_code: String,
         status: String,
         status_detail: String,
-        user_id: String,
+        user_id: crate::Id,
         client_token: String,
         capture_mode: String,
         integration_data: IntegrationDataResponse,
@@ -115,11 +117,8 @@ crate::model! {
     }
 }
 
-crate::model! {
-    TransactionsApiResponse {
-        payments: Vec<PaymentResponse>,
-    }
-}
+/// Full Go response, retaining the compatibility name for the transaction endpoint.
+pub type TransactionsApiResponse = TransactionsResponse;
 
 crate::model! {
     UpdateTransaction {
@@ -133,11 +132,8 @@ crate::model! {
     }
 }
 
-crate::model! {
-    PaymentApiResponse {
-        payment_method: PaymentMethodResponse,
-    }
-}
+/// Full Go response, retaining the compatibility name for the transaction endpoint.
+pub type PaymentApiResponse = PaymentResponse;
 
 crate::model! {
     TransactionsRequest {
@@ -245,7 +241,7 @@ crate::model! {
 crate::model! {
     IntegrationDataResponse {
         corporation_id: String,
-        application_id: String,
+        application_id: crate::Id,
         integrator_id: String,
         platform_id: String,
         sponsor: SponsorResponse,

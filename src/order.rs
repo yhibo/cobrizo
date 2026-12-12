@@ -196,7 +196,7 @@ impl<'a> Api<'a> {
         key: &crate::IdempotencyKey,
     ) -> Result<TransactionsApiResponse, Error> {
         self.0
-            .send(
+            .send::<TransactionReceipt<TransactionsResponse>>(
                 Method::POST,
                 &["v1", "orders", id.as_str(), "transactions"],
                 None::<&()>,
@@ -204,6 +204,7 @@ impl<'a> Api<'a> {
                 Some(key),
             )
             .await
+            .map(|receipt| receipt.0)
     }
 
     /// `PUT /v1/orders/{id}/transactions/{transactionId}`. Use a distinct, persisted key for this intent.
@@ -217,7 +218,7 @@ impl<'a> Api<'a> {
         key: &crate::IdempotencyKey,
     ) -> Result<PaymentApiResponse, Error> {
         self.0
-            .send(
+            .send::<TransactionReceipt<PaymentResponse>>(
                 Method::PUT,
                 &[
                     "v1",
@@ -231,6 +232,7 @@ impl<'a> Api<'a> {
                 Some(key),
             )
             .await
+            .map(|receipt| receipt.0)
     }
 
     /// `DELETE /v1/orders/{id}/transactions/{transactionId}`. Use a distinct, persisted key for this intent.
@@ -383,5 +385,50 @@ impl Refund {
             _ => return Err(invalid),
         }
         Ok(())
+    }
+}
+
+// A partial nested resource may omit its fields. A write receipt needs recognizable data.
+// Validation at decoding time preserves the response metadata and the indeterminate flag.
+struct TransactionReceipt<T>(T);
+
+trait Receipt {
+    fn recognizable(&self) -> bool;
+}
+
+impl Receipt for PaymentResponse {
+    fn recognizable(&self) -> bool {
+        self.id.is_some()
+            || self.amount.is_some()
+            || self.payment_method.as_ref().is_some_and(|method| {
+                method.id.is_some()
+                    || method
+                        .financial_institution
+                        .as_deref()
+                        .is_some_and(|s| !s.trim().is_empty())
+                    || method.kind.as_deref().is_some_and(|s| !s.trim().is_empty())
+            })
+    }
+}
+
+impl Receipt for TransactionsResponse {
+    fn recognizable(&self) -> bool {
+        self.payments.iter().flatten().any(Receipt::recognizable)
+            || self
+                .cash_outs
+                .iter()
+                .flatten()
+                .any(|entry| entry.id.is_some() || entry.amount.is_some())
+    }
+}
+
+impl<'de, T: serde::Deserialize<'de> + Receipt> serde::Deserialize<'de> for TransactionReceipt<T> {
+    fn deserialize<D: serde::Deserializer<'de>>(de: D) -> Result<Self, D::Error> {
+        let data = T::deserialize(de)?;
+        if data.recognizable() {
+            Ok(Self(data))
+        } else {
+            Err(serde::de::Error::custom("empty transaction receipt"))
+        }
     }
 }

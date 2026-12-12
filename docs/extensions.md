@@ -33,7 +33,7 @@ The [printing guide](https://www.mercadopago.com.ar/developers/es/docs/mp-point/
 
 ## Installment quotes
 
-`client.installments().get(&query)` implements [GET /v1/payment_methods/installments](https://github.com/mercadopago/openapi/blob/4bf7b8751434d29f5a1d9a2dfe498c69ce50d3cb/by-site/MLA/spec3.yaml#L2460-L2540) from the pinned MLA schema. **Current availability is unconfirmed.** Both links from the Argentine reference navigation, [Checkout Pro](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro/payment-methods/installments/get) and [Checkout Pro Preferences](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/payment-methods/installments/get), returned HTTP 404 during the review. No request was sent to the API host.
+`client.installments().get(&query)` implements [GET /v1/payment_methods/installments](https://github.com/mercadopago/openapi/blob/4bf7b8751434d29f5a1d9a2dfe498c69ce50d3cb/by-site/MLA/spec3.yaml#L2460-L2540) from the pinned MLA schema. **Current availability is unconfirmed.** Both installment references in the Argentine navigation returned HTTP 404 during review. The affected routes were `checkout-pro/payment-methods/installments/get` and `checkout-pro-preferences/payment-methods/installments/get`. No request was sent to the API host.
 
 Use `installments::Query::new(payment_method_id, amount)` for a positive decimal amount. Optional issuer ID and six-digit `Bin` filters travel in the query. Avoid logging request URLs, even in proxies, and never submit a full card number. Preserve the quoted installment and total amounts as returned. A quote confers no payment authorization.
 

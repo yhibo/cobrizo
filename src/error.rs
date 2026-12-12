@@ -76,6 +76,8 @@ pub enum Error {
         request_id: Option<String>,
         /// Server delay for a throttled request, in whole seconds.
         retry_after: Option<Duration>,
+        /// Retry-After was present but not a single supported numeric delay.
+        invalid_retry_after: bool,
         /// A write may have been applied. Reconcile before acting.
         indeterminate: bool,
     },

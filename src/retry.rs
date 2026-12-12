@@ -50,6 +50,7 @@ impl ReadRetry {
             kind,
             status,
             retry_after,
+            invalid_retry_after: false,
             ..
         } = error
         else {

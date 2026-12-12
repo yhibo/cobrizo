@@ -96,12 +96,13 @@ crate::model! {
 }
 
 crate::model! {
-    Create {
+    strict Create {
         additional_info: CreateAdditionalInfo,
         application_fee: crate::NumberAmount,
         binary_mode: bool,
         callback_url: String,
         campaign_id: u64,
+        #[serde(default, deserialize_with = "crate::models::present")]
         capture: bool,
         coupon_amount: crate::NumberAmount,
         coupon_code: String,

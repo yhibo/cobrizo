@@ -970,7 +970,7 @@ async fn point_change_device_operating_mode() {
         .change_device_operating_mode(&id(), &input, &key())
         .await
         .unwrap();
-    assert!(result.operating_mode.is_some());
+    assert_eq!(result.operating_mode, "PDV");
     check(
         rx.await.unwrap(),
         "PATCH",
@@ -1284,13 +1284,39 @@ async fn order_search() {
 async fn order_create_transaction() {
     let input: cobrizo::order::CreateTransaction =
         serde_json::from_value(json!({"payments": [{"amount": "30.00"}]})).unwrap();
-    let (client, rx) = common::mock(200, r#"{"payments":[{"id":"77"}]}"#);
+    let (client, rx) = common::mock(
+        200,
+        r#"{"payments":[{"id":"77","amount":"30.00"}],"cash_outs":[{"id":"C1","amount":"20.00"}],"refunds":[{"id":"R1","status":"pending"}],"chargebacks":[{"id":"CB1","status":"opened"}]}"#,
+    );
     let result = client
         .order()
         .create_transaction(&id(), &input, &key())
         .await
         .unwrap();
-    assert!(result.payments.is_some());
+    assert_eq!(
+        result.payments.unwrap()[0]
+            .amount
+            .as_ref()
+            .unwrap()
+            .as_str(),
+        "30.00"
+    );
+    assert_eq!(
+        result.cash_outs.unwrap()[0]
+            .amount
+            .as_ref()
+            .unwrap()
+            .as_str(),
+        "20.00"
+    );
+    assert_eq!(
+        result.refunds.unwrap()[0].status.as_deref(),
+        Some("pending")
+    );
+    assert_eq!(
+        result.chargebacks.unwrap()[0].id.as_ref().unwrap().as_str(),
+        "CB1"
+    );
     check(
         rx.await.unwrap(),
         "POST",
@@ -1303,13 +1329,19 @@ async fn order_create_transaction() {
 async fn order_update_transaction() {
     let input: cobrizo::order::UpdateTransaction =
         serde_json::from_value(json!({"amount": "4.95"})).unwrap();
-    let (client, rx) = common::mock(200, r#"{"payment_method":{"id":"visa"}}"#);
+    let (client, rx) = common::mock(
+        200,
+        r#"{"id":"B#17","amount":"4.95","status":"processed","payment_method":{"id":"visa"}}"#,
+    );
     let result = client
         .order()
         .update_transaction(&id(), &second(), &input, &key())
         .await
         .unwrap();
     assert!(result.payment_method.is_some());
+    assert_eq!(result.id.unwrap().as_str(), "B#17");
+    assert_eq!(result.amount.unwrap().as_str(), "4.95");
+    assert_eq!(result.status.as_deref(), Some("processed"));
     check(
         rx.await.unwrap(),
         "PUT",

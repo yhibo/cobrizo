@@ -78,6 +78,12 @@ impl<'a> Api<'a> {
         input: &Update,
         key: &crate::IdempotencyKey,
     ) -> Result<AdvancedPaymentResponse, Error> {
+        if matches!(
+            input.capture,
+            crate::Field::Value(true) | crate::Field::Null
+        ) {
+            return Err(Error::InvalidInput("use explicit advanced payment capture"));
+        }
         self.0
             .send(
                 Method::PUT,

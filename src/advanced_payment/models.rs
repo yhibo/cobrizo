@@ -1,7 +1,7 @@
 //! Wire models for AdvancedPayment. Sensitive fields are redacted in Debug.
 
 crate::model! {
-    Create {
+    strict Create {
         application_id: String,
         payments: Vec<AdvancedPaymentPaymentRequest>,
         disbursements: Vec<AdvancedPaymentDisbursementRequest>,
@@ -9,6 +9,7 @@ crate::model! {
         external_reference: String,
         description: String,
         binary_mode: bool,
+        #[serde(default, deserialize_with = "crate::models::present")]
         capture: bool,
         additional_info: serde_json::Value,
         metadata: serde_json::Value,
