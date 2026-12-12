@@ -44,12 +44,12 @@ features = [
 Este programa arma la misma orden y comprueba el total sin conectarse a la red. El segundo argumento de `CreateOrder::new` es el **ID externo de la caja**.
 
 ```rust
-use cobrizo::Error;
+use cobrizo::Error as E;
 use cobrizo::qr::{
     CreateOrder, Item, Mode,
 };
 
-fn main() -> Result<(), Error> {
+fn main() -> Result<(), E> {
     let item = Item::new(
         "Sample",
         "24.99".parse()?,
@@ -62,7 +62,8 @@ fn main() -> Result<(), Error> {
         Mode::Hybrid,
         vec![item],
     )?;
-    let sum = qr.total_amount();
+    let sum =
+        qr.total_amount();
     assert_eq!(
         sum.as_str(), "49.98"
     );
@@ -90,7 +91,7 @@ Revisá las reglas de la moneda y del producto antes de armar la solicitud. La s
 ## Si no sabés si la operación se completó
 
 1. Guardá la solicitud y su clave de idempotencia **antes de enviarla**. Usá una clave distinta para cada operación nueva que la admita.
-2. Si se agota el tiempo de espera, se cancela la tarea o se pierde la respuesta, consultá la orden con el cliente del vendedor original. El SDK nunca reintenta escrituras automáticamente. Si corresponde reintentar, conservá la clave y el contenido originales.
+2. Si se agota el tiempo de espera, se cancela la tarea o se pierde la respuesta, consultá la orden con el cliente del vendedor original. Si no recibiste el ID al crearla, buscala por referencia externa y fecha y conciliá los resultados. El SDK nunca reintenta escrituras automáticamente. Si corresponde reintentar, conservá la clave y el contenido originales.
 3. Antes de entregar la compra, verificá el vendedor, la referencia, la moneda, el importe, el pago y las devoluciones. Un escaneo o una notificación por sí solos no confirman el pago. En las rutas que exigen firma, rechazá los mensajes sin firma válida y conciliá las órdenes pendientes por separado.
 
 Evitá registrar tokens, firmas, datos personales y contenido de códigos QR. Consultá la [guía de problemas frecuentes](docs/troubleshooting.md) y la [política de seguridad](SECURITY.md).

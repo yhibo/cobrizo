@@ -44,12 +44,12 @@ features = [
 This complete program builds the same order and checks the total entirely offline. The second argument to `CreateOrder::new` is the register's **external ID**.
 
 ```rust
-use cobrizo::Error;
+use cobrizo::Error as E;
 use cobrizo::qr::{
     CreateOrder, Item, Mode,
 };
 
-fn main() -> Result<(), Error> {
+fn main() -> Result<(), E> {
     let item = Item::new(
         "Sample",
         "24.99".parse()?,
@@ -62,7 +62,8 @@ fn main() -> Result<(), Error> {
         Mode::Hybrid,
         vec![item],
     )?;
-    let sum = qr.total_amount();
+    let sum =
+        qr.total_amount();
     assert_eq!(
         sum.as_str(), "49.98"
     );
@@ -90,7 +91,7 @@ Check local currency and product rules before constructing a request. Point even
 ## Recover from an uncertain write
 
 1. Persist the request and its idempotency key **before sending**. Use a distinct key for each new operation that accepts one.
-2. If a timeout, cancellation or lost response leaves the result uncertain, retrieve the order with the original seller's client. The SDK never automatically retries a write. If a retry is appropriate, reuse the original key and payload.
+2. If a timeout, cancellation or lost response leaves the result uncertain, retrieve the order with the original seller's client. If creation returned no ID, search by external reference and date, then reconcile the matches. The SDK never automatically retries a write. If a retry is appropriate, reuse the original key and payload.
 3. Before fulfilling a sale, match the seller, reference, currency, amount, payment and refund state. A scan or notification alone cannot confirm payment. Reject missing or invalid signatures on signed routes and reconcile pending orders independently.
 
 Keep tokens, signatures, personal data and QR payloads out of logs. See [troubleshooting](docs/troubleshooting.md) and the [security policy](SECURITY.md).
