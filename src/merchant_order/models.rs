@@ -1,0 +1,345 @@
+//! Wire models for MerchantOrder. Sensitive fields are redacted in Debug.
+
+crate::model! {
+    Create {
+        collector: Collector,
+        preference_id: String,
+        application_id: String,
+        site_id: String,
+        payer: MerchantOrderPayerRequest,
+        sponsor_id: String,
+        items: Vec<MerchantOrderItemRequest>,
+        notification_url: String,
+        additional_info: String,
+        external_reference: String,
+        marketplace: String,
+        version: u64,
+    }
+}
+
+crate::model! {
+    MerchantOrderResponse {
+        required id: crate::Id;
+        preference_id: String,
+        application_id: String,
+        status: String,
+        site_id: String,
+        payer: MerchantOrderPayer,
+        collector: MerchantOrderCollector,
+        sponsor_id: String,
+        payments: Vec<MerchantOrderPayment>,
+        paid_amount: crate::NumberAmount,
+        refunded_amount: crate::NumberAmount,
+        shipping_cost: crate::NumberAmount,
+        date_created: String,
+        cancelled: bool,
+        items: Vec<MerchantOrderItem>,
+        shipments: Vec<MerchantOrderShipment>,
+        notification_url: String,
+        additional_info: String,
+        external_reference: String,
+        marketplace: String,
+        total_amount: crate::NumberAmount,
+        order_status: String,
+        last_updated: String,
+        is_test: bool,
+    }
+}
+
+crate::patch! {
+    Update {
+        site_id: String,
+        payer: MerchantOrderPayerRequest,
+        sponsor_id: String,
+        items: Vec<MerchantOrderItemRequest>,
+        shipments: Vec<MerchantOrderShipmentRequest>,
+        notification_url: String,
+        additional_info: String,
+        external_reference: String,
+        marketplace: String,
+        preference_id: String,
+        collector: Collector,
+        application_id: String,
+        version: u64,
+    }
+}
+
+crate::model! {
+    Search {
+        limit: u64,
+        offset: u64,
+        status: String,
+        preference_id: String,
+        application_id: String,
+        payer_id: String,
+        sponsor_id: String,
+        external_reference: String,
+        site_id: String,
+        marketplace: String,
+        date_created_from: String,
+        date_created_to: String,
+        last_udpated_from: String,
+        last_udpated_to: String,
+        items: String,
+    }
+}
+
+crate::model! {
+    MerchantOrderSearchResultsPage {
+        elements: Vec<MerchantOrderResponse>,
+        next_offset: u64,
+        total: u64,
+    }
+}
+
+crate::model! {
+    Collector {
+        id: u64,
+    }
+}
+
+crate::model! {
+    MerchantOrderPayerRequest {
+        id: u64,
+        nickname: String,
+    }
+}
+
+crate::model! {
+    MerchantOrderItemRequest {
+        id: crate::Id,
+        title: String,
+        description: String,
+        picture_url: String,
+        category_id: String,
+        quantity: u64,
+        unit_price: crate::NumberAmount,
+        currency_id: crate::Currency,
+    }
+}
+
+crate::model! {
+    MerchantOrderPayer {
+        id: u64,
+        nickname: String,
+    }
+}
+
+crate::model! {
+    MerchantOrderCollector {
+        id: u64,
+        nickname: String,
+    }
+}
+
+crate::model! {
+    MerchantOrderPayment {
+        status_detail: String,
+        id: u64,
+        transaction_amount: crate::NumberAmount,
+        total_paid_amount: crate::NumberAmount,
+        shipping_cost: crate::NumberAmount,
+        currency_id: crate::Currency,
+        status: String,
+        status_details: String,
+        operation_type: String,
+        date_approved: String,
+        date_created: String,
+        last_modified: String,
+        amount_refunded: crate::NumberAmount,
+    }
+}
+
+crate::model! {
+    MerchantOrderItem {
+        id: crate::Id,
+        title: String,
+        description: String,
+        #[serde(rename = "pictureUrl")]
+        picture_url: String,
+        #[serde(rename = "categoryId")]
+        category_id: String,
+        quantity: u64,
+        unit_price: crate::NumberAmount,
+        currency_id: crate::Currency,
+    }
+}
+
+crate::model! {
+    MerchantOrderShipment {
+        id: u64,
+        shipping_type: String,
+        shipping_mode: String,
+        picking_type: String,
+        status: String,
+        shipping_sub_status: String,
+        items: serde_json::Value,
+        date_created: String,
+        last_modified: String,
+        date_first_printed: String,
+        service_id: String,
+        sender_id: u64,
+        receiver_id: u64,
+        receiver_address: MerchantOrderReceiverAddress,
+        shipping_option: MerchantOrderShippingOption,
+    }
+}
+
+crate::model! {
+    MerchantOrderShipmentRequest {
+        id: u64,
+        shipping_type: String,
+        shipping_mode: String,
+        picking_type: String,
+        status: String,
+        shipping_substatus: String,
+        items: Vec<serde_json::Value>,
+        date_created: String,
+        last_modified: String,
+        date_first_printed: String,
+        service_id: String,
+        sender_id: u64,
+        receiver_id: u64,
+        receiver_address: MerchantOrderReceiverAddressRequest,
+        shipping_option: MerchantOrderShippingOptionRequest,
+    }
+}
+
+crate::model! {
+    MerchantOrderReceiverAddress {
+        id: u64,
+        #[serde(rename = "addressLine")]
+        address_line: String,
+        apartment: String,
+        city: MerchantOrderReceiverAddressCity,
+        state: MerchantOrderReceiverAddressState,
+        country: MerchantOrderReceiverAddressCountry,
+        comment: String,
+        contact: String,
+        zip_code: String,
+        street_name: String,
+        street_number: String,
+        floor: String,
+        phone: String,
+        latitude: String,
+        longitude: String,
+    }
+}
+
+crate::model! {
+    MerchantOrderShippingOption {
+        id: u64,
+        cost: crate::NumberAmount,
+        currency_id: crate::Currency,
+        estimated_delivery: MerchantOrderShippingEstimateDelivery,
+        list_cost: crate::NumberAmount,
+        name: String,
+        shipping_method_id: u64,
+        speed: MerchantOrderShippingSpeed,
+    }
+}
+
+crate::model! {
+    MerchantOrderReceiverAddressRequest {
+        id: u64,
+        address_line: String,
+        apartment: String,
+        city: MerchantOrderReceiverAddressCityRequest,
+        state: MerchantOrderReceiverAddressStateRequest,
+        country: MerchantOrderReceiverAddressCountryRequest,
+        comment: String,
+        contact: String,
+        zip_code: String,
+        street_name: String,
+        street_number: String,
+        floor: String,
+        phone: String,
+        latitude: String,
+        longitude: String,
+    }
+}
+
+crate::model! {
+    MerchantOrderShippingOptionRequest {
+        id: u64,
+        cost: crate::NumberAmount,
+        currency_id: crate::Currency,
+        estimated_delivery: MerchantOrderShippingEstimateDeliveryRequest,
+        list_cost: crate::NumberAmount,
+        name: String,
+        shipping_method_id: u64,
+        speed: MerchantOrderShippingSpeedRequest,
+    }
+}
+
+crate::model! {
+    MerchantOrderReceiverAddressCity {
+        id: crate::Id,
+        name: String,
+    }
+}
+
+crate::model! {
+    MerchantOrderReceiverAddressState {
+        id: crate::Id,
+        name: String,
+    }
+}
+
+crate::model! {
+    MerchantOrderReceiverAddressCountry {
+        id: crate::Id,
+        name: String,
+    }
+}
+
+crate::model! {
+    MerchantOrderShippingEstimateDelivery {
+        date: String,
+        time_from: String,
+        time_to: String,
+    }
+}
+
+crate::model! {
+    MerchantOrderShippingSpeed {
+        handling: u64,
+        shipping: u64,
+    }
+}
+
+crate::model! {
+    MerchantOrderReceiverAddressCityRequest {
+        id: crate::Id,
+        name: String,
+    }
+}
+
+crate::model! {
+    MerchantOrderReceiverAddressStateRequest {
+        id: crate::Id,
+        name: String,
+    }
+}
+
+crate::model! {
+    MerchantOrderReceiverAddressCountryRequest {
+        id: crate::Id,
+        name: String,
+    }
+}
+
+crate::model! {
+    MerchantOrderShippingEstimateDeliveryRequest {
+        date: String,
+        time_from: String,
+        time_to: String,
+    }
+}
+
+crate::model! {
+    MerchantOrderShippingSpeedRequest {
+        handling: u64,
+        shipping: u64,
+    }
+}

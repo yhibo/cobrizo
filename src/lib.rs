@@ -35,8 +35,43 @@ pub use values::{Amount, Currency, Field, Id, IdempotencyKey, NumberAmount};
 mod client_tests;
 
 mod client;
-pub use client::{Client, Options};
+mod retry;
+pub use client::{Client, Options, ResponseInfo};
+pub use retry::ReadRetry;
 
 pub mod webhook;
 
 pub mod qr;
+
+mod models;
+pub(crate) use models::{model, patch};
+pub mod advanced_payment;
+pub mod card_token;
+pub mod chargeback;
+pub mod customer;
+pub mod customer_card;
+pub mod disbursement_refund;
+pub mod identification_type;
+pub mod invoice;
+pub mod merchant_order;
+pub mod oauth;
+pub mod order;
+pub mod payment;
+pub mod payment_method;
+pub mod payment_refund;
+pub mod point;
+pub mod pre_approval;
+pub mod pre_approval_plan;
+pub mod preference;
+pub mod user;
+
+fn positive(amount: &str) -> Result<(), Error> {
+    if amount.bytes().any(|b| matches!(b, b'1'..=b'9')) {
+        Ok(())
+    } else {
+        Err(Error::InvalidInput("amount must be positive"))
+    }
+}
+
+pub mod installments;
+pub mod terminals;

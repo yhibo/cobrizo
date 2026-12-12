@@ -57,3 +57,19 @@ proptest! {
         prop_assert_eq!(to_string(&value).unwrap(),raw);
     }
 }
+
+#[test]
+fn numeric_objects_and_fractional_identifiers_are_not_scalars() {
+    for invalid in [
+        r#"{"$serde_json::private::Number":"10"}"#,
+        "[]",
+        "{}",
+        "true",
+    ] {
+        assert!(from_str::<Amount>(invalid).is_err());
+        assert!(from_str::<Id>(invalid).is_err());
+    }
+    for invalid in ["1.2", "-2", "1e5"] {
+        assert!(from_str::<Id>(invalid).is_err());
+    }
+}

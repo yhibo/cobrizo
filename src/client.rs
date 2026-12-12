@@ -1,14 +1,28 @@
-use crate::{Error, Failure, IdempotencyKey};
+use crate::{Error, Failure, IdempotencyKey, ReadRetry};
 use reqwest::{
     Method, Url,
     header::{AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValue},
 };
 use serde::{Serialize, de::DeserializeOwned};
+use std::sync::Arc;
 use std::{net::SocketAddr, time::Duration};
 
 const API: &str = "https://api.mercadopago.com";
 const BODY_LIMIT: usize = 8 * 1024 * 1024;
-const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
+const DEFAULT_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// Safe subset of response metadata, including for 204 replies.
+#[derive(Debug, Clone)]
+#[non_exhaustive]
+pub struct ResponseInfo {
+    /// HTTP response status.
+    pub status: u16,
+    /// Provider UUID, if present and well formed.
+    pub request_id: Option<String>,
+    /// Rate-limit hint in whole seconds.
+    pub retry_after: Option<Duration>,
+}
+type Observer = Arc<dyn Fn(&ResponseInfo) + Send + Sync>;
 
 /// Overrides applied to a new view of a shared connection pool.
 #[derive(Default, Clone)]
@@ -29,6 +43,10 @@ pub struct Options {
     pub card_validation: Option<String>,
     /// Request a test token where supported. This cannot switch an account to sandbox.
     pub test_token: Option<bool>,
+    /// Apply a bounded read retry policy to this view.
+    pub read_retry: Option<ReadRetry>,
+    /// Observe status and sanitized metadata once per HTTP response, before decoding.
+    pub on_response: Option<Observer>,
 }
 
 /// A pooled client. Clones share connections and own their request settings.
@@ -38,6 +56,8 @@ pub struct Client {
     base: Url,
     headers: HeaderMap,
     timeout: Duration,
+    read_retry: ReadRetry,
+    on_response: Option<Observer>,
 }
 crate::redact!(Client, Options);
 
@@ -54,7 +74,7 @@ impl Client {
         if access_token.is_empty() || !access_token.bytes().all(|b| b.is_ascii_graphic()) {
             return Err(Error::InvalidInput("invalid access token"));
         }
-        Self::build(API, access_token)
+        Self::build(API, Some(access_token))
     }
 
     /// Connect exclusively to a local fixture server with a fixed synthetic credential.
@@ -64,10 +84,23 @@ impl Client {
         if !addr.ip().is_loopback() {
             return Err(Error::InvalidInput("expected a loopback address"));
         }
-        Self::build(&format!("http://{addr}"), "fixture")
+        Self::build(&format!("http://{addr}"), Some("fixture"))
     }
 
-    fn build(base: &str, access_token: &str) -> Result<Self, Error> {
+    pub(crate) fn unauthenticated() -> Result<Self, Error> {
+        Self::build(API, None)
+    }
+
+    pub(crate) fn allow_terminal_cancel(&self) -> Self {
+        let mut client = self.clone();
+        client.headers.insert(
+            "x-allow-cancelable-status",
+            HeaderValue::from_static("at_terminal"),
+        );
+        client
+    }
+
+    fn build(base: &str, access_token: Option<&str>) -> Result<Self, Error> {
         let provider = rustls::crypto::aws_lc_rs::default_provider();
         let roots =
             rustls::RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
@@ -82,20 +115,21 @@ impl Client {
             .retry(reqwest::retry::never())
             .no_proxy()
             .connect_timeout(Duration::from_secs(10))
-            .user_agent(concat!(
-                "cifra-sur/",
-                env!("CARGO_PKG_VERSION")
-            ))
+            .user_agent(concat!("cifra-sur/", env!("CARGO_PKG_VERSION")))
             .build()
             .map_err(|_| Error::Configuration)?;
         let mut headers = HeaderMap::new();
-        headers.insert(AUTHORIZATION, sensitive(&format!("Bearer {access_token}"))?);
+        if let Some(token) = access_token {
+            headers.insert(AUTHORIZATION, sensitive(&format!("Bearer {token}"))?);
+        }
         headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
         Ok(Self {
             http,
             base: Url::parse(base).map_err(|_| Error::Configuration)?,
             headers,
             timeout: DEFAULT_TIMEOUT,
+            read_retry: ReadRetry::default(),
+            on_response: None,
         })
     }
 
@@ -104,6 +138,13 @@ impl Client {
     /// Rejects invalid header values and deadlines outside the supported range.
     pub fn with_options(&self, options: Options) -> Result<Self, Error> {
         let mut view = self.clone();
+        if let Some(policy) = options.read_retry {
+            policy.validate()?;
+            view.read_retry = policy;
+        }
+        if options.on_response.is_some() {
+            view.on_response = options.on_response;
+        }
         if let Some(timeout) = options.timeout {
             if timeout.is_zero() || timeout > Duration::from_secs(300) {
                 return Err(Error::InvalidInput("invalid timeout"));
@@ -165,9 +206,38 @@ impl Client {
         let mut request = request
             .build()
             .map_err(|_| Error::InvalidInput("cannot build request"))?;
+        if path == ["oauth", "token"] {
+            request.headers_mut().remove(AUTHORIZATION);
+        }
         if request.url().query() == Some("") {
             request.url_mut().set_query(None);
         }
+        let point_event = matches!(path, ["v1", "orders", _, "events"]);
+        if write || self.read_retry.max_retries == 0 {
+            return self.execute(request, write, point_event).await;
+        }
+        let mut attempt = 0;
+        loop {
+            let read = request.try_clone().ok_or(Error::Configuration)?;
+            match self.execute(read, false, false).await {
+                Ok(response) => return Ok(response),
+                Err(error) => {
+                    let Some(delay) = self.read_retry.delay(attempt, &error) else {
+                        return Err(error);
+                    };
+                    tokio::time::sleep(delay).await;
+                    attempt += 1;
+                }
+            }
+        }
+    }
+
+    async fn execute<T: DeserializeOwned>(
+        &self,
+        request: reqwest::Request,
+        write: bool,
+        point_event: bool,
+    ) -> Result<T, Error> {
         let mut response = self
             .http
             .execute(request)
@@ -199,6 +269,13 @@ impl Client {
         } else {
             None
         };
+        if let Some(observer) = &self.on_response {
+            observer(&ResponseInfo {
+                status,
+                request_id: request_id.clone(),
+                retry_after,
+            });
+        }
         let fail = |kind| Error::Request {
             kind,
             status: Some(status),
@@ -209,6 +286,9 @@ impl Client {
         };
         if !response.status().is_success() {
             return Err(fail(Failure::from_status(status)));
+        }
+        if point_event && status != 204 {
+            return Err(fail(Failure::Decode));
         }
         let mut data = Vec::new();
         while let Some(chunk) = response.chunk().await.map_err(|e| {

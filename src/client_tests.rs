@@ -4,13 +4,19 @@ use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
-async fn serve(reply: &'static str) -> (Client, tokio::task::JoinHandle<String>) {
+async fn serve(reply: impl Into<String>) -> (Client, tokio::task::JoinHandle<String>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let client = Client::loopback(listener.local_addr().unwrap()).unwrap();
+    let reply = reply.into();
     let capture = tokio::spawn(async move {
         let (mut socket, _) = listener.accept().await.unwrap();
         let mut buf = [0; 4096];
-        let n = socket.read(&mut buf).await.unwrap();
+        let mut n = 0;
+        while !buf[..n].ends_with(b"\r\n\r\n[1]") {
+            let read = socket.read(&mut buf[n..]).await.unwrap();
+            assert!(read > 0);
+            n += read;
+        }
         socket.write_all(reply.as_bytes()).await.unwrap();
         String::from_utf8(buf[..n].to_vec()).unwrap()
     });
@@ -67,7 +73,7 @@ async fn errors_are_safe_even_for_hostile_bodies() {
         let reply = format!(
             "HTTP/1.1 {status} Status\r\nContent-Length: 6\r\nX-Request-Id: secret\r\nLocation: http://127.0.0.1:1/secret\r\nRetry-After: 9\r\n\r\nsecret"
         );
-        let (client, _) = serve(reply.leak()).await;
+        let (client, _) = serve(reply).await;
         let err = write(&client).await.unwrap_err();
         assert_eq!(err.is_indeterminate(), uncertain);
         assert!(!format!("{err:?} {err}").contains("secret"));

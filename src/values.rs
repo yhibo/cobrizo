@@ -53,23 +53,34 @@ text_type!(
 );
 crate::redact!(Amount, NumberAmount, Id, IdempotencyKey, Currency);
 
-fn text_or_number<'de, T: FromStr<Err = Error>, D: Deserializer<'de>>(d: D) -> Result<T, D::Error> {
-    let value = serde_json::Value::deserialize(d)?;
-    let s = match &value {
-        serde_json::Value::Number(n) => n.as_str(),
-        serde_json::Value::String(s) => s,
-        _ => return Err(de::Error::custom("expected text or a number")),
-    };
-    s.parse().map_err(de::Error::custom)
+fn text_or_number<'de, T: FromStr<Err = Error>, D: Deserializer<'de>>(
+    d: D,
+    integer: bool,
+) -> Result<T, D::Error> {
+    // Inspect the JSON token before decoding. An object with a serde_json
+    // implementation-detail key must never impersonate a scalar.
+    let token = Box::<serde_json::value::RawValue>::deserialize(d)?;
+    let raw = token.get();
+    if raw.starts_with('"') {
+        let value =
+            serde_json::from_str::<String>(raw).map_err(|_| de::Error::custom("invalid text"))?;
+        return value.parse().map_err(de::Error::custom);
+    }
+    if !raw.starts_with(|c: char| c.is_ascii_digit())
+        || (integer && !raw.bytes().all(|b| b.is_ascii_digit()))
+    {
+        return Err(de::Error::custom("expected text or a nonnegative number"));
+    }
+    raw.parse().map_err(de::Error::custom)
 }
 impl<'de> Deserialize<'de> for Amount {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        text_or_number(d)
+        text_or_number(d, false)
     }
 }
 impl<'de> Deserialize<'de> for Id {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        text_or_number(d)
+        text_or_number(d, true)
     }
 }
 impl<'de> Deserialize<'de> for Currency {
@@ -107,7 +118,7 @@ impl Serialize for NumberAmount {
 }
 impl<'de> Deserialize<'de> for NumberAmount {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        text_or_number(d)
+        text_or_number(d, false)
     }
 }
 
