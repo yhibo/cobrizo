@@ -1,6 +1,12 @@
 # Security policy
 
-Cobrizo is a local preview. The tip of this repository is the only maintained line. There is no hosted reporting service or published release. Report a concern privately to the maintainer through an established channel. For a future public repository, enable GitHub private vulnerability reporting before opening issues. Never include production traffic, credentials or personal information. Use a minimal synthetic reproduction, the affected revision, the possible impact and an expected outcome. Coordinated disclosure should follow a verified fix.
+Cobrizo is a preview. Only the latest commit on `main` receives security fixes. There are no published package releases.
+
+## Reporting a concern
+
+Please keep reports out of public issues and pull requests. If **Report a vulnerability** is available under **Security**, use it to contact the maintainer privately. Otherwise, use an established private channel.
+
+Include a minimal synthetic reproduction, the affected revision, the expected behavior and the possible impact. Never include production traffic, credentials or personal information. Coordinate disclosure with the maintainer after verifying the fix.
 
 ## Boundaries
 

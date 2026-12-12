@@ -10,7 +10,7 @@
 
 **Cobrizo es un SDK no oficial de Rust para las API de servidor de Mercado Pago.** Creá órdenes QR, consultá pagos y conciliá devoluciones con importes decimales exactos y un cliente HTTP asíncrono que reutiliza las conexiones.
 
-**0.1.0 · Versión preliminar local.** El [mapa de la API](docs/coverage.md) toma como referencia el **[SDK de Go 1.17.0](docs/go.md)**, con 19 recursos y 81 métodos. También incluye el [cliente de Node.js 3.7.0](docs/node-coverage.md). Las [verificaciones en el entorno de prueba argentino](docs/argentina-tests.md) confirmaron la creación y la cancelación en las tres modalidades de QR. Al repetir una solicitud dinámica con la misma clave, se conservaron los identificadores de la orden y del pago. Falta verificar los pagos del comprador y las devoluciones.
+**0.1.0 · Versión preliminar.** El [mapa de la API](docs/coverage.md) toma como referencia el **[SDK de Go 1.17.0](docs/go.md)**, con 19 recursos y 81 métodos. También incluye el [cliente de Node.js 3.7.0](docs/node-coverage.md). Las [verificaciones en el entorno de prueba argentino](docs/argentina-tests.md) confirmaron la creación y la cancelación en las tres modalidades de QR. Al repetir una solicitud dinámica con la misma clave, se conservaron los identificadores de la orden y del pago. Falta verificar los pagos del comprador y las devoluciones.
 
 ## Probá una orden QR localmente
 
@@ -105,4 +105,4 @@ cargo doc --locked --no-deps
 
 Abrí `target/doc/cobrizo/index.html` para consultar la API. Las pruebas predeterminadas no requieren cuenta. El [registro de verificación](docs/verification.md), la [configuración de CI](.github/workflows/ci.yml) y la [guía de contribución](CONTRIBUTING.md) detallan los controles.
 
-Cobrizo es un proyecto comunitario independiente, sin afiliación ni aval de Mercado Pago. La publicación está deshabilitada. Todavía no se otorgó una licencia de redistribución para el trabajo original. Revisá las [licencias y los avisos](docs/licenses.md) antes de distribuirlo.
+Cobrizo es un proyecto comunitario independiente, sin afiliación ni aval de Mercado Pago. La publicación en crates.io está deshabilitada. Todavía no se otorgó una licencia de redistribución para el trabajo original. Revisá las [licencias y los avisos](docs/licenses.md) antes de distribuirlo.

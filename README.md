@@ -10,7 +10,7 @@
 
 **Cobrizo is an unofficial async Rust SDK for the Mercado Pago server APIs.** Create QR orders, check payments and reconcile refunds with exact decimal amounts and a pooled HTTP client.
 
-**0.1.0 · Local preview.** The [API map](docs/coverage.md) follows the **[Go SDK 1.17.0](docs/go.md)** across 19 resources and 81 methods. It also tracks the [Node.js 3.7.0 client](docs/node-coverage.md). [Argentine sandbox checks](docs/argentina-tests.md) confirmed creation and cancellation in all three QR modes. Replaying one dynamic request with the same key preserved both the order ID and the payment ID. Buyer payments and refunds remain unverified.
+**0.1.0 · Preview.** The [API map](docs/coverage.md) follows the **[Go SDK 1.17.0](docs/go.md)** across 19 resources and 81 methods. It also tracks the [Node.js 3.7.0 client](docs/node-coverage.md). [Argentine sandbox checks](docs/argentina-tests.md) confirmed creation and cancellation in all three QR modes. Replaying one dynamic request with the same key preserved both the order ID and the payment ID. Buyer payments and refunds remain unverified.
 
 ## Run a QR order locally
 
@@ -105,4 +105,4 @@ cargo doc --locked --no-deps
 
 Open `target/doc/cobrizo/index.html` to browse the API. The default tests need no account. See the [verification record](docs/verification.md), [CI configuration](.github/workflows/ci.yml) and [contribution guide](CONTRIBUTING.md) for the full checks.
 
-Cobrizo is an independent community project with no affiliation with or endorsement by Mercado Pago. Publication is disabled. No redistribution license has been granted for the original work. Review [licenses and notices](docs/licenses.md) before distribution.
+Cobrizo is an independent community project with no affiliation with or endorsement by Mercado Pago. Publishing to crates.io is disabled. No redistribution license has been granted for the original work. Review [licenses and notices](docs/licenses.md) before distribution.
