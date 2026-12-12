@@ -19,6 +19,6 @@ cargo audit --file fuzz/Cargo.lock
 cargo deny --config deny.toml --manifest-path fuzz/Cargo.toml check
 ```
 
-The QR checkpoint at `f93434a` passed 10,000 executions per target with AddressSanitizer on aarch64-apple-darwin, cargo-fuzz 0.13.2 and Rust nightly `cb1dc3302`. The seed and limits above describe a short run. Passing them cannot prove parser correctness. For a failure, minimize the input outside the repository and add a synthetic regression test before changing the parser.
+The QR checkpoint at `f93434a` passed 10,000 executions per target with AddressSanitizer on aarch64-apple-darwin, cargo-fuzz 0.13.2 and Rust nightly `cb1dc3302`. At implementation revision `6ebfe94`, both targets completed 10,000 executions starting with an empty corpus and 10,000 more per target with the two documented seeds, using the same toolchain and limits. No crash was observed across those 40,000 executions. The seed and limits above describe a short run. Passing them cannot prove parser correctness. For a failure, minimize the input outside the repository and add a synthetic regression test before changing the parser.
 
 [libfuzzer-sys](https://docs.rs/crate/libfuzzer-sys/0.4.13) is test tooling only. Its bundled runtime carries the [NCSA license](https://spdx.org/licenses/NCSA.html). Preserve all applicable notices if ever distributing that tooling. The SDK's runtime dependency graph excludes it.

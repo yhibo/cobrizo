@@ -10,13 +10,23 @@ The Go package ran 132 top-level tests. Its 22 integration cases were inventorie
 
 The [CI workflow](../.github/workflows/ci.yml) is configured for Linux on 1.90.0 and stable, and macOS on stable. No hosted result is claimed. CI needs public dependencies, uses read-only repository permissions and skips the ignored readback even with all features enabled.
 
-At implementation revision `6ebfe94`, the stable all-feature run passed 194 ordinary tests and four doctests. The single ignored test is the protected sandbox readback. Formatting, strict Clippy on all targets and features, rustdoc with warnings denied, release example builds and both optimized executables passed locally.
+At implementation revision `6ebfe94`, each run below passed 194 ordinary tests and four doctests on aarch64-apple-darwin. The single ignored test is the protected sandbox readback. Formatting, strict Clippy on all targets and features, rustdoc with warnings denied, release example builds and both optimized executables passed locally.
+
+| Rust | Feature selection | Passed | Failed | Ignored |
+|---|---|---:|---:|---:|
+| 1.90.0 | All | 198 | 0 | 1 |
+| 1.100.1 | Default | 198 | 0 | 0 |
+| 1.100.1 | All | 198 | 0 | 1 |
+
+The runs exercise the same cases. Do not sum the totals. In one earlier concurrent build a second compilation replaced the library artifact while rustdoc was reading it. The complete rerun passed including the four doctests. Use separate target directories for simultaneous toolchains.
 
 ## Independent checks
 
+The [Go comparison](go-differential.md) and [Node comparison](differential.md) record observed upstream behavior separately from defects found in this port. For example, a second Node request inherited options from an earlier write. Rust isolates those options. The missing receipt fields and the partial capture guard below were issues in the Rust preview.
+
 An independent reviewer compared the public interfaces and test names against both upstream trees. The transaction endpoints originally exposed only a subset of the Go receipt. The [wire regressions](../tests/wire.rs) now check the created cash-out, payment, refund and chargeback, plus an updated payment ID, amount and status. The [safety cases](../tests/guardrails.rs) require a recognizable receipt before a successful decode, support numeric seller and application IDs on recovery and reject implicit full captures through patches.
 
-The primary and translated README use identical runnable samples and relative links. Independent local render checks covered narrow and desktop layouts in light and dark themes with no horizontal page or code overflow. The [simulator](../examples/qr.rs) and [amount example](../examples/payment.rs) ran from an independent clean clone. No live account or GitHub-hosted check was involved.
+The primary and translated README use identical runnable samples and relative links. Independent local render checks covered narrow and desktop layouts in light and dark themes with no horizontal page or code overflow. The [simulator](../examples/qr.rs) and [amount example](../examples/payment.rs) ran from an independent clean clone at `8a42af3`. The reviewer also ran the English and Spanish snippets in separate downstream projects, then ran the simulator in each. Both examples ran again locally on the corrected implementation. No live account or GitHub-hosted check was involved.
 
 ## Reproduce locally
 
@@ -35,7 +45,7 @@ cargo build --locked --release --examples
 cargo bench --locked --bench offline
 ```
 
-The [bench](../benches/offline.rs) measures order construction and encoding, response parsing and HMAC verification in separate loops. It uses a counting system allocator and 10,000 iterations per fixture. Results include allocation counter overhead and exclude networking and provider latency. See [fuzzing](fuzzing.md) for independent parser checks.
+The [bench](../benches/offline.rs) measures order construction and encoding, response parsing and HMAC verification in separate loops. It uses a counting system allocator and 10,000 iterations per fixture. Results include allocation counter overhead and exclude networking and provider latency. The [parser checks](fuzzing.md) completed 40,000 libFuzzer executions across amounts, identifiers and webhook handling.
 
 ## Local measurements
 
