@@ -1,0 +1,243 @@
+use crate::{Error, Failure, IdempotencyKey};
+use reqwest::{
+    Method, Url,
+    header::{AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValue},
+};
+use serde::{Serialize, de::DeserializeOwned};
+use std::{net::SocketAddr, time::Duration};
+
+const API: &str = "https://api.mercadopago.com";
+const BODY_LIMIT: usize = 8 * 1024 * 1024;
+const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Overrides applied to a new view of a shared connection pool.
+#[derive(Default, Clone)]
+pub struct Options {
+    /// Timeout for the entire attempt, including response bytes (up to five minutes).
+    pub timeout: Option<Duration>,
+    /// Integration platform identifier.
+    pub platform_id: Option<String>,
+    /// Marketplace integrator identifier.
+    pub integrator_id: Option<String>,
+    /// Corporation identifier.
+    pub corporation_id: Option<String>,
+    /// Device session identifier.
+    pub meli_session_id: Option<String>,
+    /// Expanded nodes (Node-compatible header spelling).
+    pub expand_response_nodes: Option<String>,
+    /// Validation mode for card operations.
+    pub card_validation: Option<String>,
+    /// Request a test token where supported. This cannot switch an account to sandbox.
+    pub test_token: Option<bool>,
+}
+
+/// A pooled client. Clones share connections and own their request settings.
+#[derive(Clone)]
+pub struct Client {
+    http: reqwest::Client,
+    base: Url,
+    headers: HeaderMap,
+    timeout: Duration,
+}
+crate::redact!(Client, Options);
+
+fn sensitive(value: &str) -> Result<HeaderValue, Error> {
+    let mut h = HeaderValue::from_str(value).map_err(|_| Error::InvalidInput("invalid header"))?;
+    h.set_sensitive(true);
+    Ok(h)
+}
+impl Client {
+    /// Connect to the shared Mercado Pago API. The credential controls the environment.
+    /// # Errors
+    /// Rejects malformed credentials and transport initialization failures.
+    pub fn new(access_token: &str) -> Result<Self, Error> {
+        if access_token.is_empty() || !access_token.bytes().all(|b| b.is_ascii_graphic()) {
+            return Err(Error::InvalidInput("invalid access token"));
+        }
+        Self::build(API, access_token)
+    }
+
+    /// Connect exclusively to a local fixture server with a fixed synthetic credential.
+    /// # Errors
+    /// Rejects non-loopback addresses or transport initialization failures.
+    pub fn loopback(addr: SocketAddr) -> Result<Self, Error> {
+        if !addr.ip().is_loopback() {
+            return Err(Error::InvalidInput("expected a loopback address"));
+        }
+        Self::build(&format!("http://{addr}"), "fixture")
+    }
+
+    fn build(base: &str, access_token: &str) -> Result<Self, Error> {
+        let provider = rustls::crypto::aws_lc_rs::default_provider();
+        let roots =
+            rustls::RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+        let tls = rustls::ClientConfig::builder_with_provider(provider.into())
+            .with_safe_default_protocol_versions()
+            .map_err(|_| Error::Configuration)?
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+        let http = reqwest::Client::builder()
+            .tls_backend_preconfigured(tls)
+            .redirect(reqwest::redirect::Policy::none())
+            .retry(reqwest::retry::never())
+            .no_proxy()
+            .connect_timeout(Duration::from_secs(10))
+            .user_agent(concat!(
+                "mercadopago-unofficial-rust/",
+                env!("CARGO_PKG_VERSION")
+            ))
+            .build()
+            .map_err(|_| Error::Configuration)?;
+        let mut headers = HeaderMap::new();
+        headers.insert(AUTHORIZATION, sensitive(&format!("Bearer {access_token}"))?);
+        headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
+        Ok(Self {
+            http,
+            base: Url::parse(base).map_err(|_| Error::Configuration)?,
+            headers,
+            timeout: DEFAULT_TIMEOUT,
+        })
+    }
+
+    /// Create an isolated client view without mutating the parent.
+    /// # Errors
+    /// Rejects invalid header values and deadlines outside the supported range.
+    pub fn with_options(&self, options: Options) -> Result<Self, Error> {
+        let mut view = self.clone();
+        if let Some(timeout) = options.timeout {
+            if timeout.is_zero() || timeout > Duration::from_secs(300) {
+                return Err(Error::InvalidInput("invalid timeout"));
+            }
+            view.timeout = timeout;
+        }
+        for (name, value) in [
+            ("x-platform-id", options.platform_id),
+            ("x-integrator-id", options.integrator_id),
+            ("x-corporation-id", options.corporation_id),
+            ("x-meli-session-id", options.meli_session_id),
+            ("x-expand-responde-nodes", options.expand_response_nodes),
+            ("x-card-validation", options.card_validation),
+        ] {
+            if let Some(v) = value {
+                view.headers.insert(name, sensitive(&v)?);
+            }
+        }
+        if let Some(test) = options.test_token {
+            if test {
+                view.headers
+                    .insert("x-test-token", HeaderValue::from_static("true"));
+            } else {
+                view.headers.remove("x-test-token");
+            }
+        }
+        Ok(view)
+    }
+
+    pub(crate) async fn send<T: DeserializeOwned>(
+        &self,
+        method: Method,
+        path: &[&str],
+        query: Option<&impl Serialize>,
+        body: Option<&impl Serialize>,
+        key: Option<&IdempotencyKey>,
+    ) -> Result<T, Error> {
+        let mut url = self.base.clone();
+        url.path_segments_mut()
+            .map_err(|_| Error::Configuration)?
+            .extend(path);
+        let write = method != Method::GET;
+        let mut request = self
+            .http
+            .request(method, url)
+            .headers(self.headers.clone())
+            .timeout(self.timeout);
+        if let Some(q) = query {
+            request = request.query(q);
+        }
+        if let Some(k) = key {
+            request = request.header("x-idempotency-key", sensitive(k.as_str())?);
+        }
+        if let Some(b) = body {
+            let bytes =
+                serde_json::to_vec(b).map_err(|_| Error::InvalidInput("cannot encode request"))?;
+            request = request.body(bytes);
+        }
+        let mut request = request
+            .build()
+            .map_err(|_| Error::InvalidInput("cannot build request"))?;
+        if request.url().query() == Some("") {
+            request.url_mut().set_query(None);
+        }
+        let mut response = self
+            .http
+            .execute(request)
+            .await
+            .map_err(|e| Error::Request {
+                kind: if e.is_timeout() {
+                    Failure::Timeout
+                } else {
+                    Failure::Connection
+                },
+                status: None,
+                request_id: None,
+                retry_after: None,
+                indeterminate: write,
+            })?;
+        let status = response.status().as_u16();
+        let headers = response.headers();
+        let request_id = headers
+            .get("x-request-id")
+            .and_then(|v| v.to_str().ok())
+            .filter(|s| valid_request_id(s))
+            .map(str::to_owned);
+        let retry_after = if status == 429 {
+            headers
+                .get("retry-after")
+                .and_then(|v| v.to_str().ok())
+                .and_then(|s| s.parse().ok())
+                .map(Duration::from_secs)
+        } else {
+            None
+        };
+        let fail = |kind| Error::Request {
+            kind,
+            status: Some(status),
+            request_id: request_id.clone(),
+            retry_after,
+            indeterminate: write
+                && (!matches!(status, 400..=499) || matches!(status, 408 | 409 | 423 | 424 | 425)),
+        };
+        if !response.status().is_success() {
+            return Err(fail(Failure::from_status(status)));
+        }
+        let mut data = Vec::new();
+        while let Some(chunk) = response.chunk().await.map_err(|e| {
+            fail(if e.is_timeout() {
+                Failure::Timeout
+            } else {
+                Failure::Connection
+            })
+        })? {
+            if chunk.len() > BODY_LIMIT - data.len() {
+                return Err(fail(Failure::TooLarge));
+            }
+            data.extend_from_slice(&chunk);
+        }
+        let bytes = if data.is_empty() {
+            b"null".as_slice()
+        } else {
+            data.as_slice()
+        };
+        serde_json::from_slice(bytes).map_err(|_| fail(Failure::Decode))
+    }
+}
+fn valid_request_id(s: &str) -> bool {
+    s.len() == 36
+        && s.bytes().enumerate().all(|(i, b)| {
+            if matches!(i, 8 | 13 | 18 | 23) {
+                b == b'-'
+            } else {
+                b.is_ascii_hexdigit()
+            }
+        })
+}

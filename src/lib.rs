@@ -30,3 +30,10 @@ mod error;
 mod values;
 pub use error::{Error, Failure};
 pub use values::{Amount, Currency, Field, Id, IdempotencyKey, NumberAmount};
+
+#[cfg(test)]
+mod client_tests;
+
+mod client;
+pub use client::{Client, Options};
+
