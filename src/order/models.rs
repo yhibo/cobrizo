@@ -18,7 +18,7 @@ crate::model! {
         checkout_available_at: String,
         expiration_time: String,
         currency: crate::Currency,
-        additional_info: serde_json::Value,
+        additional_info: AdditionalInfo,
         shipment: ShipmentRequest,
         integration_data: IntegrationDataRequest,
         splits: Vec<OrderSplitRequest>,
@@ -110,6 +110,7 @@ crate::model! {
 
 crate::model! {
     CreateTransaction {
+        cash_outs: Vec<CashOutRequest>,
         payments: Vec<UpdateTransaction>,
     }
 }
@@ -122,6 +123,11 @@ crate::model! {
 
 crate::model! {
     UpdateTransaction {
+        expiration_time: String,
+        date_of_expiration: String,
+        automatic_payments: AutomaticPayments,
+        stored_credential: StoredCredential,
+        subscription_data: SubscriptionData,
         amount: crate::Amount,
         payment_method: PaymentMethodRequest,
     }
@@ -155,6 +161,8 @@ crate::model! {
 
 crate::model! {
     Item {
+        id: crate::Id,
+        currency_id: crate::Currency,
         title: String,
         unit_price: crate::Amount,
         quantity: u64,
@@ -164,7 +172,7 @@ crate::model! {
         kind: String,
         description: String,
         picture_url: String,
-        warranty: bool,
+        warranty: crate::Warranty,
         event_date: String,
         unit_measure: String,
         external_categories: Vec<ExternalCategoryResponse>,
@@ -173,6 +181,7 @@ crate::model! {
 
 crate::model! {
     CreateOrderConfig {
+        notification_url: String,
         statement_descriptor: String,
         default_payment_due_date: String,
         location: CreateOrderConfigLocation,
@@ -193,8 +202,8 @@ crate::model! {
         free_methods: Vec<ShippingFreeMethod>,
         address: ShipmentAddressRequest,
         receiver_address: ShipmentAddressRequest,
-        width: u64,
-        height: u64,
+        width: serde_json::Number,
+        height: serde_json::Number,
         express_shipment: bool,
         pick_up_on_seller: bool,
     }
@@ -267,6 +276,9 @@ crate::model! {
 
 crate::model! {
     Config {
+        statement_descriptor: String,
+        default_payment_due_date: String,
+        location: CreateOrderConfigLocation,
         payment_method: PaymentMethodConfig,
         online: OnlineConfig,
         point: PointConfigResponse,
@@ -305,8 +317,8 @@ crate::model! {
         free_methods: Vec<OrderShipmentResponseFreeMethods>,
         address: OrderShipmentAddressResponse,
         receiver_address: OrderShipmentAddressResponse,
-        width: u64,
-        height: u64,
+        width: serde_json::Number,
+        height: serde_json::Number,
         express_shipment: bool,
         pick_up_on_seller: bool,
     }
@@ -486,6 +498,8 @@ crate::model! {
 
 crate::model! {
     OnlineConfigRequest {
+        auto_return_url: String,
+        differential_pricing: DifferentialPricingRequest,
         callback_url: String,
         available_from: String,
         allowed_user_type: String,
@@ -501,6 +515,10 @@ crate::model! {
 
 crate::model! {
     PaymentMethodConfigRequest {
+        default_id: String,
+        default_type: String,
+        default_installments: u64,
+        installments_cost: String,
         max_installments: u64,
         not_allowed_ids: Vec<String>,
         not_allowed_types: Vec<String>,
@@ -558,7 +576,7 @@ crate::model! {
         amount: crate::Amount,
         status: String,
         status_detail: String,
-        additional_info: serde_json::Value,
+        additional_info: CashOutAdditionalInfo,
     }
 }
 
@@ -569,7 +587,7 @@ crate::model! {
         reference_id: String,
         amount: crate::Amount,
         status: String,
-        items: Vec<Item>,
+        items: Vec<RefundItem>,
         e2e_id: String,
     }
 }
@@ -617,6 +635,7 @@ crate::model! {
 
 crate::model! {
     PointConfigResponse {
+        ticket_number: String,
         terminal_id: String,
         print_on_terminal: String,
         screen_time: String,
@@ -746,9 +765,10 @@ crate::model! {
 
 crate::model! {
     CashOutAdditionalInfo {
+        source: String,
         agency_type: String,
         bank_service_code: String,
-        external_cashier_id: u64,
+        external_cashier_id: serde_json::Number,
         fixed_amount: bool,
     }
 }
@@ -757,7 +777,7 @@ crate::model! {
     Track {
         #[serde(rename = "type")]
         kind: String,
-        values: TrackValues,
+        values: std::collections::BTreeMap<String, String>,
     }
 }
 
@@ -776,6 +796,7 @@ crate::model! {
 
 crate::model! {
     InstallmentsConfig {
+        available: InstallmentsAvailableResponse,
         interest_free: InstallmentsInterestFreeConfig,
     }
 }
@@ -789,7 +810,7 @@ crate::model! {
 
 crate::model! {
     DifferentialPricing {
-        id: u64,
+        id: crate::Id,
     }
 }
 
@@ -932,4 +953,145 @@ fn discounts<'de, D: serde::Deserializer<'de>>(
         Applied::One(x) => vec![x],
         Applied::Many(xs) => xs,
     }))
+}
+
+crate::model! {
+    AdditionalInfo {
+        payer: AdditionalPayer,
+        sub_merchant: SubMerchant,
+        #[serde(rename = "payer.authentication_type")]
+        payer_authentication_type: String,
+        #[serde(rename = "payer.registration_date")]
+        payer_registration_date: String,
+        #[serde(rename = "payer.is_prime_user")]
+        payer_is_prime_user: bool,
+        #[serde(rename = "payer.is_first_purchase_online")]
+        payer_is_first_purchase_online: bool,
+        #[serde(rename = "payer.last_purchase")]
+        payer_last_purchase: String,
+        #[serde(rename = "payer.ip_address")]
+        payer_ip_address: String,
+        #[serde(rename = "shipment.express")]
+        shipment_express: bool,
+        #[serde(rename = "shipment.local_pickup")]
+        shipment_local_pickup: bool,
+        #[serde(rename = "platform.shipment.delivery_promise")]
+        platform_shipment_delivery_promise: String,
+        #[serde(rename = "platform.shipment.drop_shipping")]
+        platform_shipment_drop_shipping: String,
+        #[serde(rename = "platform.shipment.safety")]
+        platform_shipment_safety: String,
+        #[serde(rename = "platform.shipment.tracking.code")]
+        platform_shipment_tracking_code: String,
+        #[serde(rename = "platform.shipment.tracking.status")]
+        platform_shipment_tracking_status: String,
+        #[serde(rename = "platform.shipment.withdrawn")]
+        platform_shipment_withdrawn: bool,
+        #[serde(rename = "platform.seller.id")]
+        platform_seller_id: String,
+        #[serde(rename = "platform.seller.name")]
+        platform_seller_name: String,
+        #[serde(rename = "platform.seller.email")]
+        platform_seller_email: String,
+        #[serde(rename = "platform.seller.status")]
+        platform_seller_status: String,
+        #[serde(rename = "platform.seller.referral_url")]
+        platform_seller_referral_url: String,
+        #[serde(rename = "platform.seller.registration_date")]
+        platform_seller_registration_date: String,
+        #[serde(rename = "platform.seller.hired_plan")]
+        platform_seller_hired_plan: String,
+        #[serde(rename = "platform.seller.business_type")]
+        platform_seller_business_type: String,
+        #[serde(rename = "platform.seller.address.zip_code")]
+        platform_seller_address_zip_code: String,
+        #[serde(rename = "platform.seller.address.street_name")]
+        platform_seller_address_street_name: String,
+        #[serde(rename = "platform.seller.address.street_number")]
+        platform_seller_address_street_number: String,
+        #[serde(rename = "platform.seller.address.city")]
+        platform_seller_address_city: String,
+        #[serde(rename = "platform.seller.address.state")]
+        platform_seller_address_state: String,
+        #[serde(rename = "platform.seller.address.complement")]
+        platform_seller_address_complement: String,
+        #[serde(rename = "platform.seller.address.country")]
+        platform_seller_address_country: String,
+        #[serde(rename = "platform.seller.identification.type")]
+        platform_seller_identification_type: String,
+        #[serde(rename = "platform.seller.identification.number")]
+        platform_seller_identification_number: String,
+        #[serde(rename = "platform.seller.phone.area_code")]
+        platform_seller_phone_area_code: String,
+        #[serde(rename = "platform.seller.phone.number")]
+        platform_seller_phone_number: String,
+        #[serde(rename = "platform.authentication")]
+        platform_authentication: String,
+        #[serde(rename = "travel.passengers")]
+        travel_passengers: Vec<TravelPassenger>,
+        #[serde(rename = "travel.routes")]
+        travel_routes: Vec<TravelRoute>,
+    }
+}
+
+crate::model! {
+    AdditionalPayer {
+        authentication_type: String,
+        ip_address: String,
+    }
+}
+
+crate::model! {
+    SubMerchant {
+        id: String,
+        mcc: String,
+        country: String,
+        address_door_number: i64,
+        zip: String,
+        document_number: String,
+        city: String,
+        address_street: String,
+        legal_name: String,
+        region_code_iso: String,
+        region_code: String,
+        document_type: String,
+        phone: String,
+        url: String,
+    }
+}
+
+crate::model! {
+    TravelRoute {
+        departure: String,
+        destination: String,
+        departure_date_time: String,
+        arrival_date_time: String,
+        company: String,
+        item_references: Vec<String>,
+    }
+}
+
+crate::model! {
+    TravelPassenger {
+        first_name: String,
+        last_name: String,
+        identification: Identification,
+        identification_type: String,
+        identification_number: String,
+        item_references: Vec<String>,
+    }
+}
+
+crate::model! {
+    DifferentialPricingRequest {
+        id: i64,
+    }
+}
+
+crate::model! {
+    RefundItem {
+        id: crate::Id,
+        e2e_id: String,
+        amount: crate::Amount,
+    }
 }

@@ -2,10 +2,11 @@
 mod models;
 use crate::{Client, Error};
 pub use models::{
-    Address, BackUrls, CategoryDescriptor, Create, DifferentialPricing, Elements,
-    ExcludedPaymentMethods, ExcludedPaymentTypes, FreeMethods, Identification, Items, Passenger,
-    Payer, PaymentMethods, Phone, PreferenceResponse, PreferenceSearchResponse, ReceiverAddress,
-    RedirectUrls, Route, Search, Shipments, Tax, Track, TrackValues, Update,
+    Address, AddressResponse, Amounts, BackUrls, CategoryDescriptor, CounterCurrency, Create,
+    DifferentialPricing, Elements, ExcludedPaymentMethods, ExcludedPaymentTypes, FreeMethods,
+    Identification, Items, Passenger, Payer, PaymentMethods, Phone, PreferenceResponse,
+    PreferenceSearchResponse, ReceiverAddress, RedirectUrls, Route, Search, Shipments, Tax, Track,
+    TrackValues, Update, UserAmounts,
 };
 use reqwest::Method;
 
@@ -35,7 +36,7 @@ impl<'a> Api<'a> {
             .await
     }
 
-    /// `POST /checkout/preferences/`. Use a distinct, persisted key for this intent.
+    /// `POST /checkout/preferences`. Use a distinct, persisted key for this intent.
     /// # Errors
     /// Returns a local validation failure or a redacted request error.
     pub async fn create(
@@ -46,7 +47,7 @@ impl<'a> Api<'a> {
         self.0
             .send(
                 Method::POST,
-                &["checkout", "preferences", ""],
+                &["checkout", "preferences"],
                 None::<&()>,
                 Some(input),
                 Some(key),
@@ -82,7 +83,7 @@ impl<'a> Api<'a> {
             .send(
                 Method::GET,
                 &["checkout", "preferences", "search"],
-                Some(input),
+                Some(&input.query()?),
                 None::<&()>,
                 None,
             )

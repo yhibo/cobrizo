@@ -9,7 +9,7 @@ use std::{net::SocketAddr, time::Duration};
 
 const API: &str = "https://api.mercadopago.com";
 const BODY_LIMIT: usize = 8 * 1024 * 1024;
-const DEFAULT_TIMEOUT: Duration = Duration::from_secs(60);
+const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Safe subset of response metadata, including for 204 replies.
 #[derive(Debug, Clone)]
@@ -122,7 +122,11 @@ impl Client {
         if let Some(token) = access_token {
             headers.insert(AUTHORIZATION, sensitive(&format!("Bearer {token}"))?);
         }
-        headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
+        headers.insert("accept", HeaderValue::from_static("application/json"));
+        headers.insert(
+            CONTENT_TYPE,
+            HeaderValue::from_static("application/json; charset=UTF-8"),
+        );
         Ok(Self {
             http,
             base: Url::parse(base).map_err(|_| Error::Configuration)?,

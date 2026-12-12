@@ -2,20 +2,23 @@
 mod models;
 use crate::{Client, Error};
 pub use models::{
-    Accounts, AdditionalInfo, Address, AddressRequest, Amounts, ApplicationData, BankInfo, Barcode,
-    BusinessInfo, Card, Cardholder, CategoryDescriptor, ChargesDetails, ClientsIdentification,
-    CollectorBankInfo, Create, CreateAdditionalInfo, CreatePaymentMethod, Data, Discount, Expanded,
-    Fee, FeeDetails, ForwardDataRequest, FreeMethods, Gateway, GatewayReference, Identification,
-    InvoicePeriodRequest, InvoicePeriodResponse, Items, MerchantAccount, NetworkData,
-    NetworkDataRequest, NetworkTransactionData, Passenger, Payer, PayerAdditionalInfo,
-    PayerBankInfo, PayerRequest, PaymentMethod, PaymentMethodData, PaymentMethodDataAuthentication,
-    PaymentOrder, PaymentReferenceRequest, PaymentResponse, PaymentSearch, PaymentSearchPaging,
-    PaymentSearchResult, Phone, PointOfInteraction, PointOfInteractionRequest, ReceiverAddress,
-    ReferenceRequest, RefundResponse, Route, Rules, Search, SearchPayer, SearchTransactionDetails,
-    Shipments, ShipmentsPayment, ShipmentsReceiverAddress, Source, SubMerchant,
-    SubscriptionSequenceRequest, SubscriptionSequenceResponse, Tax, ThreeDSInfo, TransactionData,
+    Accounts, AdditionalInfo, Address, AddressRequest, Amounts, AmountsRequest, AmountsResponse,
+    ApplicationData, BackUrls, BankInfo, Barcode, BarcodeRequest, BusinessInfo, Card, Cardholder,
+    CategoryDescriptor, ChargesDetails, ClientsIdentification, CollectorAmountResponse,
+    CollectorBankInfo, Conversion, CounterCurrency, CounterCurrencyRequest, Create,
+    CreateAdditionalInfo, CreatePaymentMethod, Data, Discount, Expanded, Fee, FeeDetails,
+    ForwardDataRequest, FreeMethods, Gateway, GatewayReference, Identification,
+    InvoicePeriodRequest, InvoicePeriodResponse, Items, MerchantAccount, MerchantServicesRequest,
+    NetworkData, NetworkDataRequest, NetworkTransactionData, OrderRequest, Passenger, Payer,
+    PayerAdditionalInfo, PayerAmountResponse, PayerBankInfo, PayerRequest, PaymentMethod,
+    PaymentMethodData, PaymentMethodDataAuthentication, PaymentOrder, PaymentReferenceRequest,
+    PaymentResponse, PaymentSearch, PaymentSearchPaging, PaymentSearchResult, Phone,
+    PointOfInteraction, PointOfInteractionRequest, ReceiverAddress, ReferenceRequest,
+    RefundResponse, Route, Rules, Search, SearchPayer, SearchTransactionDetails, Shipments,
+    ShipmentsPayment, ShipmentsReceiverAddress, Source, SubMerchant, SubscriptionSequenceRequest,
+    SubscriptionSequenceResponse, Tax, TaxRequest, ThreeDSInfo, TransactionData,
     TransactionDataReference, TransactionDataRequest, TransactionDetails,
-    TransactionDetailsRequest, Update,
+    TransactionDetailsRequest, Update, UserAmountsRequest,
 };
 use reqwest::Method;
 
@@ -38,7 +41,7 @@ impl<'a> Api<'a> {
             .send(
                 Method::GET,
                 &["v1", "payments", "search"],
-                Some(input),
+                Some(&input.query()?),
                 None::<&()>,
                 None,
             )
@@ -143,53 +146,21 @@ impl<'a> Api<'a> {
             )
             .await
     }
-
-    /// Load matching results lazily. Stops on an empty page or when the total is reached.
-    pub fn search_all(&self, query: &Search) -> Results<'a> {
-        Results {
-            api: *self,
-            query: query.clone(),
-            items: Vec::new().into_iter(),
-            done: false,
-        }
-    }
 }
+
 use crate::positive;
-
-/// A lazy cursor with an independent offset. Dropping the cursor stops further reads.
-#[derive(Debug)]
-pub struct Results<'a> {
-    api: Api<'a>,
-    query: Search,
-    items: std::vec::IntoIter<PaymentSearchResult>,
-    done: bool,
-}
-impl Results<'_> {
-    /// Return the next item, fetching one page if needed.
+impl Api<'_> {
+    /// Capture part of an authorized payment.
     /// # Errors
-    /// Propagates retrieval errors without advancing the offset.
-    pub async fn next(&mut self) -> Result<Option<PaymentSearchResult>, Error> {
-        if let Some(item) = self.items.next() {
-            return Ok(Some(item));
-        }
-        if self.done {
-            return Ok(None);
-        }
-        let offset = self.query.offset.unwrap_or_default();
-        self.query.offset = Some(offset);
-        self.query.limit.get_or_insert(100);
-        let page = self.api.search(&self.query).await?;
-        let items = page.results.unwrap_or_default();
-        let next = offset
-            .checked_add(items.len() as u64)
-            .ok_or(Error::InvalidInput("pagination overflow"))?;
-        self.done = items.is_empty()
-            || page
-                .paging
-                .and_then(|p| p.total)
-                .is_some_and(|total| next >= total);
-        self.query.offset = Some(next);
-        self.items = items.into_iter();
-        Ok(self.items.next())
+    /// Returns an error for zero amounts or a failed request.
+    pub async fn capture_amount(
+        &self,
+        id: &crate::Id,
+        amount: &crate::NumberAmount,
+        key: &crate::IdempotencyKey,
+    ) -> Result<PaymentResponse, Error> {
+        self.capture(id, Some(amount), key).await
     }
 }
+
+crate::pagination::cursor!(PaymentSearchResult);

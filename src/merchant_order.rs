@@ -89,7 +89,7 @@ impl<'a> Api<'a> {
             .send(
                 Method::GET,
                 &["merchant_orders", "search"],
-                Some(input),
+                Some(&input.query()?),
                 None::<&()>,
                 None,
             )

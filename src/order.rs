@@ -2,10 +2,11 @@
 mod models;
 use crate::{Client, Error};
 pub use models::{
-    Address, Attempt, AutomaticPayments, AutomaticPaymentsInvoice, AutomaticPaymentsPeriod,
-    AutomaticPaymentsSubscription, CashOutAdditionalInfo, CashOutRequest, CashOutResponse,
-    ChargebackResponse, Config, Create, CreateOrderConfig, CreateOrderConfigLocation,
-    CreateOrderConfigPoint, CreatePaymentMethodRequest, CreateTransaction, DifferentialPricing,
+    AdditionalInfo, AdditionalPayer, Address, Attempt, AutomaticPayments, AutomaticPaymentsInvoice,
+    AutomaticPaymentsPeriod, AutomaticPaymentsSubscription, CashOutAdditionalInfo, CashOutRequest,
+    CashOutResponse, ChargebackResponse, Config, Create, CreateOrderConfig,
+    CreateOrderConfigLocation, CreateOrderConfigPoint, CreatePaymentMethodRequest,
+    CreateTransaction, DifferentialPricing, DifferentialPricingRequest,
     DiscountPaymentMethodResponse, DiscountResponse, DiscountsResponse, Events,
     ExternalCategoryResponse, Identification, InstallmentsAvailableResponse, InstallmentsConfig,
     InstallmentsInterestFreeConfig, InstallmentsInterestFreeResponse, InstallmentsResponse,
@@ -16,12 +17,13 @@ pub use models::{
     PagingResponse, PayerRequest, PayerResponse, PaymentApiResponse, PaymentCardResponse,
     PaymentCardResponseCardholder, PaymentMethodConfig, PaymentMethodConfigRequest,
     PaymentMethodRequest, PaymentMethodResponse, PaymentRequest, PaymentResponse, Phone,
-    PointConfigResponse, QrConfigRequest, QrConfigResponse, Refund, RefundResponse, RetriesConfig,
-    Search, ShipmentAddressRequest, ShipmentRequest, ShippingFreeMethod, SplitRefund, SplitRules,
-    SponsorRequest, SponsorResponse, StoredCredential, SubscriptionData, SubscriptionSequence,
-    TaxResponse, Track, TrackValues, TransactionRefundRequest, TransactionSecurity,
-    TransactionSecurityResponse, TransactionsApiResponse, TransactionsRequest,
-    TransactionsResponse, TypeResponse, UpdateTransaction,
+    PointConfigResponse, QrConfigRequest, QrConfigResponse, Refund, RefundItem, RefundResponse,
+    RetriesConfig, Search, ShipmentAddressRequest, ShipmentRequest, ShippingFreeMethod,
+    SplitRefund, SplitRules, SponsorRequest, SponsorResponse, StoredCredential, SubMerchant,
+    SubscriptionData, SubscriptionSequence, TaxResponse, Track, TrackValues,
+    TransactionRefundRequest, TransactionSecurity, TransactionSecurityResponse,
+    TransactionsApiResponse, TransactionsRequest, TransactionsResponse, TravelPassenger,
+    TravelRoute, TypeResponse, UpdateTransaction,
 };
 use reqwest::Method;
 
@@ -177,7 +179,7 @@ impl<'a> Api<'a> {
             .send(
                 Method::GET,
                 &["v1", "orders"],
-                Some(input),
+                Some(&input.query()?),
                 None::<&()>,
                 None,
             )

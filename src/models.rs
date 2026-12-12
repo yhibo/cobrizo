@@ -1,6 +1,28 @@
 //! Shared serde and documentation conventions for the schema declarations.
 
 macro_rules! model {
+    (Search { $($(#[$attr:meta])* $field:ident:$ty:ty,)* }) => {
+        /// Typed search fields and additional resource-specific filters.
+        #[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
+        pub struct Search {
+            /// Extra API query parameters. Use the dedicated fields for limit and offset.
+            /// Keys are case insensitive. Never include credentials in filters.
+            #[serde(default,skip_serializing_if="std::collections::BTreeMap::is_empty")]
+            pub filters:std::collections::BTreeMap<String,String>,
+            $(
+                #[doc=concat!("Optional `",stringify!($field),"` filter.")]
+                $(#[$attr])*
+                #[serde(skip_serializing_if="Option::is_none")]
+                pub $field:Option<$ty>,
+            )*
+        }
+        impl Search {
+            pub(crate) fn query(&self) -> Result<std::collections::BTreeMap<String,String>,crate::Error> {
+                crate::pagination::query(self,self.limit,self.offset)
+            }
+        }
+        $crate::redact!(Search);
+    };
     ($name:ident { required $required:ident: $rt:ty; $($fields:tt)* }) => {
         $crate::model!(@model [] $name { $required:$rt } { $($fields)* });
     };

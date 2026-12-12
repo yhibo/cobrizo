@@ -2,10 +2,10 @@
 mod models;
 use crate::{Client, Error};
 pub use models::{
-    Create, CreateCard, CustomerAddressCity, CustomerAddressRequest, CustomerCardCardholder,
-    CustomerCardIssuer, CustomerCardPaymentMethod, CustomerCardResponse, CustomerCardSecurityCode,
-    CustomerDefaultAddress, CustomerResponse, CustomerSearchResultsPage, Identification, Paging,
-    Phone, Search, Update,
+    AdditionalInfoResponse, Create, CreateCard, CustomerAddressCity, CustomerAddressRequest,
+    CustomerCardCardholder, CustomerCardIssuer, CustomerCardPaymentMethod, CustomerCardResponse,
+    CustomerCardSecurityCode, CustomerDefaultAddress, CustomerResponse, CustomerSearchResultsPage,
+    Identification, IssuerRequest, Location, Paging, Phone, Search, Update,
 };
 use reqwest::Method;
 
@@ -101,7 +101,7 @@ impl<'a> Api<'a> {
             .send(
                 Method::GET,
                 &["v1", "customers", "search"],
-                Some(input),
+                Some(&input.query()?),
                 None::<&()>,
                 None,
             )
@@ -196,52 +196,6 @@ impl<'a> Api<'a> {
             )
             .await
     }
-
-    /// Load matching results lazily. Stops on an empty page or when the total is reached.
-    pub fn search_all(&self, query: &Search) -> Results<'a> {
-        Results {
-            api: *self,
-            query: query.clone(),
-            items: Vec::new().into_iter(),
-            done: false,
-        }
-    }
 }
 
-/// A lazy cursor with an independent offset. Dropping the cursor stops further reads.
-#[derive(Debug)]
-pub struct Results<'a> {
-    api: Api<'a>,
-    query: Search,
-    items: std::vec::IntoIter<CustomerResponse>,
-    done: bool,
-}
-impl Results<'_> {
-    /// Return the next item, fetching one page if needed.
-    /// # Errors
-    /// Propagates retrieval errors without advancing the offset.
-    pub async fn next(&mut self) -> Result<Option<CustomerResponse>, Error> {
-        if let Some(item) = self.items.next() {
-            return Ok(Some(item));
-        }
-        if self.done {
-            return Ok(None);
-        }
-        let offset = self.query.offset.unwrap_or_default();
-        self.query.offset = Some(offset);
-        self.query.limit.get_or_insert(100);
-        let page = self.api.search(&self.query).await?;
-        let items = page.results.unwrap_or_default();
-        let next = offset
-            .checked_add(items.len() as u64)
-            .ok_or(Error::InvalidInput("pagination overflow"))?;
-        self.done = items.is_empty()
-            || page
-                .paging
-                .and_then(|p| p.total)
-                .is_some_and(|total| next >= total);
-        self.query.offset = Some(next);
-        self.items = items.into_iter();
-        Ok(self.items.next())
-    }
-}
+crate::pagination::cursor!(CustomerResponse);

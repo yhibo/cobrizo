@@ -19,7 +19,7 @@ impl Client {
     }
 }
 impl<'a> Api<'a> {
-    /// `POST /preapproval_plan/`. Use a distinct, persisted key for this intent.
+    /// `POST /preapproval_plan`. Use a distinct, persisted key for this intent.
     /// # Errors
     /// Returns a local validation failure or a redacted request error.
     pub async fn create(
@@ -30,7 +30,7 @@ impl<'a> Api<'a> {
         self.0
             .send(
                 Method::POST,
-                &["preapproval_plan", ""],
+                &["preapproval_plan"],
                 None::<&()>,
                 Some(input),
                 Some(key),
@@ -84,10 +84,12 @@ impl<'a> Api<'a> {
             .send(
                 Method::GET,
                 &["preapproval_plan", "search"],
-                Some(input),
+                Some(&input.query()?),
                 None::<&()>,
                 None,
             )
             .await
     }
 }
+
+crate::pagination::cursor!(PreApprovalPlanResponse);

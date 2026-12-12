@@ -27,6 +27,7 @@ crate::model! {
         date_created: String,
         date_last_updated: String,
         disbursements: Vec<AdvancedPaymentDisbursement>,
+        payer: PayerResponse,
     }
 }
 
@@ -129,5 +130,14 @@ crate::model! {
         zip_code: String,
         street_name: String,
         street_number: u64,
+    }
+}
+
+crate::model! {
+    PayerResponse {
+        email: String,
+        id: String,
+        #[serde(rename = "type")]
+        kind: String,
     }
 }

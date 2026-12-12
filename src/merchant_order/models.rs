@@ -7,7 +7,7 @@ crate::model! {
         application_id: String,
         site_id: String,
         payer: MerchantOrderPayerRequest,
-        sponsor_id: String,
+        sponsor_id: u64,
         items: Vec<MerchantOrderItemRequest>,
         notification_url: String,
         additional_info: String,
@@ -50,7 +50,7 @@ crate::patch! {
     Update {
         site_id: String,
         payer: MerchantOrderPayerRequest,
-        sponsor_id: String,
+        sponsor_id: u64,
         items: Vec<MerchantOrderItemRequest>,
         shipments: Vec<MerchantOrderShipmentRequest>,
         notification_url: String,
@@ -155,9 +155,9 @@ crate::model! {
         id: crate::Id,
         title: String,
         description: String,
-        #[serde(rename = "pictureUrl")]
+        #[serde(alias = "pictureUrl")]
         picture_url: String,
-        #[serde(rename = "categoryId")]
+        #[serde(alias = "categoryId")]
         category_id: String,
         quantity: u64,
         unit_price: crate::NumberAmount,
@@ -182,6 +182,7 @@ crate::model! {
         receiver_id: u64,
         receiver_address: MerchantOrderReceiverAddress,
         shipping_option: MerchantOrderShippingOption,
+        shipping_substatus: String,
     }
 }
 
@@ -208,7 +209,7 @@ crate::model! {
 crate::model! {
     MerchantOrderReceiverAddress {
         id: u64,
-        #[serde(rename = "addressLine")]
+        #[serde(alias = "addressLine")]
         address_line: String,
         apartment: String,
         city: MerchantOrderReceiverAddressCity,

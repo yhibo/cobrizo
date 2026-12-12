@@ -29,7 +29,7 @@ crate::model! {
 
 crate::model! {
     PaymentMethodFinancialInstitutions {
-        id: u64,
+        id: crate::Id,
         description: String,
     }
 }

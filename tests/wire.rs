@@ -597,7 +597,7 @@ async fn payment_refund_total() {
         rx.await.unwrap(),
         "POST",
         "/v1/payments/A%2F42/refunds",
-        json!({}),
+        json!(null),
     );
 }
 
@@ -609,7 +609,7 @@ async fn payment_refund_list() {
     check(
         rx.await.unwrap(),
         "GET",
-        "/v1/payments/A%2F42/refunds/",
+        "/v1/payments/A%2F42/refunds",
         json!(null),
     );
 }
@@ -741,7 +741,7 @@ async fn pre_approval_create() {
     check(
         rx.await.unwrap(),
         "POST",
-        "/preapproval/",
+        "/preapproval",
         json!({"reason": "plan"}),
     );
 }
@@ -805,7 +805,7 @@ async fn pre_approval_plan_create() {
     check(
         rx.await.unwrap(),
         "POST",
-        "/preapproval_plan/",
+        "/preapproval_plan",
         json!({"reason": "plan"}),
     );
 }
@@ -1004,7 +1004,7 @@ async fn preference_create() {
     check(
         rx.await.unwrap(),
         "POST",
-        "/checkout/preferences/",
+        "/checkout/preferences",
         json!({"items": [{"title": "test", "unit_price": 10.25, "quantity": 2}]}),
     );
 }

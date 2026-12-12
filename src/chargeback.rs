@@ -38,7 +38,7 @@ impl<'a> Api<'a> {
             .send(
                 Method::GET,
                 &["v1", "chargebacks", "search"],
-                Some(input),
+                Some(&input.query()?),
                 None::<&()>,
                 None,
             )

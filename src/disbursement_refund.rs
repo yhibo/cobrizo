@@ -96,3 +96,56 @@ impl<'a> Api<'a> {
     }
 }
 use crate::positive;
+
+impl Api<'_> {
+    /// Refund the full amount of one disbursement.
+    /// # Errors
+    /// Returns a redacted request error if the response cannot be confirmed.
+    pub async fn total(
+        &self,
+        advanced_payment_id: &crate::Id,
+        disbursement_id: &crate::Id,
+        key: &crate::IdempotencyKey,
+    ) -> Result<DisbursementRefundResponse, Error> {
+        self.0
+            .send(
+                Method::POST,
+                &[
+                    "v1",
+                    "advanced_payments",
+                    advanced_payment_id.as_str(),
+                    "disbursements",
+                    disbursement_id.as_str(),
+                    "refunds",
+                ],
+                None::<&()>,
+                Some(&serde_json::json!({})),
+                Some(key),
+            )
+            .await
+    }
+
+    /// Refund the full advanced payment across all disbursements.
+    /// # Errors
+    /// Returns a redacted request error if the response cannot be confirmed.
+    pub async fn total_all(
+        &self,
+        advanced_payment_id: &crate::Id,
+        key: &crate::IdempotencyKey,
+    ) -> Result<DisbursementRefundResponse, Error> {
+        self.0
+            .send(
+                Method::POST,
+                &[
+                    "v1",
+                    "advanced_payments",
+                    advanced_payment_id.as_str(),
+                    "refunds",
+                ],
+                None::<&()>,
+                Some(&serde_json::json!({})),
+                Some(key),
+            )
+            .await
+    }
+}

@@ -14,15 +14,15 @@ fn required(name: &str) -> Result<String, &'static str> {
 #[ignore = "requires a confirmed Argentine test application, seller, register and order"]
 async fn isolated_qr_readback() -> Result<(), Box<dyn std::error::Error>> {
     if std::env::var_os("CI").is_some()
-        || required("CIFRA_TEST_CONTEXT")? != "confirmed-dedicated-mla-qr-test"
+        || required("COBRIZO_TEST_CONTEXT")? != "confirmed-dedicated-mla-qr-test"
     {
         return Err("sandbox readback disabled".into());
     }
-    let seller: Id = required("CIFRA_TEST_SELLER")?.parse()?;
-    let app: Id = required("CIFRA_TEST_APPLICATION")?.parse()?;
-    let register: Id = required("CIFRA_TEST_REGISTER")?.parse()?;
-    let order_id: Id = required("CIFRA_TEST_ORDER")?.parse()?;
-    let client = Client::new(&required("CIFRA_TEST_ACCESS_TOKEN")?)?;
+    let seller: Id = required("COBRIZO_TEST_SELLER")?.parse()?;
+    let app: Id = required("COBRIZO_TEST_APPLICATION")?.parse()?;
+    let register: Id = required("COBRIZO_TEST_REGISTER")?.parse()?;
+    let order_id: Id = required("COBRIZO_TEST_ORDER")?.parse()?;
+    let client = Client::new(&required("COBRIZO_TEST_ACCESS_TOKEN")?)?;
     let user = client.user().get().await?;
     if user.id != seller
         || user.site_id.as_deref() != Some("MLA")

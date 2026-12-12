@@ -10,6 +10,7 @@ crate::model! {
         preapproval_plan_id: String,
         reason: String,
         status: String,
+        collector_id: String,
     }
 }
 
@@ -33,6 +34,11 @@ crate::model! {
         first_invoice_offset: u64,
         back_url: String,
         next_payment_date: String,
+        sandbox_init_point: String,
+        payer_first_name: String,
+        payer_last_name: String,
+        card_id: crate::Id,
+        version: u64,
     }
 }
 
@@ -86,13 +92,15 @@ crate::model! {
         payer_id: u64,
         payer_first_name: String,
         payer_last_name: String,
-        card_id: u64,
+        card_id: crate::Id,
         payment_method_id: String,
         next_payment_date: crate::Id,
         date_created: crate::Id,
         last_modified: crate::Id,
         summarized: SummarizedResponse,
         status: String,
+        payer_email: String,
+        sandbox_init_point: String,
     }
 }
 
@@ -104,6 +112,7 @@ crate::model! {
         end_date: String,
         transaction_amount: crate::NumberAmount,
         currency_id: crate::Currency,
+        free_trial: FreeTrial,
     }
 }
 
@@ -114,6 +123,8 @@ crate::model! {
         transaction_amount: crate::NumberAmount,
         currency_id: crate::Currency,
         free_trial: FreeTrial,
+        start_date: String,
+        end_date: String,
     }
 }
 
@@ -154,13 +165,15 @@ crate::model! {
         payer_id: u64,
         payer_first_name: String,
         payer_last_name: String,
-        card_id: u64,
+        card_id: crate::Id,
         payment_method_id: String,
         next_payment_date: crate::Id,
         date_created: crate::Id,
         last_modified: crate::Id,
         summarized: SummarizedResponse,
         status: String,
+        payer_email: String,
+        sandbox_init_point: String,
     }
 }
 
@@ -168,6 +181,8 @@ crate::model! {
     UpdateAutoRecurringRequest {
         transaction_amount: crate::NumberAmount,
         currency_id: crate::Currency,
+        start_date: String,
+        end_date: String,
     }
 }
 
@@ -187,5 +202,6 @@ crate::model! {
     FreeTrial {
         frequency: u64,
         frequency_type: String,
+        first_invoice_offset: u64,
     }
 }

@@ -2,8 +2,9 @@
 mod models;
 use crate::{Client, Error};
 pub use models::{
-    Create, CustomerCardCardholder, CustomerCardIssuer, CustomerCardPaymentMethod,
-    CustomerCardResponse, CustomerCardSecurityCode, Identification, Update,
+    AdditionalInfoResponse, Create, CustomerCardCardholder, CustomerCardIssuer,
+    CustomerCardPaymentMethod, CustomerCardResponse, CustomerCardSecurityCode, Identification,
+    IssuerRequest, Update,
 };
 use reqwest::Method;
 

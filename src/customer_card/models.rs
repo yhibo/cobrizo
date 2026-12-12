@@ -3,6 +3,8 @@
 crate::model! {
     Create {
         token: String,
+        issuer: IssuerRequest,
+        payment_method_id: String,
     }
 }
 
@@ -22,6 +24,8 @@ crate::model! {
         date_last_updated: String,
         user_id: String,
         live_mode: bool,
+        additional_info: AdditionalInfoResponse,
+        card_number_id: String,
     }
 }
 
@@ -31,6 +35,8 @@ crate::patch! {
         expiration_year: u64,
         cardholder: CustomerCardCardholder,
         token: String,
+        issuer: IssuerRequest,
+        payment_method_id: String,
     }
 }
 
@@ -71,5 +77,20 @@ crate::model! {
         kind: String,
         number: String,
         identification: u64,
+    }
+}
+
+crate::model! {
+    AdditionalInfoResponse {
+        request_public: String,
+        api_client_application: String,
+        api_client_scope: String,
+    }
+}
+
+crate::model! {
+    IssuerRequest {
+        id: String,
+        name: String,
     }
 }

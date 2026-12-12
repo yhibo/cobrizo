@@ -46,7 +46,7 @@ crate::model! {
         authorization_code: String,
         integrator_id: String,
         taxes_amount: crate::NumberAmount,
-        counter_currency: String,
+        counter_currency: CounterCurrency,
         shipping_amount: crate::NumberAmount,
         build_version: String,
         pos_id: String,
@@ -62,7 +62,7 @@ crate::model! {
         transaction_amount: crate::NumberAmount,
         transaction_amount_refunded: crate::NumberAmount,
         coupon_amount: crate::NumberAmount,
-        differential_pricing_id: String,
+        differential_pricing_id: crate::Id,
         deduction_schema: String,
         installments: u64,
         transaction_details: TransactionDetails,
@@ -87,6 +87,11 @@ crate::model! {
         taxes: Vec<Tax>,
         internal_metadata: serde_json::Value,
         expanded: Expanded,
+        forward_data: ForwardDataRequest,
+        back_urls: BackUrls,
+        amounts: AmountsResponse,
+        device_identifier: String,
+        device_id: String,
     }
 }
 
@@ -96,7 +101,7 @@ crate::model! {
         application_fee: crate::NumberAmount,
         binary_mode: bool,
         callback_url: String,
-        campaign_id: String,
+        campaign_id: u64,
         capture: bool,
         coupon_amount: crate::NumberAmount,
         coupon_code: String,
@@ -105,7 +110,7 @@ crate::model! {
         differential_pricing_id: u64,
         external_reference: String,
         installments: u64,
-        issuer_id: u64,
+        issuer_id: String,
         metadata: serde_json::Value,
         notification_url: String,
         payment_method_id: String,
@@ -119,11 +124,23 @@ crate::model! {
         point_of_interaction: PointOfInteractionRequest,
         sponsor_id: u64,
         transaction_details: TransactionDetailsRequest,
+        merchant_services: MerchantServicesRequest,
+        order: OrderRequest,
+        taxes: Vec<TaxRequest>,
+        amounts: AmountsRequest,
+        counter_currency: CounterCurrencyRequest,
+        merchant_account_id: String,
+        processing_mode: String,
+        payment_method_option_id: String,
+        net_amount: crate::NumberAmount,
+        device_id: String,
+        back_urls: Vec<String>,
     }
 }
 
 crate::patch! {
     Update {
+        status: String,
         additional_info: CreateAdditionalInfo,
         application_fee: crate::NumberAmount,
         binary_mode: bool,
@@ -179,19 +196,19 @@ crate::model! {
         currency_id: crate::Currency,
         description: String,
         live_mode: bool,
-        sponsor_id: String,
+        sponsor_id: crate::Id,
         authorization_code: String,
         money_release_schema: String,
-        counter_currency: String,
-        collector_id: String,
+        counter_currency: CounterCurrency,
+        collector_id: crate::Id,
         payer: SearchPayer,
         metadata: serde_json::Value,
-        additional_info: serde_json::Value,
+        additional_info: AdditionalInfo,
         external_reference: String,
         transaction_amount: crate::NumberAmount,
         transaction_amount_refunded: crate::NumberAmount,
         coupon_amount: crate::NumberAmount,
-        differential_pricing_id: String,
+        differential_pricing_id: crate::Id,
         deduction_schema: String,
         transaction_details: SearchTransactionDetails,
         captured: bool,
@@ -199,12 +216,38 @@ crate::model! {
         call_for_authorize_id: String,
         statement_descriptor: String,
         installments: u64,
-        card: serde_json::Value,
+        card: Card,
         notification_url: String,
         processing_mode: String,
         merchant_account_id: String,
         acquirer: String,
         merchant_number: String,
+        forward_data: ForwardDataRequest,
+        order: PaymentOrder,
+        point_of_interaction: PointOfInteraction,
+        payment_method: PaymentMethod,
+        three_ds_info: ThreeDSInfo,
+        back_urls: BackUrls,
+        expanded: Expanded,
+        fee_details: Vec<FeeDetails>,
+        taxes: Vec<Tax>,
+        refunds: Vec<RefundResponse>,
+        amounts: AmountsResponse,
+        integrator_id: String,
+        platform_id: String,
+        corporation_id: String,
+        callback_url: String,
+        coupon_code: String,
+        payment_method_option_id: String,
+        pos_id: String,
+        store_id: String,
+        money_release_status: String,
+        taxes_amount: crate::NumberAmount,
+        shipping_amount: crate::NumberAmount,
+        net_amount: crate::NumberAmount,
+        internal_metadata: serde_json::Value,
+        device_identifier: String,
+        device_id: String,
     }
 }
 
@@ -236,6 +279,8 @@ crate::model! {
         is_first_purchase_online: bool,
         registration_date: String,
         last_purchase: String,
+        last_purchase_date: String,
+        date_created: String,
     }
 }
 
@@ -250,7 +295,7 @@ crate::model! {
 
 crate::model! {
     PaymentOrder {
-        id: u64,
+        id: crate::Id,
         #[serde(rename = "type")]
         kind: String,
     }
@@ -271,7 +316,7 @@ crate::model! {
         barcode: Barcode,
         digitable_line: String,
         verification_code: String,
-        bank_transfer_id: String,
+        bank_transfer_id: crate::Id,
     }
 }
 
@@ -307,7 +352,9 @@ crate::model! {
         first_six_digits: String,
         last_four_digits: String,
         bin: String,
+        #[serde(default, deserialize_with = "masked_expiration")]
         expiration_month: u64,
+        #[serde(default, deserialize_with = "masked_expiration")]
         expiration_year: u64,
         date_created: String,
         date_last_updated: String,
@@ -371,6 +418,7 @@ crate::model! {
         items: Vec<Items>,
         payer: Payer,
         shipments: Shipments,
+        barcode: BarcodeRequest,
     }
 }
 
@@ -394,6 +442,11 @@ crate::model! {
         last_name: String,
         entity_type: String,
         address: AddressRequest,
+        authentication_type: String,
+        is_prime_user: bool,
+        is_first_purchase_online: bool,
+        registration_date: String,
+        last_purchase: String,
     }
 }
 
@@ -406,7 +459,7 @@ crate::model! {
 
 crate::model! {
     PointOfInteractionRequest {
-        #[serde(rename = "linkedTo")]
+        #[serde(alias = "linkedTo")]
         linked_to: String,
         #[serde(rename = "type")]
         kind: String,
@@ -428,6 +481,17 @@ crate::model! {
         identification: ClientsIdentification,
         #[serde(rename = "type")]
         kind: String,
+        first_name: String,
+        last_name: String,
+        entity_type: String,
+        authentication_type: String,
+        is_prime_user: bool,
+        is_first_purchase_online: bool,
+        registration_date: String,
+        last_purchase_date: String,
+        date_created: String,
+        phone: Phone,
+        address: Address,
     }
 }
 
@@ -443,6 +507,10 @@ crate::model! {
         payable_deferral_period: String,
         acquirer_reference: String,
         transaction_id: String,
+        barcode: Barcode,
+        digitable_line: String,
+        verification_code: String,
+        bank_transfer_id: crate::Id,
     }
 }
 
@@ -487,14 +555,16 @@ crate::model! {
         description: String,
         picture_url: String,
         category_id: String,
+        #[serde(default, deserialize_with = "integer_or_text")]
         quantity: u64,
         currency_id: crate::Currency,
         unit_price: crate::NumberAmount,
-        warranty: bool,
+        warranty: crate::Warranty,
         #[serde(rename = "type")]
         kind: String,
         category_descriptor: CategoryDescriptor,
         event_date: String,
+        currency_identifier: String,
     }
 }
 
@@ -581,6 +651,8 @@ crate::model! {
         storage: String,
         transaction_initiator: String,
         reference: TransactionDataReference,
+        payment_reference: PaymentReferenceRequest,
+        first_time_use: bool,
     }
 }
 
@@ -614,6 +686,7 @@ crate::model! {
 crate::model! {
     PaymentMethodData {
         authentication: PaymentMethodDataAuthentication,
+        rules: Rules,
     }
 }
 
@@ -713,6 +786,10 @@ crate::model! {
         apartment: String,
         city_name: String,
         state_name: String,
+        address: Address,
+        country_name: String,
+        local_pic_url: String,
+        express_shipment_id: String,
     }
 }
 
@@ -720,7 +797,7 @@ crate::model! {
     BankInfo {
         payer: PayerBankInfo,
         collector: CollectorBankInfo,
-        is_same_bank_account_owner: String,
+        is_same_bank_account_owner: bool,
     }
 }
 
@@ -775,6 +852,8 @@ crate::model! {
         city_name: String,
         state_name: String,
         country_name: String,
+        local_pickup: bool,
+        express_shipment: bool,
     }
 }
 
@@ -848,6 +927,8 @@ crate::model! {
         first_name: String,
         last_name: String,
         identification: ClientsIdentification,
+        identification_type: String,
+        identification_number: String,
     }
 }
 
@@ -860,6 +941,7 @@ crate::model! {
         origin_id: String,
         destination_id: String,
         company: String,
+        departure_data_time: String,
     }
 }
 
@@ -876,4 +958,143 @@ crate::model! {
         account_id: u64,
         long_name: String,
     }
+}
+
+crate::model! {
+    AmountsRequest {
+        collector: UserAmountsRequest,
+        payer: UserAmountsRequest,
+    }
+}
+
+crate::model! {
+    AmountsResponse {
+        collector: CollectorAmountResponse,
+        payer: PayerAmountResponse,
+    }
+}
+
+crate::model! {
+    BackUrls {
+        success: String,
+        pending: String,
+        failure: String,
+    }
+}
+
+crate::model! {
+    BarcodeRequest {
+        #[serde(rename = "type")]
+        kind: String,
+        content: String,
+        width: crate::NumberAmount,
+        height: crate::NumberAmount,
+    }
+}
+
+crate::model! {
+    CollectorAmountResponse {
+        currency_id: crate::Currency,
+        transaction: crate::NumberAmount,
+        net_received: crate::NumberAmount,
+    }
+}
+
+crate::model! {
+    Conversion {
+        currency_id: crate::Currency,
+        rate: crate::NumberAmount,
+        amount: crate::NumberAmount,
+        amount_refunded: crate::NumberAmount,
+    }
+}
+
+crate::model! {
+    CounterCurrencyRequest {
+        currency_id: crate::Currency,
+    }
+}
+
+crate::model! {
+    MerchantServicesRequest {
+        fraud_scoring: bool,
+        fraud_manual_review: bool,
+    }
+}
+
+crate::model! {
+    OrderRequest {
+        #[serde(rename = "type")]
+        kind: String,
+        id: u64,
+    }
+}
+
+crate::model! {
+    PayerAmountResponse {
+        currency_id: crate::Currency,
+        transaction: crate::NumberAmount,
+        total_paid: crate::NumberAmount,
+    }
+}
+
+crate::model! {
+    TaxRequest {
+        #[serde(rename = "type")]
+        kind: String,
+        value: crate::NumberAmount,
+        percentage: bool,
+    }
+}
+
+crate::model! {
+    UserAmountsRequest {
+        currency_id: crate::Currency,
+        transaction: crate::NumberAmount,
+    }
+}
+
+/// Conversion details, or the currency code used by older responses.
+#[derive(Clone, serde::Serialize)]
+#[serde(untagged)]
+pub enum CounterCurrency {
+    /// Conversion amounts and exchange rate reported by the payment.
+    Details(Conversion),
+    /// A standalone code when there are no conversion details.
+    Code(String),
+}
+crate::redact!(CounterCurrency);
+
+impl<'de> serde::Deserialize<'de> for CounterCurrency {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        // Preserve the decimal lexemes before choosing the response shape.
+        let token = Box::<serde_json::value::RawValue>::deserialize(d)?;
+        let raw = token.get();
+        if raw.starts_with('"') {
+            serde_json::from_str(raw).map(Self::Code)
+        } else {
+            serde_json::from_str(raw).map(Self::Details)
+        }
+        .map_err(|_| serde::de::Error::custom("invalid counter currency"))
+    }
+}
+
+fn masked_expiration<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<u64>, D::Error> {
+    use serde::Deserialize;
+    // The processor can deliberately mask the date. Do not expose those
+    // strings as dates or fail an otherwise successful payment.
+    let token = Option::<Box<serde_json::value::RawValue>>::deserialize(d)?;
+    Ok(token.and_then(|raw| raw.get().parse().ok()))
+}
+
+fn integer_or_text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<u64>, D::Error> {
+    use serde::Deserialize;
+    Option::<crate::Id>::deserialize(d)?
+        .map(|value| {
+            value
+                .as_str()
+                .parse()
+                .map_err(|_| serde::de::Error::custom("invalid item quantity"))
+        })
+        .transpose()
 }

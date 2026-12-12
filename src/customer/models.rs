@@ -34,6 +34,10 @@ crate::model! {
         cards: Vec<CustomerCardResponse>,
         addresses: Vec<CustomerDefaultAddress>,
         live_mode: bool,
+        status: String,
+        user_id: u64,
+        merchant_id: u64,
+        client_id: u64,
     }
 }
 
@@ -70,6 +74,8 @@ crate::model! {
 crate::model! {
     CreateCard {
         token: String,
+        issuer: IssuerRequest,
+        payment_method_id: String,
     }
 }
 
@@ -89,6 +95,8 @@ crate::model! {
         date_last_updated: String,
         user_id: String,
         live_mode: bool,
+        additional_info: AdditionalInfoResponse,
+        card_number_id: String,
     }
 }
 
@@ -123,7 +131,12 @@ crate::model! {
         id: crate::Id,
         zip_code: String,
         street_name: String,
-        street_number: String,
+        street_number: crate::Id,
+        city: Location,
+        state: Location,
+        country: Location,
+        neighborhood: CustomerAddressCity,
+        date_created: String,
     }
 }
 
@@ -168,6 +181,28 @@ crate::model! {
 
 crate::model! {
     CustomerAddressCity {
+        name: String,
+    }
+}
+
+crate::model! {
+    AdditionalInfoResponse {
+        request_public: String,
+        api_client_application: String,
+        api_client_scope: String,
+    }
+}
+
+crate::model! {
+    IssuerRequest {
+        id: String,
+        name: String,
+    }
+}
+
+crate::model! {
+    Location {
+        id: String,
         name: String,
     }
 }

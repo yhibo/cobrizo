@@ -74,20 +74,20 @@ impl<'a> Api<'a> {
                 Method::POST,
                 &["v1", "payments", payment_id.as_str(), "refunds"],
                 None::<&()>,
-                Some(&serde_json::json!({})),
+                None::<&()>,
                 Some(key),
             )
             .await
     }
 
-    /// `GET /v1/payments/{payment_id}/refunds/`.
+    /// `GET /v1/payments/{payment_id}/refunds`.
     /// # Errors
     /// Returns a local validation failure or a redacted request error.
     pub async fn list(&self, payment_id: &crate::Id) -> Result<Vec<RefundResponse>, Error> {
         self.0
             .send(
                 Method::GET,
-                &["v1", "payments", payment_id.as_str(), "refunds", ""],
+                &["v1", "payments", payment_id.as_str(), "refunds"],
                 None::<&()>,
                 None::<&()>,
                 None,

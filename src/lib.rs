@@ -44,6 +44,18 @@ pub mod webhook;
 pub mod qr;
 
 mod models;
+mod pagination;
+
+/// The Orders and Payments APIs have used both warranty representations.
+#[derive(Clone, serde::Deserialize, serde::Serialize)]
+#[serde(untagged)]
+pub enum Warranty {
+    /// Boolean request flag.
+    Current(bool),
+    /// Text supplied by older responses.
+    Legacy(String),
+}
+redact!(Warranty);
 pub(crate) use models::{model, patch};
 pub mod advanced_payment;
 pub mod card_token;

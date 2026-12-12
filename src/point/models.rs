@@ -84,6 +84,7 @@ crate::model! {
     AdditionalInfo {
         external_reference: String,
         print_on_terminal: bool,
+        ticket_number: String,
     }
 }
 
@@ -94,6 +95,7 @@ crate::model! {
         #[serde(rename = "type")]
         kind: String,
         voucher_type: String,
+        id: u64,
     }
 }
 
@@ -112,7 +114,7 @@ crate::model! {
         created_on: String,
         id: crate::Id,
         pos_id: u64,
-        store_id: u64,
+        store_id: crate::Id,
         operating_mode: String,
         external_pos_id: String,
     }

@@ -38,6 +38,9 @@ crate::model! {
         statement_descriptor: String,
         tracks: Vec<Track>,
         taxes: Vec<Tax>,
+        last_updated: String,
+        amounts: Amounts,
+        counter_currency: CounterCurrency,
     }
 }
 
@@ -70,6 +73,9 @@ crate::model! {
         statement_descriptor: String,
         taxes: Vec<Tax>,
         tracks: Vec<Track>,
+        amounts: Amounts,
+        counter_currency: CounterCurrency,
+        device_id: String,
     }
 }
 
@@ -102,6 +108,9 @@ crate::patch! {
         statement_descriptor: String,
         taxes: Vec<Tax>,
         tracks: Vec<Track>,
+        amounts: Amounts,
+        counter_currency: CounterCurrency,
+        device_id: String,
     }
 }
 
@@ -148,7 +157,7 @@ crate::model! {
         quantity: u64,
         currency_id: crate::Currency,
         unit_price: crate::NumberAmount,
-        warranty: bool,
+        warranty: crate::Warranty,
         #[serde(rename = "type")]
         kind: String,
         category_descriptor: CategoryDescriptor,
@@ -170,6 +179,7 @@ crate::model! {
         is_first_purchase_online: bool,
         registration_date: String,
         last_purchase: String,
+        last_purchase_date: String,
     }
 }
 
@@ -197,7 +207,7 @@ crate::model! {
         mode: String,
         local_pickup: bool,
         dimensions: String,
-        default_shipping_method: u64,
+        default_shipping_method: crate::Id,
         free_methods: Vec<FreeMethods>,
         cost: crate::NumberAmount,
         free_shipping: bool,
@@ -241,7 +251,7 @@ crate::model! {
         marketplace: String,
         operation_type: String,
         payer_email: String,
-        payer_id: u64,
+        payer_id: crate::Id,
         platform_id: String,
         processing_modes: Vec<String>,
         product_id: String,
@@ -314,6 +324,9 @@ crate::model! {
         city_name: String,
         state_name: String,
         country_name: String,
+        local_pickup: bool,
+        express_shipment: bool,
+        address: AddressResponse,
     }
 }
 
@@ -330,6 +343,8 @@ crate::model! {
         first_name: String,
         last_name: String,
         identification: Identification,
+        identification_type: String,
+        identification_number: String,
     }
 }
 
@@ -342,5 +357,33 @@ crate::model! {
         origin_id: String,
         destination_id: String,
         company: String,
+    }
+}
+
+crate::model! {
+    AddressResponse {
+        zip_code: String,
+        street_name: String,
+        street_number: String,
+    }
+}
+
+crate::model! {
+    Amounts {
+        collector: UserAmounts,
+        payer: UserAmounts,
+    }
+}
+
+crate::model! {
+    CounterCurrency {
+        currency_id: crate::Currency,
+    }
+}
+
+crate::model! {
+    UserAmounts {
+        currency_id: crate::Currency,
+        transaction: crate::NumberAmount,
     }
 }

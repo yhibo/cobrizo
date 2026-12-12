@@ -5,7 +5,7 @@ pub use models::{
     AdvancedPaymentDisbursement, AdvancedPaymentDisbursementRequest, AdvancedPaymentPayerRequest,
     AdvancedPaymentPayerRequestAddress, AdvancedPaymentPayerRequestIdentification,
     AdvancedPaymentPaymentRequest, AdvancedPaymentResponse, AdvancedPaymentSearchResponse, Create,
-    Paging, Search, Update,
+    Paging, PayerResponse, Search, Update,
 };
 use reqwest::Method;
 
@@ -62,7 +62,7 @@ impl<'a> Api<'a> {
             .send(
                 Method::GET,
                 &["v1", "advanced_payments", "search"],
-                Some(input),
+                Some(&input.query()?),
                 None::<&()>,
                 None,
             )

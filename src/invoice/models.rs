@@ -18,6 +18,8 @@ crate::model! {
         transaction_amount: crate::NumberAmount,
         #[serde(rename = "type")]
         kind: String,
+        next_retry_date: String,
+        payment_method_id: String,
     }
 }
 

@@ -8,6 +8,8 @@ crate::model! {
         expiration_month: String,
         expiration_year: String,
         security_code: String,
+        cardholder: CustomerCardCardholder,
+        site_id: String,
     }
 }
 
