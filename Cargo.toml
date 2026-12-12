@@ -1,0 +1,31 @@
+[package]
+name = "mercadopago"
+version = "0.1.0"
+description = "Unofficial asynchronous Mercado Pago server SDK"
+edition = "2024"
+rust-version = "1.90"
+publish = false
+keywords = ["mercadopago", "payments", "qr"]
+categories = ["api-bindings", "asynchronous"]
+
+[features]
+default = []
+aws-lc = ["rustls/aws_lc_rs"]
+
+[dependencies]
+hmac = "0.13"
+sha2 = "0.11"
+reqwest = { version = "0.13.5", default-features = false, features = ["query", "rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+webpki-roots = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["arbitrary_precision"] }
+tokio = { version = "1", features = ["time"] }
+url = "2"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync"] }
+proptest = { version = "1", default-features = false, features = ["std"] }
+
+[lints.rust]
+unsafe_code = "forbid"

@@ -1,0 +1,151 @@
+use crate::Error;
+use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
+use std::{fmt, str::FromStr};
+
+macro_rules! text_type {
+    ($(#[$attr:meta])* $name:ident, $check:expr) => {
+        $(#[$attr])*
+        #[derive(Clone, PartialEq, Eq, Hash, Serialize)]
+        #[serde(transparent)]
+        pub struct $name(String);
+        impl FromStr for $name {
+            type Err = Error;
+            fn from_str(s:&str)->Result<Self,Error> {
+                if ($check)(s) { Ok(Self(s.into())) }
+                else { Err(Error::InvalidInput(stringify!($name))) }
+            }
+        }
+        impl $name {
+            /// Borrow the original wire representation. Treat it as sensitive.
+            pub fn as_str(&self)->&str { &self.0 }
+        }
+    };
+}
+fn decimal(s: &str) -> bool {
+    let (whole, frac) = s.split_once('.').map_or((s, None), |(a, b)| (a, Some(b)));
+    let digits = |v: &str| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit());
+    s.len() <= 128
+        && digits(whole)
+        && (whole.len() == 1 || !whole.starts_with('0'))
+        && frac.is_none_or(digits)
+}
+text_type!(
+    /// Exact, unsigned decimal string for Orders. Scale is preserved, including in equality.
+    Amount,
+    decimal
+);
+text_type!(
+    /// One nonempty URL segment. Delimiters are encoded when building requests.
+    Id,
+    |s: &str| !s.trim().is_empty() && !matches!(s, "." | "..") && !s.chars().any(char::is_control)
+);
+text_type!(
+    /// Caller-owned write key. Keep this stable across attempts of the same intent.
+    IdempotencyKey,
+    |s: &str| (1..=128).contains(&s.len())
+        && !matches!(s, "." | "..")
+        && s.bytes().all(|b| b.is_ascii_graphic())
+);
+text_type!(
+    /// Three uppercase ASCII letters. Eligibility and scale depend on the product and site.
+    Currency,
+    |s: &str| s.len() == 3 && s.bytes().all(|b| b.is_ascii_uppercase())
+);
+crate::redact!(Amount, NumberAmount, Id, IdempotencyKey, Currency);
+
+fn text_or_number<'de, T: FromStr<Err = Error>, D: Deserializer<'de>>(d: D) -> Result<T, D::Error> {
+    let value = serde_json::Value::deserialize(d)?;
+    let s = match &value {
+        serde_json::Value::Number(n) => n.as_str(),
+        serde_json::Value::String(s) => s,
+        _ => return Err(de::Error::custom("expected text or a number")),
+    };
+    s.parse().map_err(de::Error::custom)
+}
+impl<'de> Deserialize<'de> for Amount {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        text_or_number(d)
+    }
+}
+impl<'de> Deserialize<'de> for Id {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        text_or_number(d)
+    }
+}
+impl<'de> Deserialize<'de> for Currency {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        String::deserialize(d)?.parse().map_err(de::Error::custom)
+    }
+}
+/// Exact JSON number for numeric APIs such as Payments. Never passes through a float.
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct NumberAmount(Amount);
+impl NumberAmount {
+    /// Borrow the exact decimal digits.
+    pub fn as_str(&self) -> &str {
+        self.0.as_str()
+    }
+}
+impl From<Amount> for NumberAmount {
+    fn from(a: Amount) -> Self {
+        Self(a)
+    }
+}
+impl FromStr for NumberAmount {
+    type Err = Error;
+    fn from_str(s: &str) -> Result<Self, Error> {
+        s.parse().map(Self)
+    }
+}
+impl Serialize for NumberAmount {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        self.as_str()
+            .parse::<serde_json::Number>()
+            .map_err(serde::ser::Error::custom)?
+            .serialize(s)
+    }
+}
+impl<'de> Deserialize<'de> for NumberAmount {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        text_or_number(d)
+    }
+}
+
+/// Update field. Use with `#[serde(skip_serializing_if = "Field::is_omitted")]`.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub enum Field<T> {
+    /// Leave the server value intact.
+    #[default]
+    Omitted,
+    /// Explicitly clear a nullable field.
+    Null,
+    /// Supply a replacement.
+    Value(T),
+}
+impl<T> Field<T> {
+    /// Whether the containing object should skip this key.
+    pub fn is_omitted(&self) -> bool {
+        matches!(self, Self::Omitted)
+    }
+}
+impl<T> fmt::Debug for Field<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Field([redacted])")
+    }
+}
+impl<T: Serialize> Serialize for Field<T> {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Value(v) => v.serialize(s),
+            Self::Null => s.serialize_none(),
+            Self::Omitted => Err(serde::ser::Error::custom(
+                "omit unset fields on the containing object",
+            )),
+        }
+    }
+}
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for Field<T> {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        Ok(Option::deserialize(d)?.map_or(Self::Null, Self::Value))
+    }
+}
