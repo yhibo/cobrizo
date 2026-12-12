@@ -63,6 +63,37 @@ async fn installments_exact_quote_and_private_query() {
 }
 
 #[tokio::test]
+async fn installments_without_card_data_omit_optional_filters() {
+    let (client, rx) = mock(
+        200,
+        r#"[{"payment_method_id":"visa","payer_costs":[
+            {"installments":2,"total_amount":1000.00,"installment_amount":500.00}
+        ]}]"#,
+    );
+    let query = Query::new(id("visa"), "1000.00".parse().unwrap());
+    let quotes = client.installments().get(&query).await.unwrap();
+    let req = rx.await.unwrap();
+    check(
+        &req,
+        "GET",
+        "/v1/payment_methods/installments?payment_method_id=visa&amount=1000.00",
+        false,
+    );
+    assert!(req.body.is_empty());
+    let [quote] = &quotes[..] else {
+        panic!("expected one quote")
+    };
+    assert_eq!(quote.payment_method_id, query.payment_method_id);
+    assert!(quote.issuer.is_none());
+    let [plan] = &quote.payer_costs[..] else {
+        panic!("expected one plan")
+    };
+    assert_eq!(plan.installments, 2);
+    assert_eq!(plan.installment_amount.as_str(), "500.00");
+    assert_eq!(plan.total_amount.as_str(), "1000.00");
+}
+
+#[tokio::test]
 async fn installments_reject_invalid_prefix_and_zero_before_io() {
     for value in ["", "12", "12345x", "1234567", "0000000000000000"] {
         assert!(value.parse::<Bin>().is_err());

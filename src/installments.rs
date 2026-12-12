@@ -1,7 +1,7 @@
 //! Installment quotes from the Argentine OpenAPI snapshot.
 //!
-//! This route has local contract tests only. Its availability on a given site
-//! or account requires independent confirmation. Never pass a full card number.
+//! An Argentine test seller received quotes with a method and amount alone.
+//! Availability depends on the account and site. Never pass a full card number.
 //!
 //! ```
 //! use cobrizo::installments::Query;
