@@ -1,4 +1,4 @@
-use mercadopago::{Amount, Currency, Field, Id, IdempotencyKey, NumberAmount};
+use cifra_sur::{Amount, Currency, Field, Id, IdempotencyKey, NumberAmount};
 use proptest::prelude::*;
 use serde_json::{from_str, to_string};
 

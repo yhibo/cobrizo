@@ -1,6 +1,6 @@
 //! Synthetic manifests signed independently with Python's hmac.digest.
 //! Upstream case mapping and reproduction instructions live in docs/notifications.md.
-use mercadopago::webhook::{Delivery, Notification, VerificationError, VerifiedManifest};
+use cifra_sur::webhook::{Delivery, Notification, VerificationError, VerifiedManifest};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const KEY: &[u8] = b"public-vector";

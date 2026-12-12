@@ -83,7 +83,7 @@ impl Client {
             .no_proxy()
             .connect_timeout(Duration::from_secs(10))
             .user_agent(concat!(
-                "mercadopago-unofficial-rust/",
+                "cifra-sur/",
                 env!("CARGO_PKG_VERSION")
             ))
             .build()

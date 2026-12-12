@@ -5,8 +5,8 @@
 //! reconcile with an authenticated read before deciding whether to retry.
 //!
 //! ```
-//! use mercadopago::{Amount, NumberAmount};
-//! # fn main() -> Result<(), mercadopago::Error> {
+//! use cifra_sur::{Amount, NumberAmount};
+//! # fn main() -> Result<(), cifra_sur::Error> {
 //! let order: Amount = "9007199254740993.10".parse()?;
 //! let payment = NumberAmount::from(order);
 //! assert_eq!(payment.as_str(), "9007199254740993.10");
@@ -38,3 +38,4 @@ mod client;
 pub use client::{Client, Options};
 
 pub mod webhook;
+
