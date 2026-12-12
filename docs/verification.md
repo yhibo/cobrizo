@@ -10,15 +10,15 @@ The Go package ran 132 top-level tests. Its 22 integration cases were inventorie
 
 The [CI workflow](../.github/workflows/ci.yml) is configured for Linux on 1.90.0 and stable, and macOS on stable. No hosted result is claimed. CI needs public dependencies, uses read-only repository permissions and skips the ignored readback even with all features enabled.
 
-At implementation revision `6ebfe94`, each run below passed 194 ordinary tests and four doctests on aarch64-apple-darwin. The single ignored test is the protected sandbox readback. Formatting, strict Clippy on all targets and features, rustdoc with warnings denied, release example builds and both optimized executables passed locally.
+At revision `8dc3904` on aarch64-apple-darwin, all three runs passed on 2026-12-12. The counts include four doctests. The `sandbox` feature adds five local safety cases and one ignored external readback. That [readback](#optional-sandbox-readback) also passed in a separate protected process. Neither the ordinary test run nor CI sends requests to Mercado Pago.
 
 | Rust | Feature selection | Passed | Failed | Ignored |
 |---|---|---:|---:|---:|
-| 1.90.0 | All | 198 | 0 | 1 |
-| 1.100.1 | Default | 198 | 0 | 0 |
-| 1.100.1 | All | 198 | 0 | 1 |
+| 1.90.0 | All | 210 | 0 | 1 |
+| 1.100.1 | Default | 205 | 0 | 0 |
+| 1.100.1 | All | 210 | 0 | 1 |
 
-The runs exercise the same cases. Do not sum the totals. In one earlier concurrent build a second compilation replaced the library artifact while rustdoc was reading it. The complete rerun passed including the four doctests. Use separate target directories for simultaneous toolchains.
+The runs overlap. Do not sum their totals. Stable formatting, strict Clippy on all targets and features, rustdoc with warnings denied and both local examples passed. Release example measurements below are from the earlier `6ebfe94` checkpoint. In one earlier concurrent build a second compilation replaced the library artifact while rustdoc was reading it. The complete rerun passed including the four doctests. Use separate target directories for simultaneous toolchains.
 
 ## Independent checks
 
@@ -74,10 +74,24 @@ On 2026-12-12 cargo-audit scanned 169 primary and 163 fuzz lockfile dependencies
 
 ## Optional sandbox readback
 
-**Unverified.** No seller, payment, QR scan, signed delivery, refund, OAuth exchange, Point device or printer was exercised against a provider. No production operation belongs in this test suite. A developer portal session alone cannot establish a suitable test environment.
+**Passed separately on 2026-12-12.** The [operation record](argentina-tests.md) distinguishes the readback from separately authorized writes and untested buyer actions. No production operation belongs in this test suite.
 
-1. Follow [test credentials](https://www.mercadopago.com.ar/developers/es/docs/your-integrations/credentials) and [Argentine QR testing](https://www.mercadopago.com.ar/developers/es/docs/qr-code/test-integration). Independently verify a dedicated test application, test seller, register and existing QR test order. Never use a production token, customer or order. Do not rely on prefixes.
-2. Only in a private local process with protected environment injection, supply `COBRIZO_TEST_ACCESS_TOKEN`, `COBRIZO_TEST_APPLICATION`, `COBRIZO_TEST_SELLER`, `COBRIZO_TEST_REGISTER` and `COBRIZO_TEST_ORDER`. The register must be the provider ID. Set `COBRIZO_TEST_CONTEXT` to `confirmed-dedicated-mla-qr-test` only after those checks. Do not save credentials in files, command history, CI or issue reports.
-3. The explicit command is `cargo test --locked --features sandbox --test sandbox -- --ignored --exact isolated_qr_readback`. It uses the shared API host, refuses CI and checks the MLA test-user identity, register ownership, order, application and external register match. Stop if anything is ambiguous. It performs only reads.
+Run the synthetic checks with `cargo test --locked --features sandbox --test sandbox`. They exercise identity mismatches and a local HTTP server. The external test remains ignored.
+
+1. Build **without credentials** so Cargo and dependency build scripts never inherit them. Run `cargo test --locked --features sandbox --test sandbox --no-run` and note the exact executable path Cargo prints for `tests/sandbox.rs`.
+2. Before any API call, verify a dedicated Argentine QR application, test seller, test register and existing test order. In the [QR credentials panel](https://www.mercadopago.com.ar/developers/es/docs/qr-code/create-application), confirm the **Prueba** environment. Both test and production tokens can start with `APP_USR`. The shared API host and token prefix cannot establish the environment.
+3. Inject the following values only into that test executable through a protected local process. Keep secrets and identifiers out of files, shell history, logs, CI and issue reports.
+
+   | Variable | Source |
+   |---|---|
+   | `COBRIZO_TEST_ACCESS_TOKEN` | Access Token from **Prueba** |
+   | `COBRIZO_TEST_APPLICATION`, `COBRIZO_TEST_SELLER` | Application number and user ID from the **test credential details**. The parent application number can differ. |
+   | `COBRIZO_TEST_REGISTER` | Provider ID of the dedicated register |
+   | `COBRIZO_TEST_ORDER`, `COBRIZO_TEST_EXTERNAL_REFERENCE` | Provider order ID and original external reference from the independently recorded test request |
+   | `COBRIZO_TEST_CONTEXT` | `confirmed-dedicated-mla-qr-test` only after the preceding checks |
+
+4. Run the executable directly with arguments `--ignored --exact isolated_qr_readback`. Check that exactly one test ran. It refuses to run when `CI` is set. The three GET requests check the expected seller with site `MLA` and tag `test_user`, [register ownership](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/pos/get-pos/get) and the [QR order](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/get-order/get). The order must match the expected ID, seller, application, external reference and nonempty external register ID, with country `ARG` and currency `ARS`.
+
+The test accepts positive decimal seller, application and register IDs up to 20 digits, an alphanumeric order ID beginning with `ORD` and an external reference in the QR request format. These are conservative input checks for this test. The seller tag is an additional safeguard. A missing tag, mismatch or lookup failure ends the check. The [create-order error table](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/create-order/post) mentions production credentials under `401 invalid_credentials`, conflicting with the [QR testing guide](https://www.mercadopago.com.ar/developers/es/docs/qr-code/test-integration). Stop on authentication failure. Never substitute production credentials.
 
 A readback cannot prove QR signature delivery or the write lifecycle. Those require separately authorized isolated experiments. A Point simulation cannot substitute for a QR test.

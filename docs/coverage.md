@@ -4,7 +4,7 @@
 
 The primary Go release has 81 methods across 19 packages. It includes four automatic search helpers, a local OAuth URL builder and a separate Point events interface. Several helpers share an HTTP operation. Method counts from Go and Node overlap and must not be added.
 
-Each row below links a Rust module and the synthetic regression for its call shape. Use `cargo test --locked --test wire`, `cargo test --locked --test go` and `cargo test --locked --test go_models`. Run `cargo test --locked --test coverage` to validate the inventories. No row implies sandbox acceptance. API errors, optional fields and eligibility can vary. See [limitations and design](../PORTING.md).
+Each row below links a Rust module and the synthetic regression for its call shape. Use `cargo test --locked --test wire`, `cargo test --locked --test go` and `cargo test --locked --test go_models`. Run `cargo test --locked --test coverage` to validate the inventories. See [Argentine sandbox observations](argentina-tests.md) for the subset exercised externally. API errors, optional fields and eligibility can vary. See [limitations and design](../PORTING.md).
 
 ## Go 1.17.0
 

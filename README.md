@@ -10,7 +10,7 @@
 
 **Cobrizo is an unofficial async Rust SDK for the Mercado Pago server APIs.** Create QR orders, check payments and reconcile refunds with exact decimal amounts and a pooled HTTP client.
 
-**0.1.0 · Local preview.** The [API map](docs/coverage.md) follows the **[Go SDK 1.17.0](docs/go.md)** across 19 resources and 81 methods. It also tracks the [Node.js 3.7.0 client](docs/node-coverage.md). Tests use synthetic data. Sandbox behavior and live payments remain unverified.
+**0.1.0 · Local preview.** The [API map](docs/coverage.md) follows the **[Go SDK 1.17.0](docs/go.md)** across 19 resources and 81 methods. It also tracks the [Node.js 3.7.0 client](docs/node-coverage.md). [Argentine sandbox checks](docs/argentina-tests.md) confirmed creation and cancellation in all three QR modes. Replaying one dynamic request with the same key preserved both the order ID and the payment ID. Buyer payments and refunds remain unverified.
 
 ## Run a QR order locally
 
