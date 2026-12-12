@@ -1,0 +1,9 @@
+# Changelog
+
+## 0.1.0 · Unreleased
+
+- Added typed Rust clients for the Go 1.17.0 server resources, with additional Node.js 3.7.0 helpers and card aliases.
+- Added an Argentine QR workflow, store and register APIs, Point terminal operations and installment quotes.
+- Added exact decimal representations, explicit patch states, isolated request options, caller-owned idempotency keys and optional bounded read retries.
+- Added webhook signature verification, a local simulator, synthetic contract tests, fuzz targets and independent upstream comparisons.
+- Adopted Cobrizo as the package and import name during local development. No previous release or public migration is implied.

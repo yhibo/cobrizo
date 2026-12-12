@@ -1,6 +1,6 @@
 # Argentine QR integration
 
-The first local QR checkpoint is `a9f5c379b92d189f3f000b03b417b430654bd735` in the independent checkout. Use the current tip for subsequent fixes, the [loopback example](../examples/qr.rs) and the [contract notes](qr.md). The unpublished crate is `cobrizo` 0.1.0, imported as `cobrizo`. No optional features are needed. Use Rust 1.90+, a native C toolchain and Tokio with networking and timers.
+The first local QR checkpoint is `a9f5c379b92d189f3f000b03b417b430654bd735` in the independent checkout. That checkpoint predates the final package name. Use `b1bcad17f9673df5afbfddf1e843afce36bf3781` or a reviewed later tip for the Go-compatible client, the [loopback example](../examples/qr.rs) and the [contract notes](qr.md). The unpublished crate is `cobrizo` 0.1.0, imported as `cobrizo`. No optional features are needed. Use Rust 1.90+, a native C toolchain and Tokio with networking and timers.
 
 ```toml
 [dependencies]

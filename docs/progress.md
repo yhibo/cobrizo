@@ -1,6 +1,7 @@
-# Verification ledger
+# Implementation ledger
 
-- Baseline pinned at Node 3.7.0. Package inspection found 19 clients and 82 methods.
-- Exact string and numeric amounts, keys and patch semantics passed local tests.
-- Pending sequentially: HTTP safety, QR and stores, notifications, remaining client methods and type mappings, independent fixture comparisons, validation and release review.
-- Sandbox blocked on independently confirmed test application and seller credentials. No external transactions. Never substitute production credentials.
+- The first Argentine QR slice was recorded at `a9f5c37`. Use the [current integration handoff](pos-integration.md) for the Cobrizo name, examples and recovery contract.
+- The primary Go 1.17.0 implementation checkpoint is `b1bcad1`. The [coverage index](coverage.md) records 81 methods, plus the supplemental Node compatibility cases and additional API families.
+- [Local evidence](verification.md) includes package verification, synthetic HTTP and parser regressions, Go and Node request comparisons, webhook vectors and dependency checks. Consult the product notes for legacy limitations and deliberate differences.
+- External verification remains open. No independently confirmed dedicated test seller and application were available. This leaves QR creation, scan, signed delivery, cancellation, partial and full refunds, all other live product behavior and real hardware unverified. See [notification conflicts](notifications.md) and [country limits](compatibility.md).
+- Publication remains disabled. Review [distribution rights and privacy](licenses.md) and validate the CI workflow on its target platforms before claiming hosted results.

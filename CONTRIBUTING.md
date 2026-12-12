@@ -1,0 +1,11 @@
+# Contributing to Cobrizo
+
+This preview is maintained locally. Check the [distribution status](docs/licenses.md) before sharing code. Use English in code and primary documentation. Keep [English](README.md) and [Argentine Spanish](README.es.md) examples identical.
+
+1. Describe the observable behavior and link a pinned upstream file or the relevant country guide. Prefer the current product contract for protocol questions. Record conflicting evidence explicitly.
+2. Write a failing test using synthetic data and a loopback listener. Assert the method, encoded path, query, headers, exact JSON types, response and a failure mode where applicable. Do not call shared payment services.
+3. Keep changes scoped to one resource. Reuse the pooled transport, preserve redaction and keep retry policy separate from idempotency. Include a rustdoc example when introducing a new pattern.
+4. Update [coverage](docs/coverage.md), the relevant source inventory, country restrictions, changelog and recovery guidance. Run the [local checks](docs/verification.md). Document any skipped case.
+5. Review the patch, all fixtures, file metadata and authorship for private data and licensing. Do not commit network captures, credentials, environment files, tool caches or upstream clones. Use the [security policy](SECURITY.md) for sensitive findings.
+
+CI uses read-only repository access. It runs loopback examples, ordinary tests and formatting, lint, documentation and release checks. It must never use account secrets or run ignored tests.

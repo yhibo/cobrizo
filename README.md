@@ -1,0 +1,107 @@
+<div align="center">
+
+**English** · [Español](README.es.md) &nbsp; | &nbsp; [QR](docs/qr.md) &nbsp; [API](docs/coverage.md) &nbsp; [Verification](docs/verification.md) &nbsp; [Security](SECURITY.md)
+
+</div>
+
+<h1 align="center">
+  <img src="docs/assets/cobrizo.png" width="100%" alt="Cobrizo">
+</h1>
+
+**Cobrizo is an unofficial async Rust SDK for the Mercado Pago server APIs.** Create QR orders, check payments and reconcile refunds with exact decimal amounts and a pooled HTTP client.
+
+**0.1.0 · Local preview.** The [API map](docs/coverage.md) follows the **[Go SDK 1.17.0](docs/go.md)** across 19 resources and 81 methods. It also tracks the [Node.js 3.7.0 client](docs/node-coverage.md). Tests use synthetic data. Sandbox behavior and live payments remain unverified.
+
+## Run a QR order locally
+
+Use **Rust 1.90+**, Cargo, a C toolchain and CMake. The HTTPS client uses rustls with AWS-LC. From the SDK checkout, run the [QR example](examples/qr.rs) without credentials.
+
+```sh
+cargo run --locked --example qr
+```
+
+The example starts a local HTTP simulator, creates a hybrid order for two items at ARS 24.99 each and retrieves the order to check its payment status.
+
+A successful run prints `Local QR order is still awaiting payment.` The simulator returns `created` and never moves money. See the [integration checklist](docs/pos-integration.md) for the IDs and amounts to save before an order leaves your system.
+
+## Use the SDK in a Rust application
+
+The crate is unpublished. With your application next to this checkout, add the following dependencies to its `Cargo.toml`.
+
+```toml
+[dependencies.cobrizo]
+path = "../mercadopago-rs"
+
+[dependencies.tokio]
+version = "1"
+features = [
+    "macros",
+    "rt-multi-thread",
+    "net", "io-util",
+]
+```
+
+This complete program builds the same order and checks the total entirely offline. The second argument to `CreateOrder::new` is the register's **external ID**.
+
+```rust
+use cobrizo::Error;
+use cobrizo::qr::{
+    CreateOrder, Item, Mode,
+};
+
+fn main() -> Result<(), Error> {
+    let item = Item::new(
+        "Sample",
+        "24.99".parse()?,
+        2,
+        "unit",
+    );
+    let qr = CreateOrder::new(
+        "example_sale",
+        "TESTPOS01",
+        Mode::Hybrid,
+        vec![item],
+    )?;
+    let sum = qr.total_amount();
+    assert_eq!(
+        sum.as_str(), "49.98"
+    );
+    Ok(())
+}
+```
+
+For the full request cycle, copy [`examples/qr.rs`](examples/qr.rs) into `src/main.rs` and run `cargo run`. Use `Client::loopback` for a local simulator. **A client built with `Client::new` sends requests to the shared API.** Verify the test environment, application and seller independently before supplying a credential. A token prefix alone cannot establish the environment.
+
+## Choose an API
+
+| Task | Start here |
+|---|---|
+| Create Argentine QR orders and manage stores and registers | [Static, dynamic and hybrid QR](docs/qr.md) |
+| Create payments, issue refunds and manage checkout preferences | [Payment example](examples/payment.rs) and [operation matrix](docs/coverage.md) |
+| Work with customers, cards, subscriptions, OAuth or Point | [API map](docs/coverage.md) and [country support](docs/compatibility.md) |
+| Manage Point terminals or look up installment options | [Additional operations and availability limits](docs/extensions.md) |
+| Verify v1 webhook signatures and reconcile a delivery | [Notifications](docs/notifications.md) |
+| Migrate from Go or Node.js | [Migration guide](docs/migration.md) and [porting decisions](PORTING.md) |
+
+Use `Amount` for decimal strings on Orders and `NumberAmount` for numeric fields on Payments. Run `cargo run --locked --example payment` to check the exact JSON amounts for a payment and a partial refund in memory.
+
+Check local currency and product rules before constructing a request. Point event simulation applies only to Point test orders.
+
+## Recover from an uncertain write
+
+1. Persist the request and its idempotency key **before sending**. Use a distinct key for each new operation that accepts one.
+2. If a timeout, cancellation or lost response leaves the result uncertain, retrieve the order with the original seller's client. The SDK never automatically retries a write. If a retry is appropriate, reuse the original key and payload.
+3. Before fulfilling a sale, match the seller, reference, currency, amount, payment and refund state. A scan or notification alone cannot confirm payment. Reject missing or invalid signatures on signed routes and reconcile pending orders independently.
+
+Keep tokens, signatures, personal data and QR payloads out of logs. See [troubleshooting](docs/troubleshooting.md) and the [security policy](SECURITY.md).
+
+## Verify and contribute
+
+```sh
+cargo test --locked
+cargo doc --locked --no-deps
+```
+
+Open `target/doc/cobrizo/index.html` to browse the API. The default tests need no account. See the [verification record](docs/verification.md), [CI configuration](.github/workflows/ci.yml) and [contribution guide](CONTRIBUTING.md) for the full checks.
+
+Cobrizo is an independent community project with no affiliation with or endorsement by Mercado Pago. Publication is disabled. No redistribution license has been granted for the original work. Review [licenses and notices](docs/licenses.md) before distribution.
