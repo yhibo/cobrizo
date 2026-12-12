@@ -45,7 +45,7 @@ The [QR state table](https://www.mercadopago.com.ar/developers/es/docs/qr-code/r
 
 ## Local evidence by operation
 
-The [Argentina OpenAPI snapshot](https://github.com/mercadopago/openapi/blob/4bf7b8751434d29f5a1d9a2dfe498c69ce50d3cb/by-site/MLA/spec3.yaml) includes older unversioned POS operations. The product guide and [current POS reference](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/pos/update-pos/patch) specify v2 and PATCH. Store and register management are additional operations beyond the pinned Node clients. This module excludes legacy Instore order APIs and Point status simulation.
+The [Argentina OpenAPI snapshot](https://github.com/mercadopago/openapi/blob/4bf7b8751434d29f5a1d9a2dfe498c69ce50d3cb/by-site/MLA/spec3.yaml) includes older unversioned POS operations. The product guide and [current POS reference](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/pos/update-pos/patch) specify v2 and PATCH. Store and register management are additional operations beyond the pinned Go and Node clients. This module excludes legacy Instore order APIs and Point status simulation.
 
 | Method on `client.qr()` | HTTP contract | Test in [tests/qr.rs](../tests/qr.rs) |
 |---|---|---|

@@ -1,0 +1,3146 @@
+{
+  "reference": "upstream.json",
+  "version": "3.7.0",
+  "commit": "5215c03d77573ca6ae746ced6a3faab48ad299a3",
+  "exports": [
+    {
+      "id": "MercadoPagoConfig",
+      "rust": "Client"
+    },
+    {
+      "id": "CardToken",
+      "rust": "card_token::Api"
+    },
+    {
+      "id": "CustomerCard",
+      "rust": "customer_card::Api"
+    },
+    {
+      "id": "Customer",
+      "rust": "customer::Api"
+    },
+    {
+      "id": "AdvancedPayment",
+      "rust": "advanced_payment::Api"
+    },
+    {
+      "id": "Chargeback",
+      "rust": "chargeback::Api"
+    },
+    {
+      "id": "DisbursementRefund",
+      "rust": "disbursement_refund::Api"
+    },
+    {
+      "id": "Invoice",
+      "rust": "invoice::Api"
+    },
+    {
+      "id": "IdentificationType",
+      "rust": "identification_type::Api"
+    },
+    {
+      "id": "PaymentRefund",
+      "rust": "payment_refund::Api"
+    },
+    {
+      "id": "PaymentMethod",
+      "rust": "payment_method::Api"
+    },
+    {
+      "id": "Payment",
+      "rust": "payment::Api"
+    },
+    {
+      "id": "PreApproval",
+      "rust": "pre_approval::Api"
+    },
+    {
+      "id": "PreApprovalPlan",
+      "rust": "pre_approval_plan::Api"
+    },
+    {
+      "id": "Point",
+      "rust": "point::Api"
+    },
+    {
+      "id": "Preference",
+      "rust": "preference::Api"
+    },
+    {
+      "id": "OAuth",
+      "rust": "oauth::Api"
+    },
+    {
+      "id": "MerchantOrder",
+      "rust": "merchant_order::Api"
+    },
+    {
+      "id": "User",
+      "rust": "user::Api"
+    },
+    {
+      "id": "Order",
+      "rust": "order::Api"
+    },
+    {
+      "id": "MercadoPagoError",
+      "rust": "Error"
+    },
+    {
+      "id": "MPBadRequestError",
+      "rust": "Failure::BadRequest"
+    },
+    {
+      "id": "MPAuthenticationError",
+      "rust": "Failure::Authentication"
+    },
+    {
+      "id": "MPPaymentError",
+      "rust": "Failure::Payment"
+    },
+    {
+      "id": "MPForbiddenError",
+      "rust": "Failure::Forbidden"
+    },
+    {
+      "id": "MPNotFoundError",
+      "rust": "Failure::NotFound"
+    },
+    {
+      "id": "MPIdempotencyError",
+      "rust": "Failure::Conflict"
+    },
+    {
+      "id": "MPValidationError",
+      "rust": "Failure::Validation"
+    },
+    {
+      "id": "MPResourceLockedError",
+      "rust": "Failure::Locked"
+    },
+    {
+      "id": "MPDependencyError",
+      "rust": "Failure::Dependency"
+    },
+    {
+      "id": "MPRateLimitError",
+      "rust": "Failure::RateLimited"
+    },
+    {
+      "id": "MPServerError",
+      "rust": "Failure::Server"
+    },
+    {
+      "id": "MPConnectionError",
+      "rust": "Failure::Connection"
+    },
+    {
+      "id": "buildError",
+      "rust": "Failure::from_status"
+    },
+    {
+      "id": "WebhookSignatureValidator",
+      "rust": "webhook::Delivery::verify"
+    },
+    {
+      "id": "InvalidWebhookSignatureError",
+      "rust": "webhook::VerificationError"
+    },
+    {
+      "id": "SignatureFailureReason",
+      "rust": "webhook::VerificationError"
+    },
+    {
+      "id": "default",
+      "rust": "Client"
+    }
+  ],
+  "typeExports": [
+    {
+      "id": "ValidateOptions",
+      "rust": "webhook::Delivery::from_values",
+      "note": "Pass the signing key and a Duration to verify. Use verify_at for an explicit clock."
+    }
+  ],
+  "config": {
+    "options": {
+      "timeout": {
+        "rust": "Options.timeout",
+        "file": "tests/safety.rs",
+        "test": "options_are_bounded"
+      },
+      "idempotencyKey": {
+        "rust": "IdempotencyKey",
+        "file": "tests/safety.rs",
+        "test": "same_intent_preserves_payload_and_reconciles_conflict"
+      },
+      "platformId": {
+        "rust": "Options.platform_id",
+        "file": "tests/safety.rs",
+        "test": "request_options_and_success_metadata_are_isolated"
+      },
+      "integratorId": {
+        "rust": "Options.integrator_id",
+        "file": "tests/safety.rs",
+        "test": "request_options_and_success_metadata_are_isolated"
+      },
+      "corporationId": {
+        "rust": "Options.corporation_id",
+        "file": "tests/safety.rs",
+        "test": "request_options_and_success_metadata_are_isolated"
+      },
+      "meliSessionId": {
+        "rust": "Options.meli_session_id",
+        "file": "tests/safety.rs",
+        "test": "request_options_and_success_metadata_are_isolated"
+      },
+      "expandResponseNodes": {
+        "rust": "Options.expand_response_nodes",
+        "file": "tests/safety.rs",
+        "test": "request_options_and_success_metadata_are_isolated"
+      },
+      "cardValidation": {
+        "rust": "Options.card_validation",
+        "file": "tests/safety.rs",
+        "test": "request_options_and_success_metadata_are_isolated"
+      },
+      "testToken": {
+        "rust": "Options.test_token",
+        "file": "tests/safety.rs",
+        "test": "request_options_and_success_metadata_are_isolated"
+      },
+      "maxRetries": {
+        "rust": "ReadRetry.max_retries",
+        "file": "tests/node_variants.rs",
+        "test": "rust_agent_and_read_defaults_do_not_impersonate_node"
+      },
+      "retryOn": {
+        "rust": "ReadRetry.retry_on",
+        "file": "tests/node_variants.rs",
+        "test": "rust_agent_and_read_defaults_do_not_impersonate_node"
+      },
+      "initialDelay": {
+        "rust": "ReadRetry.initial_delay",
+        "file": "tests/node_variants.rs",
+        "test": "rust_agent_and_read_defaults_do_not_impersonate_node"
+      },
+      "maxDelay": {
+        "rust": "ReadRetry.max_delay",
+        "file": "tests/node_variants.rs",
+        "test": "rust_agent_and_read_defaults_do_not_impersonate_node"
+      },
+      "jitter": {
+        "rust": "ReadRetry.jitter",
+        "file": "tests/node_variants.rs",
+        "test": "rust_agent_and_read_defaults_do_not_impersonate_node"
+      },
+      "onRetry": {
+        "rust": "ReadRetry.on_retry",
+        "file": "tests/safety.rs",
+        "test": "bounded_read_retries_never_extend_to_writes"
+      }
+    },
+    "headers": {
+      "Authorization": {
+        "rust": "Client::new",
+        "policy": "supported"
+      },
+      "Content-Type": {
+        "rust": "Client",
+        "policy": "json-with-charset"
+      },
+      "User-Agent": {
+        "rust": "Client",
+        "policy": "rust-identity"
+      },
+      "X-Idempotency-Key": {
+        "rust": "IdempotencyKey",
+        "policy": "supported"
+      },
+      "X-Product-Id": {
+        "rust": null,
+        "policy": "omitted"
+      },
+      "X-Tracking-Id": {
+        "rust": null,
+        "policy": "omitted"
+      },
+      "X-Corporation-Id": {
+        "rust": "Options.corporation_id",
+        "policy": "supported"
+      },
+      "X-Integrator-Id": {
+        "rust": "Options.integrator_id",
+        "policy": "supported"
+      },
+      "X-Platform-Id": {
+        "rust": "Options.platform_id",
+        "policy": "supported"
+      },
+      "X-Meli-Session-Id": {
+        "rust": "Options.meli_session_id",
+        "policy": "supported"
+      },
+      "X-Expand-Responde-Nodes": {
+        "rust": "Options.expand_response_nodes",
+        "policy": "supported"
+      },
+      "X-Card-Validation": {
+        "rust": "Options.card_validation",
+        "policy": "supported"
+      },
+      "X-Test-Token": {
+        "rust": "Options.test_token",
+        "policy": "supported"
+      }
+    },
+    "defaults": {
+      "timeout": 10000,
+      "maxRetries": 0,
+      "retryOn": [
+        429,
+        500,
+        502,
+        503,
+        504
+      ],
+      "initialDelay": 1000,
+      "maxDelay": 30000,
+      "jitter": false
+    },
+    "timeoutSource": "src/client.rs",
+    "retrySource": "src/retry.rs"
+  },
+  "errors": {
+    "400": {
+      "rust": "Failure::BadRequest",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    "401": {
+      "rust": "Failure::Authentication",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    "402": {
+      "rust": "Failure::Payment",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    "403": {
+      "rust": "Failure::Forbidden",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    "404": {
+      "rust": "Failure::NotFound",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    "409": {
+      "rust": "Failure::Conflict",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    "418": {
+      "rust": "Failure::UnexpectedStatus",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    "422": {
+      "rust": "Failure::Validation",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    "423": {
+      "rust": "Failure::Locked",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    "424": {
+      "rust": "Failure::Dependency",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    "429": {
+      "rust": "Failure::RateLimited",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    "500": {
+      "rust": "Failure::Server",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    "503": {
+      "rust": "Failure::Server",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    ">=500": {
+      "rust": "Failure::Server",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    "other": {
+      "rust": "Failure::UnexpectedStatus",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    "network": {
+      "rust": "Failure::Connection",
+      "file": "tests/node_variants.rs",
+      "test": "transport_failure_hides_the_original_cause"
+    }
+  },
+  "signatureFailures": {
+    "MissingSignatureHeader": {
+      "rust": "webhook::VerificationError::MissingSignatureHeader",
+      "file": "tests/webhook.rs",
+      "test": "missing_signature_including_qr_is_rejected"
+    },
+    "MalformedSignatureHeader": {
+      "rust": "webhook::VerificationError::MalformedSignatureHeader",
+      "file": "tests/webhook.rs",
+      "test": "malformed_header"
+    },
+    "MissingTimestamp": {
+      "rust": "webhook::VerificationError::MissingTimestamp",
+      "file": "tests/webhook.rs",
+      "test": "missing_timestamp"
+    },
+    "MissingHash": {
+      "rust": "webhook::VerificationError::MissingHash",
+      "file": "tests/webhook.rs",
+      "test": "missing_hash"
+    },
+    "SignatureMismatch": {
+      "rust": "webhook::VerificationError::SignatureMismatch",
+      "file": "tests/webhook.rs",
+      "test": "modified_signature_and_wrong_secret"
+    },
+    "TimestampOutOfTolerance": {
+      "rust": "webhook::VerificationError::TimestampOutOfTolerance",
+      "file": "tests/webhook.rs",
+      "test": "reject_old_and_future_headers"
+    }
+  },
+  "operations": [
+    {
+      "id": "CardToken.create",
+      "rust": "card_token::Api::create",
+      "file": "tests/wire.rs",
+      "test": "card_token_create"
+    },
+    {
+      "id": "CardToken.get",
+      "rust": "card_token::Api::get",
+      "file": "tests/wire.rs",
+      "test": "card_token_get"
+    },
+    {
+      "id": "CustomerCard.create",
+      "rust": "customer_card::Api::create",
+      "file": "tests/wire.rs",
+      "test": "customer_card_create"
+    },
+    {
+      "id": "CustomerCard.get",
+      "rust": "customer_card::Api::get",
+      "file": "tests/wire.rs",
+      "test": "customer_card_get"
+    },
+    {
+      "id": "CustomerCard.remove",
+      "rust": "customer_card::Api::remove",
+      "file": "tests/wire.rs",
+      "test": "customer_card_remove"
+    },
+    {
+      "id": "CustomerCard.update",
+      "rust": "customer_card::Api::update",
+      "file": "tests/wire.rs",
+      "test": "customer_card_update"
+    },
+    {
+      "id": "CustomerCard.list",
+      "rust": "customer_card::Api::list",
+      "file": "tests/wire.rs",
+      "test": "customer_card_list"
+    },
+    {
+      "id": "Customer.create",
+      "rust": "customer::Api::create",
+      "file": "tests/wire.rs",
+      "test": "customer_create"
+    },
+    {
+      "id": "Customer.get",
+      "rust": "customer::Api::get",
+      "file": "tests/wire.rs",
+      "test": "customer_get"
+    },
+    {
+      "id": "Customer.remove",
+      "rust": "customer::Api::remove",
+      "file": "tests/wire.rs",
+      "test": "customer_remove"
+    },
+    {
+      "id": "Customer.update",
+      "rust": "customer::Api::update",
+      "file": "tests/wire.rs",
+      "test": "customer_update"
+    },
+    {
+      "id": "Customer.search",
+      "rust": "customer::Api::search",
+      "file": "tests/wire.rs",
+      "test": "customer_search"
+    },
+    {
+      "id": "Customer.createCard",
+      "rust": "customer::Api::create_card",
+      "file": "tests/wire.rs",
+      "test": "customer_create_card"
+    },
+    {
+      "id": "Customer.getCard",
+      "rust": "customer::Api::get_card",
+      "file": "tests/wire.rs",
+      "test": "customer_get_card"
+    },
+    {
+      "id": "Customer.removeCard",
+      "rust": "customer::Api::remove_card",
+      "file": "tests/wire.rs",
+      "test": "customer_remove_card"
+    },
+    {
+      "id": "Customer.listCards",
+      "rust": "customer::Api::list_cards",
+      "file": "tests/wire.rs",
+      "test": "customer_list_cards"
+    },
+    {
+      "id": "Customer.searchAll",
+      "rust": "customer::Api::search_all",
+      "file": "tests/wire.rs",
+      "test": "customer_search_all",
+      "difference": "Explicit page limits are honored."
+    },
+    {
+      "id": "AdvancedPayment.create",
+      "rust": "advanced_payment::Api::create",
+      "file": "tests/wire.rs",
+      "test": "advanced_payment_create"
+    },
+    {
+      "id": "AdvancedPayment.get",
+      "rust": "advanced_payment::Api::get",
+      "file": "tests/wire.rs",
+      "test": "advanced_payment_get"
+    },
+    {
+      "id": "AdvancedPayment.search",
+      "rust": "advanced_payment::Api::search",
+      "file": "tests/wire.rs",
+      "test": "advanced_payment_search"
+    },
+    {
+      "id": "AdvancedPayment.update",
+      "rust": "advanced_payment::Api::update",
+      "file": "tests/wire.rs",
+      "test": "advanced_payment_update"
+    },
+    {
+      "id": "AdvancedPayment.cancel",
+      "rust": "advanced_payment::Api::cancel",
+      "file": "tests/wire.rs",
+      "test": "advanced_payment_cancel"
+    },
+    {
+      "id": "AdvancedPayment.capture",
+      "rust": "advanced_payment::Api::capture",
+      "file": "tests/wire.rs",
+      "test": "advanced_payment_capture"
+    },
+    {
+      "id": "AdvancedPayment.updateReleaseDate",
+      "rust": "advanced_payment::Api::update_release_date",
+      "file": "tests/wire.rs",
+      "test": "advanced_payment_update_release_date"
+    },
+    {
+      "id": "Chargeback.get",
+      "rust": "chargeback::Api::get",
+      "file": "tests/wire.rs",
+      "test": "chargeback_get"
+    },
+    {
+      "id": "Chargeback.search",
+      "rust": "chargeback::Api::search",
+      "file": "tests/wire.rs",
+      "test": "chargeback_search"
+    },
+    {
+      "id": "DisbursementRefund.listAll",
+      "rust": "disbursement_refund::Api::list_all",
+      "file": "tests/wire.rs",
+      "test": "disbursement_refund_list_all"
+    },
+    {
+      "id": "DisbursementRefund.createAll",
+      "rust": "disbursement_refund::Api::create_all",
+      "file": "tests/wire.rs",
+      "test": "disbursement_refund_create_all"
+    },
+    {
+      "id": "DisbursementRefund.create",
+      "rust": "disbursement_refund::Api::create",
+      "file": "tests/wire.rs",
+      "test": "disbursement_refund_create"
+    },
+    {
+      "id": "Invoice.get",
+      "rust": "invoice::Api::get",
+      "file": "tests/wire.rs",
+      "test": "invoice_get"
+    },
+    {
+      "id": "Invoice.search",
+      "rust": "invoice::Api::search",
+      "file": "tests/wire.rs",
+      "test": "invoice_search"
+    },
+    {
+      "id": "IdentificationType.list",
+      "rust": "identification_type::Api::list",
+      "file": "tests/wire.rs",
+      "test": "identification_type_list"
+    },
+    {
+      "id": "PaymentRefund.get",
+      "rust": "payment_refund::Api::get",
+      "file": "tests/wire.rs",
+      "test": "payment_refund_get"
+    },
+    {
+      "id": "PaymentRefund.create",
+      "rust": "payment_refund::Api::create",
+      "file": "tests/wire.rs",
+      "test": "payment_refund_create",
+      "difference": "Requires a positive amount. Use total for a full refund."
+    },
+    {
+      "id": "PaymentRefund.total",
+      "rust": "payment_refund::Api::total",
+      "file": "tests/wire.rs",
+      "test": "payment_refund_total",
+      "difference": "Full refund sends no body. Node emits an empty object."
+    },
+    {
+      "id": "PaymentRefund.list",
+      "rust": "payment_refund::Api::list",
+      "file": "tests/wire.rs",
+      "test": "payment_refund_list",
+      "difference": "Go path without the trailing slash."
+    },
+    {
+      "id": "PaymentMethod.get",
+      "rust": "payment_method::Api::get",
+      "file": "tests/wire.rs",
+      "test": "payment_method_get"
+    },
+    {
+      "id": "Payment.search",
+      "rust": "payment::Api::search",
+      "file": "tests/wire.rs",
+      "test": "payment_search"
+    },
+    {
+      "id": "Payment.cancel",
+      "rust": "payment::Api::cancel",
+      "file": "tests/wire.rs",
+      "test": "payment_cancel"
+    },
+    {
+      "id": "Payment.capture",
+      "rust": "payment::Api::capture",
+      "file": "tests/wire.rs",
+      "test": "payment_capture"
+    },
+    {
+      "id": "Payment.create",
+      "rust": "payment::Api::create",
+      "file": "tests/wire.rs",
+      "test": "payment_create"
+    },
+    {
+      "id": "Payment.get",
+      "rust": "payment::Api::get",
+      "file": "tests/wire.rs",
+      "test": "payment_get"
+    },
+    {
+      "id": "Payment.update",
+      "rust": "payment::Api::update",
+      "file": "tests/wire.rs",
+      "test": "payment_update"
+    },
+    {
+      "id": "Payment.searchAll",
+      "rust": "payment::Api::search_all",
+      "file": "tests/wire.rs",
+      "test": "payment_search_all",
+      "difference": "Explicit page limits are honored."
+    },
+    {
+      "id": "PreApproval.create",
+      "rust": "pre_approval::Api::create",
+      "file": "tests/wire.rs",
+      "test": "pre_approval_create",
+      "difference": "Go path without the trailing slash."
+    },
+    {
+      "id": "PreApproval.get",
+      "rust": "pre_approval::Api::get",
+      "file": "tests/wire.rs",
+      "test": "pre_approval_get"
+    },
+    {
+      "id": "PreApproval.search",
+      "rust": "pre_approval::Api::search",
+      "file": "tests/wire.rs",
+      "test": "pre_approval_search"
+    },
+    {
+      "id": "PreApproval.update",
+      "rust": "pre_approval::Api::update",
+      "file": "tests/wire.rs",
+      "test": "pre_approval_update"
+    },
+    {
+      "id": "PreApprovalPlan.create",
+      "rust": "pre_approval_plan::Api::create",
+      "file": "tests/wire.rs",
+      "test": "pre_approval_plan_create",
+      "difference": "Go path without the trailing slash."
+    },
+    {
+      "id": "PreApprovalPlan.get",
+      "rust": "pre_approval_plan::Api::get",
+      "file": "tests/wire.rs",
+      "test": "pre_approval_plan_get"
+    },
+    {
+      "id": "PreApprovalPlan.update",
+      "rust": "pre_approval_plan::Api::update",
+      "file": "tests/wire.rs",
+      "test": "pre_approval_plan_update"
+    },
+    {
+      "id": "PreApprovalPlan.search",
+      "rust": "pre_approval_plan::Api::search",
+      "file": "tests/wire.rs",
+      "test": "pre_approval_plan_search"
+    },
+    {
+      "id": "Point.createPaymentIntent",
+      "rust": "point::Api::create_payment_intent",
+      "file": "tests/wire.rs",
+      "test": "point_create_payment_intent"
+    },
+    {
+      "id": "Point.searchPaymentIntent",
+      "rust": "point::Api::search_payment_intent",
+      "file": "tests/wire.rs",
+      "test": "point_search_payment_intent"
+    },
+    {
+      "id": "Point.cancelPaymentIntent",
+      "rust": "point::Api::cancel_payment_intent",
+      "file": "tests/wire.rs",
+      "test": "point_cancel_payment_intent"
+    },
+    {
+      "id": "Point.getPaymentIntentList",
+      "rust": "point::Api::get_payment_intent_list",
+      "file": "tests/wire.rs",
+      "test": "point_get_payment_intent_list"
+    },
+    {
+      "id": "Point.getPaymentIntentStatus",
+      "rust": "point::Api::get_payment_intent_status",
+      "file": "tests/wire.rs",
+      "test": "point_get_payment_intent_status"
+    },
+    {
+      "id": "Point.getDevices",
+      "rust": "point::Api::get_devices",
+      "file": "tests/wire.rs",
+      "test": "point_get_devices"
+    },
+    {
+      "id": "Point.changeDeviceOperatingMode",
+      "rust": "point::Api::change_device_operating_mode",
+      "file": "tests/wire.rs",
+      "test": "point_change_device_operating_mode"
+    },
+    {
+      "id": "Preference.get",
+      "rust": "preference::Api::get",
+      "file": "tests/wire.rs",
+      "test": "preference_get"
+    },
+    {
+      "id": "Preference.create",
+      "rust": "preference::Api::create",
+      "file": "tests/wire.rs",
+      "test": "preference_create",
+      "difference": "Go path without the trailing slash."
+    },
+    {
+      "id": "Preference.update",
+      "rust": "preference::Api::update",
+      "file": "tests/wire.rs",
+      "test": "preference_update"
+    },
+    {
+      "id": "Preference.search",
+      "rust": "preference::Api::search",
+      "file": "tests/wire.rs",
+      "test": "preference_search"
+    },
+    {
+      "id": "OAuth.create",
+      "rust": "oauth::Api::create",
+      "file": "tests/wire.rs",
+      "test": "oauth_create",
+      "difference": "The token exchange omits the seller bearer."
+    },
+    {
+      "id": "OAuth.refresh",
+      "rust": "oauth::Api::refresh",
+      "file": "tests/wire.rs",
+      "test": "oauth_refresh",
+      "difference": "The token exchange omits the seller bearer."
+    },
+    {
+      "id": "OAuth.getAuthorizationURL",
+      "rust": "oauth::Authorization::url",
+      "file": "tests/wire.rs",
+      "test": "oauth_get_authorization_url",
+      "difference": "Requires state, an HTTPS redirect and S256 if using PKCE."
+    },
+    {
+      "id": "MerchantOrder.create",
+      "rust": "merchant_order::Api::create",
+      "file": "tests/wire.rs",
+      "test": "merchant_order_create"
+    },
+    {
+      "id": "MerchantOrder.get",
+      "rust": "merchant_order::Api::get",
+      "file": "tests/wire.rs",
+      "test": "merchant_order_get"
+    },
+    {
+      "id": "MerchantOrder.update",
+      "rust": "merchant_order::Api::update",
+      "file": "tests/wire.rs",
+      "test": "merchant_order_update"
+    },
+    {
+      "id": "MerchantOrder.search",
+      "rust": "merchant_order::Api::search",
+      "file": "tests/wire.rs",
+      "test": "merchant_order_search"
+    },
+    {
+      "id": "User.get",
+      "rust": "user::Api::get",
+      "file": "tests/wire.rs",
+      "test": "user_get"
+    },
+    {
+      "id": "Order.create",
+      "rust": "order::Api::create",
+      "file": "tests/wire.rs",
+      "test": "order_create"
+    },
+    {
+      "id": "Order.get",
+      "rust": "order::Api::get",
+      "file": "tests/wire.rs",
+      "test": "order_get"
+    },
+    {
+      "id": "Order.process",
+      "rust": "order::Api::process",
+      "file": "tests/wire.rs",
+      "test": "order_process"
+    },
+    {
+      "id": "Order.capture",
+      "rust": "order::Api::capture",
+      "file": "tests/wire.rs",
+      "test": "order_capture"
+    },
+    {
+      "id": "Order.events",
+      "rust": "order::Api::events",
+      "file": "tests/wire.rs",
+      "test": "order_events"
+    },
+    {
+      "id": "Order.cancel",
+      "rust": "order::Api::cancel",
+      "file": "tests/wire.rs",
+      "test": "order_cancel",
+      "also": "order::Api::cancel_at_terminal"
+    },
+    {
+      "id": "Order.refund",
+      "rust": "order::Api::refund",
+      "file": "tests/wire.rs",
+      "test": "order_refund",
+      "also": "order::Api::refund_total"
+    },
+    {
+      "id": "Order.search",
+      "rust": "order::Api::search",
+      "file": "tests/wire.rs",
+      "test": "order_search"
+    },
+    {
+      "id": "Order.createTransaction",
+      "rust": "order::Api::create_transaction",
+      "file": "tests/wire.rs",
+      "test": "order_create_transaction"
+    },
+    {
+      "id": "Order.updateTransaction",
+      "rust": "order::Api::update_transaction",
+      "file": "tests/wire.rs",
+      "test": "order_update_transaction"
+    },
+    {
+      "id": "Order.deleteTransaction",
+      "rust": "order::Api::delete_transaction",
+      "file": "tests/wire.rs",
+      "test": "order_delete_transaction"
+    }
+  ],
+  "tests": [
+    {
+      "id": "src/clients/advancedPayment/cancel/cancel.spec.ts#L8",
+      "operation": "AdvancedPayment.cancel",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "advanced_payment_cancel"
+    },
+    {
+      "id": "src/clients/advancedPayment/capture/capture.spec.ts#L8",
+      "operation": "AdvancedPayment.capture",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "advanced_payment_capture"
+    },
+    {
+      "id": "src/clients/advancedPayment/create/create.spec.ts#L8",
+      "operation": "AdvancedPayment.create",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "advanced_payment_create"
+    },
+    {
+      "id": "src/clients/advancedPayment/get/get.spec.ts#L8",
+      "operation": "AdvancedPayment.get",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "advanced_payment_get"
+    },
+    {
+      "id": "src/clients/advancedPayment/search/search.spec.ts#L8",
+      "operation": "AdvancedPayment.search",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "advanced_payment_search"
+    },
+    {
+      "id": "src/clients/advancedPayment/update/update.spec.ts#L8",
+      "operation": "AdvancedPayment.update",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "advanced_payment_update"
+    },
+    {
+      "id": "src/clients/advancedPayment/updateReleaseDate/updateReleaseDate.spec.ts#L8",
+      "operation": "AdvancedPayment.updateReleaseDate",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "advanced_payment_update_release_date"
+    },
+    {
+      "id": "src/clients/cardToken/create/create.spec.ts#L9",
+      "operation": "CardToken.create",
+      "status": "partial",
+      "file": "tests/wire.rs",
+      "test": "card_token_create",
+      "note": "Endpoint fixture plus shared option handling. Options are not varied on each endpoint.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "request_options_and_success_metadata_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/cardToken/get/get.spec.ts#L8",
+      "operation": "CardToken.get",
+      "status": "partial",
+      "file": "tests/wire.rs",
+      "test": "card_token_get",
+      "note": "Endpoint fixture plus shared option handling. Options are not varied on each endpoint.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "request_options_and_success_metadata_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/chargeback/get/get.spec.ts#L8",
+      "operation": "Chargeback.get",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "chargeback_get"
+    },
+    {
+      "id": "src/clients/chargeback/search/search.spec.ts#L8",
+      "operation": "Chargeback.search",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "chargeback_search"
+    },
+    {
+      "id": "src/clients/customer/create/create.spec.ts#L9",
+      "operation": "Customer.create",
+      "status": "partial",
+      "file": "tests/wire.rs",
+      "test": "customer_create",
+      "note": "Endpoint fixture plus shared option handling. Options are not varied on each endpoint.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "request_options_and_success_metadata_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/customer/get/get.spec.ts#L9",
+      "operation": "Customer.get",
+      "status": "partial",
+      "file": "tests/wire.rs",
+      "test": "customer_get",
+      "note": "Endpoint fixture plus shared option handling. Options are not varied on each endpoint.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "request_options_and_success_metadata_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/customer/get/get.spec.ts#L16",
+      "operation": "Customer.get",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "customer_get"
+    },
+    {
+      "id": "src/clients/customer/remove/remove.spec.ts#L9",
+      "operation": "Customer.remove",
+      "status": "partial",
+      "file": "tests/wire.rs",
+      "test": "customer_remove",
+      "note": "Endpoint fixture plus shared option handling. Options are not varied on each endpoint.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "request_options_and_success_metadata_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/customer/search/search.spec.ts#L9",
+      "operation": "Customer.search",
+      "status": "partial",
+      "file": "tests/wire.rs",
+      "test": "customer_search",
+      "note": "Endpoint fixture plus shared option handling. Options are not varied on each endpoint.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "request_options_and_success_metadata_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/customer/searchAll/searchAll.spec.ts#L8",
+      "operation": "Customer.searchAll",
+      "status": "different",
+      "file": "tests/wire.rs",
+      "test": "customer_search_all",
+      "note": "A lazy Rust cursor honors the requested page limit.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "search_all_advances_by_actual_count_without_prefetch"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/customer/searchAll/searchAll.spec.ts#L16",
+      "operation": "Customer.searchAll",
+      "status": "different",
+      "file": "tests/wire.rs",
+      "test": "customer_search_all",
+      "note": "A lazy Rust cursor honors the requested page limit.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "search_all_advances_by_actual_count_without_prefetch"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/customer/update/update.spec.ts#L9",
+      "operation": "Customer.update",
+      "status": "partial",
+      "file": "tests/wire.rs",
+      "test": "customer_update",
+      "note": "Endpoint fixture plus shared option handling. Options are not varied on each endpoint.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "request_options_and_success_metadata_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/customerCard/create/create.spec.ts#L9",
+      "operation": "CustomerCard.create",
+      "status": "partial",
+      "file": "tests/wire.rs",
+      "test": "customer_card_create",
+      "note": "Endpoint fixture plus shared option handling. Options are not varied on each endpoint.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "request_options_and_success_metadata_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/customerCard/get/get.spec.ts#L9",
+      "operation": "CustomerCard.get",
+      "status": "partial",
+      "file": "tests/wire.rs",
+      "test": "customer_card_get",
+      "note": "Endpoint fixture plus shared option handling. Options are not varied on each endpoint.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "request_options_and_success_metadata_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/customerCard/list/list.spec.ts#L9",
+      "operation": "CustomerCard.list",
+      "status": "partial",
+      "file": "tests/wire.rs",
+      "test": "customer_card_list",
+      "note": "Endpoint fixture plus shared option handling. Options are not varied on each endpoint.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "request_options_and_success_metadata_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/customerCard/remove/remove.spec.ts#L9",
+      "operation": "CustomerCard.remove",
+      "status": "partial",
+      "file": "tests/wire.rs",
+      "test": "customer_card_remove",
+      "note": "Endpoint fixture plus shared option handling. Options are not varied on each endpoint.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "request_options_and_success_metadata_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/customerCard/update/update.spec.ts#L9",
+      "operation": "CustomerCard.update",
+      "status": "partial",
+      "file": "tests/wire.rs",
+      "test": "customer_card_update",
+      "note": "Endpoint fixture plus shared option handling. Options are not varied on each endpoint.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "request_options_and_success_metadata_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/disbursementRefund/create/create.spec.ts#L8",
+      "operation": "DisbursementRefund.create",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "disbursement_refund_create"
+    },
+    {
+      "id": "src/clients/disbursementRefund/listAll/listAll.spec.ts#L8",
+      "operation": "DisbursementRefund.listAll",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "disbursement_refund_list_all"
+    },
+    {
+      "id": "src/clients/identificationType/list/list.spec.ts#L9",
+      "operation": "IdentificationType.list",
+      "status": "partial",
+      "file": "tests/wire.rs",
+      "test": "identification_type_list",
+      "note": "Endpoint fixture plus shared option handling. Options are not varied on each endpoint.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "request_options_and_success_metadata_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/invoice/get/get.spec.ts#L9",
+      "operation": "Invoice.get",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "invoice_get"
+    },
+    {
+      "id": "src/clients/invoice/search/search.spec.ts#L9",
+      "operation": "Invoice.search",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "invoice_search"
+    },
+    {
+      "id": "src/clients/merchantOrder/create/create.spec.ts#L9",
+      "operation": "MerchantOrder.create",
+      "status": "partial",
+      "file": "tests/wire.rs",
+      "test": "merchant_order_create",
+      "note": "Endpoint fixture plus shared option handling. Options are not varied on each endpoint.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "request_options_and_success_metadata_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/merchantOrder/get/get.spec.ts#L9",
+      "operation": "MerchantOrder.get",
+      "status": "partial",
+      "file": "tests/wire.rs",
+      "test": "merchant_order_get",
+      "note": "Endpoint fixture plus shared option handling. Options are not varied on each endpoint.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "request_options_and_success_metadata_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/merchantOrder/search/search.spec.ts#L11",
+      "operation": "MerchantOrder.search",
+      "status": "partial",
+      "file": "tests/wire.rs",
+      "test": "merchant_order_search",
+      "note": "Endpoint fixture plus shared option handling. Options are not varied on each endpoint.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "request_options_and_success_metadata_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/merchantOrder/update/update.spec.ts#L9",
+      "operation": "MerchantOrder.update",
+      "status": "partial",
+      "file": "tests/wire.rs",
+      "test": "merchant_order_update",
+      "note": "Endpoint fixture plus shared option handling. Options are not varied on each endpoint.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "request_options_and_success_metadata_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/oAuth/create/create.spec.ts#L10",
+      "operation": "OAuth.create",
+      "status": "different",
+      "file": "tests/wire.rs",
+      "test": "oauth_create",
+      "note": "The token exchange omits the seller bearer."
+    },
+    {
+      "id": "src/clients/oAuth/getAuthorizationURL/getAuthorizationURL.spec.ts#L4",
+      "operation": "OAuth.getAuthorizationURL",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "oauth_get_authorization_url"
+    },
+    {
+      "id": "src/clients/oAuth/refresh/refresh.spec.ts#L11",
+      "operation": "OAuth.refresh",
+      "status": "different",
+      "file": "tests/wire.rs",
+      "test": "oauth_refresh",
+      "note": "The token exchange omits the seller bearer."
+    },
+    {
+      "id": "src/clients/order/cancel/cancel.spec.ts#L9",
+      "operation": "Order.cancel",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "order_cancel"
+    },
+    {
+      "id": "src/clients/order/cancel/cancel.spec.ts#L47",
+      "operation": "Order.cancel",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "point_terminal_and_channel_specific_card_details"
+    },
+    {
+      "id": "src/clients/order/cancel/cancel.spec.ts#L68",
+      "operation": "Order.cancel",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "terminal_cancel_distinguishes_a_request_from_a_final_status",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "parallel_writes_and_terminal_header_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/order/cancel/cancel.spec.ts#L94",
+      "operation": "Order.cancel",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "terminal_cancel_distinguishes_a_request_from_a_final_status",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "parallel_writes_and_terminal_header_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/order/cancel/cancel.spec.ts#L126",
+      "operation": "Order.cancel",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "terminal_cancel_distinguishes_a_request_from_a_final_status",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "parallel_writes_and_terminal_header_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/order/cancel/cancel.spec.ts#L147",
+      "operation": "Order.cancel",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "qr_cash_out_is_not_inferred_from_response_details"
+    },
+    {
+      "id": "src/clients/order/cancel/cancel.spec.ts#L172",
+      "operation": "Order.cancel",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "qr_cash_out_is_not_inferred_from_response_details"
+    },
+    {
+      "id": "src/clients/order/cancel/cancel.spec.ts#L205",
+      "operation": "Order.cancel",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "qr_cash_out_is_not_inferred_from_response_details"
+    },
+    {
+      "id": "src/clients/order/capture/capture.spec.ts#L9",
+      "operation": "Order.capture",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "order_capture"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L13",
+      "operation": "Order.create",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "order_create"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L56",
+      "operation": "Order.create",
+      "status": "partial",
+      "file": "tests/node_variants.rs",
+      "test": "automatic_payments_and_stored_credentials_preserve_nested_values",
+      "note": "Stored credentials, integration data and optional fields. Shipment and callback settings use another create fixture.",
+      "related": [
+        {
+          "file": "tests/node_variants.rs",
+          "test": "checkout_configuration_survives_create_and_read"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L142",
+      "operation": "Order.create",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "automatic_payments_and_stored_credentials_preserve_nested_values"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L176",
+      "operation": "Order.create",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "boleto_and_asynchronous_capture_are_open_wire_values"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L240",
+      "operation": "Order.create",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "boleto_and_asynchronous_capture_are_open_wire_values"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L301",
+      "operation": "Order.create",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "automatic_payments_and_stored_credentials_preserve_nested_values"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L347",
+      "operation": "Order.create",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "checkout_configuration_survives_create_and_read"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L410",
+      "operation": "Order.create",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "checkout_configuration_survives_create_and_read"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L450",
+      "operation": "Order.create",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "checkout_configuration_survives_create_and_read"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L491",
+      "operation": "Order.create",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "checkout_configuration_survives_create_and_read"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L535",
+      "operation": "Order.create",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "checkout_configuration_survives_create_and_read"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L566",
+      "operation": "Order.create",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "point_terminal_and_channel_specific_card_details"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L597",
+      "operation": "Order.create",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "qr_cash_out_is_not_inferred_from_response_details"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L621",
+      "operation": "Order.create",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "qr_cash_out_is_not_inferred_from_response_details"
+    },
+    {
+      "id": "src/clients/order/create/create.spec.ts#L655",
+      "operation": "Order.create",
+      "status": "partial",
+      "file": "tests/node_variants.rs",
+      "test": "qr_cash_out_is_not_inferred_from_response_details",
+      "note": "Body omits cash-outs. Response checks include cash-outs and discounts. Raw headers are not returned."
+    },
+    {
+      "id": "src/clients/order/events/events.spec.ts#L6",
+      "operation": "Order.events",
+      "status": "different",
+      "file": "tests/safety.rs",
+      "test": "request_options_and_success_metadata_are_isolated",
+      "note": "Rust reports status through a callback, validates Point input and uses caller-owned keys.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "point_only_simulation_rejects_invalid_combinations_before_dispatch"
+        },
+        {
+          "file": "tests/wire.rs",
+          "test": "order_events"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/order/events/events.spec.ts#L66",
+      "operation": "Order.events",
+      "status": "partial",
+      "file": "tests/node_variants.rs",
+      "test": "failed_debit_event_preserves_default_options_and_requires_no_content",
+      "note": "Checks inherited view options. The key belongs to the individual write.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "request_options_and_success_metadata_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/order/events/events.spec.ts#L99",
+      "operation": "Order.events",
+      "status": "different",
+      "file": "tests/node_variants.rs",
+      "test": "failed_debit_event_preserves_default_options_and_requires_no_content",
+      "note": "Failed debit payload and 204-only success. The typed result is unit.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "request_options_and_success_metadata_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/order/get/get.spec.ts#L9",
+      "operation": "Order.get",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "order_get"
+    },
+    {
+      "id": "src/clients/order/get/get.spec.ts#L36",
+      "operation": "Order.get",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "checkout_configuration_survives_create_and_read"
+    },
+    {
+      "id": "src/clients/order/get/get.spec.ts#L79",
+      "operation": "Order.get",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "automatic_payments_and_stored_credentials_preserve_nested_values"
+    },
+    {
+      "id": "src/clients/order/get/get.spec.ts#L105",
+      "operation": "Order.get",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "point_terminal_and_channel_specific_card_details"
+    },
+    {
+      "id": "src/clients/order/get/get.spec.ts#L132",
+      "operation": "Order.get",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "point_terminal_and_channel_specific_card_details"
+    },
+    {
+      "id": "src/clients/order/get/get.spec.ts#L164",
+      "operation": "Order.get",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "qr_cash_out_is_not_inferred_from_response_details"
+    },
+    {
+      "id": "src/clients/order/get/get.spec.ts#L187",
+      "operation": "Order.get",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "qr_cash_out_is_not_inferred_from_response_details"
+    },
+    {
+      "id": "src/clients/order/get/get.spec.ts#L214",
+      "operation": "Order.get",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "qr_cash_out_is_not_inferred_from_response_details"
+    },
+    {
+      "id": "src/clients/order/ordersContract.spec.ts#L9",
+      "operation": "Order.create",
+      "status": "partial",
+      "file": "tests/node_variants.rs",
+      "test": "fixed_split_allocations_and_targeted_refunds",
+      "note": "Checks the allocation and split rules. This fixture omits request metadata."
+    },
+    {
+      "id": "src/clients/order/ordersContract.spec.ts#L34",
+      "operation": "Order.create",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "qr_general_order_accepts_explicit_cash_out_and_price_adjustments"
+    },
+    {
+      "id": "src/clients/order/ordersContract.spec.ts#L67",
+      "operation": "Order.get",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "point_terminal_and_channel_specific_card_details"
+    },
+    {
+      "id": "src/clients/order/process/process.spec.ts#L9",
+      "operation": "Order.process",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "order_process"
+    },
+    {
+      "id": "src/clients/order/process/process.spec.ts#L39",
+      "operation": "Order.process",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "process_reads_payment_taxes_without_a_request_body"
+    },
+    {
+      "id": "src/clients/order/refund/refund.spec.ts#L10",
+      "operation": "Order.refund",
+      "status": "different",
+      "file": "tests/safety.rs",
+      "test": "partial_refunds_cannot_fall_back_to_full",
+      "note": "Explicit refund_total sends no body.",
+      "related": [
+        {
+          "file": "tests/qr.rs",
+          "test": "qr_full_refund_omits_body"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/order/refund/refund.spec.ts#L48",
+      "operation": "Order.refund",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "order_refund"
+    },
+    {
+      "id": "src/clients/order/refund/refund.spec.ts#L95",
+      "operation": "Order.refund",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "fixed_split_allocations_and_targeted_refunds"
+    },
+    {
+      "id": "src/clients/order/refund/refund.spec.ts#L122",
+      "operation": "Order.refund",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "fixed_split_allocations_and_targeted_refunds"
+    },
+    {
+      "id": "src/clients/order/search/search.spec.ts#L10",
+      "operation": "Order.search",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "order_search"
+    },
+    {
+      "id": "src/clients/order/search/search.spec.ts#L53",
+      "operation": "Order.search",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "checkout_search_keeps_both_pagination_forms"
+    },
+    {
+      "id": "src/clients/order/search/search.spec.ts#L103",
+      "operation": "Order.search",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "checkout_search_keeps_both_pagination_forms"
+    },
+    {
+      "id": "src/clients/order/transaction/create/createTransaction.spec.ts#L11",
+      "operation": "Order.createTransaction",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "order_create_transaction"
+    },
+    {
+      "id": "src/clients/order/transaction/create/createTransaction.spec.ts#L66",
+      "operation": "Order.createTransaction",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "transaction_payment_method_allows_an_institution_without_a_card"
+    },
+    {
+      "id": "src/clients/order/transaction/create/createTransaction.spec.ts#L96",
+      "operation": "Order.createTransaction",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "transaction_payment_method_allows_an_institution_without_a_card"
+    },
+    {
+      "id": "src/clients/order/transaction/create/createTransaction.spec.ts#L120",
+      "operation": "Order.createTransaction",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "transaction_payment_method_allows_an_institution_without_a_card"
+    },
+    {
+      "id": "src/clients/order/transaction/delete/deleteTransaction.spec.ts#L9",
+      "operation": "Order.deleteTransaction",
+      "status": "different",
+      "file": "tests/wire.rs",
+      "test": "order_delete_transaction",
+      "note": "HTTP 204 maps to unit."
+    },
+    {
+      "id": "src/clients/order/transaction/delete/deleteTransaction.spec.ts#L40",
+      "operation": "Order.deleteTransaction",
+      "status": "different",
+      "file": "tests/node_variants.rs",
+      "test": "transaction_delete_failure_is_typed_and_redacted",
+      "note": "HTTP 400 returns a redacted error instead of a raw response."
+    },
+    {
+      "id": "src/clients/order/transaction/update/updateTransaction.spec.ts#L11",
+      "operation": "Order.updateTransaction",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "order_update_transaction"
+    },
+    {
+      "id": "src/clients/order/transaction/update/updateTransaction.spec.ts#L52",
+      "operation": "Order.updateTransaction",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "transaction_payment_method_allows_an_institution_without_a_card"
+    },
+    {
+      "id": "src/clients/order/transaction/update/updateTransaction.spec.ts#L77",
+      "operation": "Order.updateTransaction",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "transaction_payment_method_allows_an_institution_without_a_card"
+    },
+    {
+      "id": "src/clients/order/transaction/update/updateTransaction.spec.ts#L99",
+      "operation": "Order.updateTransaction",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "transaction_payment_method_allows_an_institution_without_a_card"
+    },
+    {
+      "id": "src/clients/payment/cancel/cancel.spec.ts#L8",
+      "operation": "Payment.cancel",
+      "status": "partial",
+      "file": "tests/wire.rs",
+      "test": "payment_cancel",
+      "note": "Endpoint fixture plus shared option handling. Options are not varied on each endpoint.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "request_options_and_success_metadata_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/payment/capture/capture.spec.ts#L8",
+      "operation": "Payment.capture",
+      "status": "partial",
+      "file": "tests/wire.rs",
+      "test": "payment_capture",
+      "note": "Endpoint fixture plus shared option handling. Options are not varied on each endpoint.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "request_options_and_success_metadata_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/payment/create/create.spec.ts#L11",
+      "operation": "Payment.create",
+      "status": "partial",
+      "file": "tests/wire.rs",
+      "test": "payment_create",
+      "note": "Endpoint fixture plus shared option handling. Options are not varied on each endpoint.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "request_options_and_success_metadata_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/payment/create/create.spec.ts#L38",
+      "operation": "Payment.create",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "credential_on_file_preserves_network_and_subscription_details"
+    },
+    {
+      "id": "src/clients/payment/create/create.spec.ts#L62",
+      "operation": "Payment.create",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "credential_on_file_preserves_network_and_subscription_details"
+    },
+    {
+      "id": "src/clients/payment/get/get.spec.ts#L8",
+      "operation": "Payment.get",
+      "status": "partial",
+      "file": "tests/wire.rs",
+      "test": "payment_get",
+      "note": "Endpoint fixture plus shared option handling. Options are not varied on each endpoint.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "request_options_and_success_metadata_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/payment/search/search.spec.ts#L8",
+      "operation": "Payment.search",
+      "status": "partial",
+      "file": "tests/node_variants.rs",
+      "test": "payment_search_keeps_external_reference_and_request_options",
+      "note": "Checks the session header through a scoped client view.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "request_options_and_success_metadata_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/payment/searchAll/searchAll.spec.ts#L8",
+      "operation": "Payment.searchAll",
+      "status": "different",
+      "file": "tests/wire.rs",
+      "test": "payment_search_all",
+      "note": "A lazy Rust cursor honors the requested page limit.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "search_all_advances_by_actual_count_without_prefetch"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/payment/searchAll/searchAll.spec.ts#L16",
+      "operation": "Payment.searchAll",
+      "status": "different",
+      "file": "tests/wire.rs",
+      "test": "payment_search_all",
+      "note": "A lazy Rust cursor honors the requested page limit.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "search_all_advances_by_actual_count_without_prefetch"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/payment/update/update.spec.ts#L8",
+      "operation": "Payment.update",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "payment_update"
+    },
+    {
+      "id": "src/clients/paymentMethod/get/get.spec.ts#L9",
+      "operation": "PaymentMethod.get",
+      "status": "partial",
+      "file": "tests/wire.rs",
+      "test": "payment_method_get",
+      "note": "Endpoint fixture plus shared option handling. Options are not varied on each endpoint.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "request_options_and_success_metadata_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/paymentRefund/create/create.spec.ts#L11",
+      "operation": "PaymentRefund.create",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "payment_refund_create"
+    },
+    {
+      "id": "src/clients/paymentRefund/create/create.spec.ts#L38",
+      "operation": "PaymentRefund.create",
+      "status": "different",
+      "file": "tests/wire.rs",
+      "test": "payment_refund_total",
+      "note": "Use the explicit full-refund method for this request.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "partial_refunds_cannot_fall_back_to_full"
+        }
+      ]
+    },
+    {
+      "id": "src/clients/paymentRefund/get/get.spec.ts#L11",
+      "operation": "PaymentRefund.get",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "payment_refund_get"
+    },
+    {
+      "id": "src/clients/paymentRefund/list/list.spec.ts#L11",
+      "operation": "PaymentRefund.list",
+      "status": "different",
+      "file": "tests/wire.rs",
+      "test": "payment_refund_list",
+      "note": "Go path without the trailing slash."
+    },
+    {
+      "id": "src/clients/paymentRefund/total/refundTotal.spec.ts#L10",
+      "operation": "PaymentRefund.total",
+      "status": "different",
+      "file": "tests/wire.rs",
+      "test": "payment_refund_total",
+      "note": "The Node assertion expects an empty object despite the test title. Go and Rust omit the body."
+    },
+    {
+      "id": "src/clients/paymentRefund/total/refundTotal.spec.ts#L34",
+      "operation": "PaymentRefund.total",
+      "status": "different",
+      "file": "tests/wire.rs",
+      "test": "payment_refund_total",
+      "note": "The Node assertion checks method and headers only. Rust also asserts that the body is absent."
+    },
+    {
+      "id": "src/clients/point/cancelPaymentIntent/cancelPaymentIntent.spec.ts#L9",
+      "operation": "Point.cancelPaymentIntent",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "point_cancel_payment_intent"
+    },
+    {
+      "id": "src/clients/point/changeDeviceOperatingMode/changeDeviceOperatingMode.spec.ts#L9",
+      "operation": "Point.changeDeviceOperatingMode",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "point_change_device_operating_mode"
+    },
+    {
+      "id": "src/clients/point/createPaymentIntent/createPaymentIntent.spec.ts#L11",
+      "operation": "Point.createPaymentIntent",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "point_create_payment_intent"
+    },
+    {
+      "id": "src/clients/point/getDevices/getDevices.spec.ts#L9",
+      "operation": "Point.getDevices",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "point_get_devices"
+    },
+    {
+      "id": "src/clients/point/getPaymentIntentList/getPaymentIntentList.spec.ts#L11",
+      "operation": "Point.getPaymentIntentList",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "point_get_payment_intent_list"
+    },
+    {
+      "id": "src/clients/point/getPaymentIntentStatus/getPaymentIntentStatus.spec.ts#L9",
+      "operation": "Point.getPaymentIntentStatus",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "point_get_payment_intent_status"
+    },
+    {
+      "id": "src/clients/point/searchPaymentIntent/searchPaymenyIntent.spec.ts#L9",
+      "operation": "Point.searchPaymentIntent",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "point_search_payment_intent"
+    },
+    {
+      "id": "src/clients/preApproval/create/create.spec.ts#L11",
+      "operation": "PreApproval.create",
+      "status": "different",
+      "file": "tests/wire.rs",
+      "test": "pre_approval_create",
+      "note": "Go path without the trailing slash."
+    },
+    {
+      "id": "src/clients/preApproval/get/get.spec.ts#L9",
+      "operation": "PreApproval.get",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "pre_approval_get"
+    },
+    {
+      "id": "src/clients/preApproval/search/search.spec.ts#L9",
+      "operation": "PreApproval.search",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "pre_approval_search"
+    },
+    {
+      "id": "src/clients/preApproval/update/update.spec.ts#L11",
+      "operation": "PreApproval.update",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "pre_approval_update"
+    },
+    {
+      "id": "src/clients/preApprovalPlan/create/create.spec.ts#L11",
+      "operation": "PreApprovalPlan.create",
+      "status": "different",
+      "file": "tests/wire.rs",
+      "test": "pre_approval_plan_create",
+      "note": "Go path without the trailing slash."
+    },
+    {
+      "id": "src/clients/preApprovalPlan/get/get.spec.ts#L9",
+      "operation": "PreApprovalPlan.get",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "pre_approval_plan_get"
+    },
+    {
+      "id": "src/clients/preApprovalPlan/search/search.spec.ts#L9",
+      "operation": "PreApprovalPlan.search",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "pre_approval_plan_search"
+    },
+    {
+      "id": "src/clients/preApprovalPlan/update/update.spec.ts#L11",
+      "operation": "PreApprovalPlan.update",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "pre_approval_plan_update"
+    },
+    {
+      "id": "src/clients/preference/create/create.spec.ts#L12",
+      "operation": "Preference.create",
+      "status": "different",
+      "file": "tests/wire.rs",
+      "test": "preference_create",
+      "note": "Go path without the trailing slash."
+    },
+    {
+      "id": "src/clients/preference/get/get.spec.ts#L9",
+      "operation": "Preference.get",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "preference_get"
+    },
+    {
+      "id": "src/clients/preference/search/search.spec.ts#L9",
+      "operation": "Preference.search",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "preference_search"
+    },
+    {
+      "id": "src/clients/preference/update/update.spec.ts#L11",
+      "operation": "Preference.update",
+      "status": "wire",
+      "file": "tests/wire.rs",
+      "test": "preference_update"
+    },
+    {
+      "id": "src/clients/user/get/get.spec.ts#L9",
+      "operation": "User.get",
+      "status": "partial",
+      "file": "tests/wire.rs",
+      "test": "user_get",
+      "note": "Endpoint fixture plus shared option handling. Options are not varied on each endpoint.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "request_options_and_success_metadata_are_isolated"
+        }
+      ]
+    },
+    {
+      "id": "src/utils/config/config.spec.ts#L29",
+      "operation": "utils.config",
+      "status": "partial",
+      "file": "tests/node_variants.rs",
+      "test": "rust_agent_and_read_defaults_do_not_impersonate_node",
+      "note": "Rust identity and retry policy only. The Node product constants do not apply."
+    },
+    {
+      "id": "src/utils/config/config.spec.ts#L39",
+      "operation": "utils.config",
+      "status": "different",
+      "file": "tests/node_variants.rs",
+      "test": "rust_agent_and_read_defaults_do_not_impersonate_node",
+      "note": "Rust identifies itself and omits the Node tracking and product identifiers."
+    },
+    {
+      "id": "src/utils/config/config.spec.ts#L44",
+      "operation": "utils.config",
+      "status": "different",
+      "file": "tests/node_variants.rs",
+      "test": "rust_agent_and_read_defaults_do_not_impersonate_node",
+      "note": "Rust identifies itself and omits the Node tracking and product identifiers."
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L26",
+      "operation": "utils.errors",
+      "status": "different",
+      "file": "tests/node_variants.rs",
+      "test": "transaction_delete_failure_is_typed_and_redacted",
+      "note": "Rust uses a single standard error implementation with typed categories.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "every_status_maps_without_server_data"
+        },
+        {
+          "file": "tests/node_variants.rs",
+          "test": "transport_failure_hides_the_original_cause"
+        }
+      ]
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L40",
+      "operation": "utils.errors",
+      "status": "different",
+      "file": "tests/node_variants.rs",
+      "test": "transaction_delete_failure_is_typed_and_redacted",
+      "note": "Rust uses a single standard error implementation with typed categories.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "every_status_maps_without_server_data"
+        },
+        {
+          "file": "tests/node_variants.rs",
+          "test": "transport_failure_hides_the_original_cause"
+        }
+      ]
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L47",
+      "operation": "utils.errors",
+      "status": "different",
+      "file": "tests/node_variants.rs",
+      "test": "transaction_delete_failure_is_typed_and_redacted",
+      "note": "Rust uses a single standard error implementation with typed categories.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "every_status_maps_without_server_data"
+        },
+        {
+          "file": "tests/node_variants.rs",
+          "test": "transport_failure_hides_the_original_cause"
+        }
+      ]
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L56",
+      "operation": "utils.errors",
+      "status": "local",
+      "file": "src/client_tests.rs",
+      "test": "errors_are_safe_even_for_hostile_bodies"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L61",
+      "operation": "utils.errors",
+      "status": "local",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L66",
+      "operation": "utils.errors",
+      "status": "different",
+      "file": "tests/node_variants.rs",
+      "test": "transport_failure_hides_the_original_cause",
+      "note": "Transport failures omit the status and underlying cause."
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L93-400",
+      "operation": "utils.errors",
+      "status": "local",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L93-401",
+      "operation": "utils.errors",
+      "status": "local",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L93-402",
+      "operation": "utils.errors",
+      "status": "local",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L93-403",
+      "operation": "utils.errors",
+      "status": "local",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L93-404",
+      "operation": "utils.errors",
+      "status": "local",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L93-409",
+      "operation": "utils.errors",
+      "status": "local",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L93-422",
+      "operation": "utils.errors",
+      "status": "local",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L93-423",
+      "operation": "utils.errors",
+      "status": "local",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L93-424",
+      "operation": "utils.errors",
+      "status": "local",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L93-429",
+      "operation": "utils.errors",
+      "status": "local",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L93-500",
+      "operation": "utils.errors",
+      "status": "local",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L93-503",
+      "operation": "utils.errors",
+      "status": "local",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L93-418",
+      "operation": "utils.errors",
+      "status": "local",
+      "file": "tests/safety.rs",
+      "test": "every_status_maps_without_server_data"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L98",
+      "operation": "utils.errors",
+      "status": "local",
+      "file": "src/client_tests.rs",
+      "test": "errors_are_safe_even_for_hostile_bodies"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L108",
+      "operation": "utils.config",
+      "status": "different",
+      "file": "tests/safety.rs",
+      "test": "options_are_bounded",
+      "note": "Rust uses the Go default of 10 seconds (src/client.rs). The test checks bounds.",
+      "related": [
+        {
+          "file": "src/client_tests.rs",
+          "test": "lost_reply_or_cancellation_does_not_replay_writes"
+        }
+      ]
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L112",
+      "operation": "utils.config",
+      "status": "different",
+      "file": "tests/node_variants.rs",
+      "test": "rust_agent_and_read_defaults_do_not_impersonate_node",
+      "note": "No retries by default. Only reads can opt in.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "bounded_read_retries_never_extend_to_writes"
+        }
+      ]
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L116",
+      "operation": "utils.config",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "rust_agent_and_read_defaults_do_not_impersonate_node"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L120",
+      "operation": "utils.config",
+      "status": "local",
+      "file": "tests/node_variants.rs",
+      "test": "rust_agent_and_read_defaults_do_not_impersonate_node"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L130",
+      "operation": "utils.pagination",
+      "status": "partial",
+      "file": "tests/wire.rs",
+      "test": "customer_search_all",
+      "note": "Reads one result from a single page."
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L142",
+      "operation": "utils.pagination",
+      "status": "local",
+      "file": "tests/safety.rs",
+      "test": "search_all_advances_by_actual_count_without_prefetch"
+    },
+    {
+      "id": "src/utils/errors/errors.spec.ts#L155",
+      "operation": "utils.pagination",
+      "status": "local",
+      "file": "tests/safety.rs",
+      "test": "empty_pages_stop_and_can_be_polled_again"
+    },
+    {
+      "id": "src/utils/restClient/restClient.spec.ts#L13",
+      "operation": "utils.restClient",
+      "status": "different",
+      "file": "tests/safety.rs",
+      "test": "options_are_bounded",
+      "note": "Rust uses the Go default of 10 seconds (src/client.rs). The test checks bounds.",
+      "related": [
+        {
+          "file": "src/client_tests.rs",
+          "test": "lost_reply_or_cancellation_does_not_replay_writes"
+        }
+      ]
+    },
+    {
+      "id": "src/utils/restClient/restClient.spec.ts#L27",
+      "operation": "utils.restClient",
+      "status": "different",
+      "file": "tests/wire.rs",
+      "test": "order_get",
+      "note": "HTTP verbs are fixed by each typed operation."
+    },
+    {
+      "id": "src/utils/restClient/restClient.spec.ts#L41",
+      "operation": "utils.restClient",
+      "status": "local",
+      "file": "src/client_tests.rs",
+      "test": "wire_preserves_segments_headers_and_exact_query"
+    },
+    {
+      "id": "src/utils/restClient/restClient.spec.ts#L62",
+      "operation": "utils.restClient",
+      "status": "different",
+      "file": "tests/node_variants.rs",
+      "test": "rust_agent_and_read_defaults_do_not_impersonate_node",
+      "note": "Rust identifies itself and omits the Node tracking and product identifiers."
+    },
+    {
+      "id": "src/utils/restClient/restClient.spec.ts#L76",
+      "operation": "utils.restClient",
+      "status": "local",
+      "file": "src/client_tests.rs",
+      "test": "wire_preserves_segments_headers_and_exact_query"
+    },
+    {
+      "id": "src/utils/restClient/restClient.spec.ts#L91",
+      "operation": "utils.restClient",
+      "status": "partial",
+      "file": "tests/node_variants.rs",
+      "test": "retry_connection_loss_but_stop_on_not_found",
+      "note": "One failed connection followed by a retried read and a terminal 404.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "bounded_read_retries_never_extend_to_writes"
+        }
+      ]
+    },
+    {
+      "id": "src/utils/restClient/restClient.spec.ts#L116",
+      "operation": "utils.restClient",
+      "status": "different",
+      "file": "tests/safety.rs",
+      "test": "request_options_and_success_metadata_are_isolated",
+      "note": "Only named options can set additional headers."
+    },
+    {
+      "id": "src/utils/restClient/restClient.spec.ts#L150",
+      "operation": "utils.restClient",
+      "status": "different",
+      "file": "tests/wire.rs",
+      "test": "payment_update",
+      "note": "A typed PUT replaces the free-form method option."
+    },
+    {
+      "id": "src/utils/restClient/restClient.spec.ts#L166",
+      "operation": "utils.restClient",
+      "status": "different",
+      "file": "tests/safety.rs",
+      "test": "same_intent_preserves_payload_and_reconciles_conflict",
+      "note": "Every write requires a caller-supplied key. There is no automatic generation.",
+      "related": [
+        {
+          "file": "tests/values.rs",
+          "test": "identifier_and_header_boundaries"
+        }
+      ]
+    },
+    {
+      "id": "src/utils/restClient/restClient.spec.ts#L187",
+      "operation": "utils.restClient",
+      "status": "different",
+      "file": "tests/safety.rs",
+      "test": "bounded_read_retries_never_extend_to_writes",
+      "note": "Only opted-in reads retry selected failures."
+    },
+    {
+      "id": "src/utils/restClient/restClient.spec.ts#L222",
+      "operation": "utils.restClient",
+      "status": "partial",
+      "file": "tests/node_variants.rs",
+      "test": "retry_connection_loss_but_stop_on_not_found",
+      "note": "Checks that 404 stops the retry loop. A configured 429 may retry.",
+      "related": [
+        {
+          "file": "tests/safety.rs",
+          "test": "bounded_read_retries_never_extend_to_writes"
+        }
+      ]
+    },
+    {
+      "id": "src/utils/restClient/restClient.spec.ts#L243",
+      "operation": "utils.restClient",
+      "status": "different",
+      "file": "tests/safety.rs",
+      "test": "request_options_and_success_metadata_are_isolated",
+      "note": "The response callback exposes a sanitized subset. A 204 Point event returns unit."
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L36",
+      "operation": "utils.webhook",
+      "status": "local",
+      "file": "tests/webhook.rs",
+      "test": "lowercase_data_id"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L42",
+      "operation": "utils.webhook",
+      "status": "different",
+      "file": "tests/webhook.rs",
+      "test": "uppercase_data_id_uses_documented_lowercase_only",
+      "note": "The manifest uses lowercase data IDs. A raw uppercase signature is rejected."
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L52",
+      "operation": "utils.webhook",
+      "status": "local",
+      "file": "tests/webhook.rs",
+      "test": "malformed_header"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L65",
+      "operation": "utils.webhook",
+      "status": "local",
+      "file": "tests/webhook.rs",
+      "test": "missing_signature_including_qr_is_rejected"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L76",
+      "operation": "utils.webhook",
+      "status": "local",
+      "file": "tests/webhook.rs",
+      "test": "missing_timestamp"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L87",
+      "operation": "utils.webhook",
+      "status": "local",
+      "file": "tests/webhook.rs",
+      "test": "missing_hash"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L101",
+      "operation": "utils.webhook",
+      "status": "local",
+      "file": "tests/webhook.rs",
+      "test": "modified_signature_and_wrong_secret"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L115",
+      "operation": "utils.webhook",
+      "status": "local",
+      "file": "tests/webhook.rs",
+      "test": "reject_old_and_future_headers"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L131",
+      "operation": "utils.webhook",
+      "status": "local",
+      "file": "tests/webhook.rs",
+      "test": "allow_clock_boundary"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L144",
+      "operation": "utils.webhook",
+      "status": "local",
+      "file": "tests/webhook.rs",
+      "test": "omit_absent_data_id"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L151",
+      "operation": "utils.webhook",
+      "status": "local",
+      "file": "tests/webhook.rs",
+      "test": "omit_absent_request_id"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L158",
+      "operation": "utils.webhook",
+      "status": "local",
+      "file": "tests/webhook.rs",
+      "test": "timestamp_only_cannot_bind_resource"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L167",
+      "operation": "utils.webhook",
+      "status": "local",
+      "file": "tests/webhook.rs",
+      "test": "order_and_payment_use_the_same_algorithm"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L177",
+      "operation": "utils.webhook",
+      "status": "local",
+      "file": "tests/webhook.rs",
+      "test": "v1_and_v2_use_v1_only"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L185",
+      "operation": "utils.webhook",
+      "status": "local",
+      "file": "tests/webhook.rs",
+      "test": "v2_only_is_unsupported"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L199",
+      "operation": "utils.webhook",
+      "status": "different",
+      "file": "tests/webhook.rs",
+      "test": "framework_arrays_must_be_unambiguous",
+      "note": "Each framework field must be unambiguous."
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L207",
+      "operation": "utils.webhook",
+      "status": "local",
+      "file": "tests/webhook.rs",
+      "test": "issue_458_seconds_and_milliseconds"
+    },
+    {
+      "id": "src/utils/webhook/webhook.spec.ts#L223",
+      "operation": "utils.webhook",
+      "status": "local",
+      "file": "tests/webhook.rs",
+      "test": "issue_459_multibyte_digest_is_an_error"
+    },
+    {
+      "id": "e2e/cardToken/create.spec.ts#L7",
+      "operation": "CardToken.create",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "card_token_create"
+    },
+    {
+      "id": "e2e/customer/create.spec.ts#L6",
+      "operation": "Customer.create",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "customer_create"
+    },
+    {
+      "id": "e2e/customer/get.spec.ts#L6",
+      "operation": "Customer.get",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "customer_get"
+    },
+    {
+      "id": "e2e/customer/remove.spec.ts#L6",
+      "operation": "Customer.remove",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "customer_remove"
+    },
+    {
+      "id": "e2e/customer/search.spec.ts#L5",
+      "operation": "Customer.search",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "customer_search"
+    },
+    {
+      "id": "e2e/customer/update.spec.ts#L6",
+      "operation": "Customer.update",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "customer_update"
+    },
+    {
+      "id": "e2e/customerCard/create.spec.ts#L7",
+      "operation": "CustomerCard.create",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "customer_card_create"
+    },
+    {
+      "id": "e2e/customerCard/get.spec.ts#L7",
+      "operation": "CustomerCard.get",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "customer_card_get"
+    },
+    {
+      "id": "e2e/customerCard/list.spec.ts#L7",
+      "operation": "CustomerCard.list",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "customer_card_list"
+    },
+    {
+      "id": "e2e/customerCard/remove.spec.ts#L7",
+      "operation": "CustomerCard.remove",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "customer_card_remove"
+    },
+    {
+      "id": "e2e/customerCard/update.spec.ts#L7",
+      "operation": "CustomerCard.update",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "customer_card_update"
+    },
+    {
+      "id": "e2e/identificationType/list.spec.ts#L5",
+      "operation": "IdentificationType.list",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "identification_type_list"
+    },
+    {
+      "id": "e2e/merchantOrder/create.spec.ts#L6",
+      "operation": "MerchantOrder.create",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "merchant_order_create"
+    },
+    {
+      "id": "e2e/merchantOrder/get.spec.ts#L6",
+      "operation": "MerchantOrder.get",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "merchant_order_get"
+    },
+    {
+      "id": "e2e/merchantOrder/search.spec.ts#L6",
+      "operation": "MerchantOrder.search",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "merchant_order_search"
+    },
+    {
+      "id": "e2e/merchantOrder/update.spec.ts#L6",
+      "operation": "MerchantOrder.update",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "merchant_order_update"
+    },
+    {
+      "id": "e2e/order/cancel.spec.ts#L38",
+      "operation": "Order.cancel",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "order_cancel"
+    },
+    {
+      "id": "e2e/order/capture.spec.ts#L38",
+      "operation": "Order.capture",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "order_capture"
+    },
+    {
+      "id": "e2e/order/create.spec.ts#L7",
+      "operation": "Order.create",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "order_create"
+    },
+    {
+      "id": "e2e/order/create3DS.spec.ts#L15",
+      "operation": "Order.create",
+      "status": "external-unrun",
+      "localScope": "3DS shape only",
+      "file": "tests/node_variants.rs",
+      "test": "synthetic_three_ds_shapes_round_trip_without_a_challenge"
+    },
+    {
+      "id": "e2e/order/create3DS.spec.ts#L78",
+      "operation": "Order.create",
+      "status": "external-unrun",
+      "localScope": "3DS shape only",
+      "file": "tests/node_variants.rs",
+      "test": "synthetic_three_ds_shapes_round_trip_without_a_challenge"
+    },
+    {
+      "id": "e2e/order/create3DS.spec.ts#L123",
+      "operation": "Order.create",
+      "status": "external-unrun",
+      "localScope": "3DS shape only",
+      "file": "tests/node_variants.rs",
+      "test": "synthetic_three_ds_shapes_round_trip_without_a_challenge"
+    },
+    {
+      "id": "e2e/order/create3DS.spec.ts#L171",
+      "operation": "Order.create",
+      "status": "external-unrun",
+      "localScope": "3DS shape only",
+      "file": "tests/node_variants.rs",
+      "test": "synthetic_three_ds_shapes_round_trip_without_a_challenge"
+    },
+    {
+      "id": "e2e/order/get.spec.ts#L7",
+      "operation": "Order.get",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "order_get"
+    },
+    {
+      "id": "e2e/order/get3DS.spec.ts#L14",
+      "operation": "Order.get",
+      "status": "external-unrun",
+      "localScope": "3DS shape only",
+      "file": "tests/node_variants.rs",
+      "test": "synthetic_three_ds_shapes_round_trip_without_a_challenge"
+    },
+    {
+      "id": "e2e/order/get3DS.spec.ts#L103",
+      "operation": "Order.get",
+      "status": "external-unrun",
+      "localScope": "3DS shape only",
+      "file": "tests/node_variants.rs",
+      "test": "synthetic_three_ds_shapes_round_trip_without_a_challenge"
+    },
+    {
+      "id": "e2e/order/get3DS.spec.ts#L144",
+      "operation": "Order.get",
+      "status": "external-unrun",
+      "localScope": "3DS shape only",
+      "file": "tests/node_variants.rs",
+      "test": "synthetic_three_ds_shapes_round_trip_without_a_challenge"
+    },
+    {
+      "id": "e2e/order/process.spec.ts#L37",
+      "operation": "Order.process",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "order_process"
+    },
+    {
+      "id": "e2e/order/refund.spec.ts#L38",
+      "operation": "Order.refund",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "order_refund"
+    },
+    {
+      "id": "e2e/order/refund.spec.ts#L64",
+      "operation": "Order.refund",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/safety.rs",
+      "test": "partial_refunds_cannot_fall_back_to_full"
+    },
+    {
+      "id": "e2e/order/transaction/create.spec.ts#L7",
+      "operation": "Order.createTransaction",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "order_create_transaction"
+    },
+    {
+      "id": "e2e/order/transaction/delete.spec.ts#L37",
+      "operation": "Order.deleteTransaction",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "order_delete_transaction"
+    },
+    {
+      "id": "e2e/order/transaction/update.spec.ts#L8",
+      "operation": "Order.updateTransaction",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "order_update_transaction"
+    },
+    {
+      "id": "e2e/payment/cancel.spec.ts#L6",
+      "operation": "Payment.cancel",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "payment_cancel"
+    },
+    {
+      "id": "e2e/payment/capture.spec.ts#L7",
+      "operation": "Payment.capture",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "payment_capture"
+    },
+    {
+      "id": "e2e/payment/capture.spec.ts#L80",
+      "operation": "Payment.capture",
+      "status": "external-unrun",
+      "localScope": "payload only",
+      "file": "tests/node_variants.rs",
+      "test": "payment_address_and_full_capture_are_distinct_payloads"
+    },
+    {
+      "id": "e2e/payment/create.spec.ts#L7",
+      "operation": "Payment.create",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "payment_create"
+    },
+    {
+      "id": "e2e/payment/create.spec.ts#L67",
+      "operation": "Payment.create",
+      "status": "external-unrun",
+      "localScope": "payload only",
+      "file": "tests/node_variants.rs",
+      "test": "payment_address_and_full_capture_are_distinct_payloads"
+    },
+    {
+      "id": "e2e/payment/get.spec.ts#L7",
+      "operation": "Payment.get",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "payment_get"
+    },
+    {
+      "id": "e2e/payment/search.spec.ts#L5",
+      "operation": "Payment.search",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "payment_search"
+    },
+    {
+      "id": "e2e/payment/search.spec.ts#L15",
+      "operation": "Payment.search",
+      "status": "external-unrun",
+      "localScope": "encoded query only",
+      "file": "tests/node_variants.rs",
+      "test": "payment_search_keeps_external_reference_and_request_options"
+    },
+    {
+      "id": "e2e/paymentMethod/get.spec.ts#L5",
+      "operation": "PaymentMethod.get",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "payment_method_get"
+    },
+    {
+      "id": "e2e/paymentRefund/create.spec.ts#L8",
+      "operation": "PaymentRefund.create",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "payment_refund_create"
+    },
+    {
+      "id": "e2e/paymentRefund/get.spec.ts#L9",
+      "operation": "PaymentRefund.get",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "payment_refund_get"
+    },
+    {
+      "id": "e2e/paymentRefund/list.spec.ts#L9",
+      "operation": "PaymentRefund.list",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "payment_refund_list"
+    },
+    {
+      "id": "e2e/paymentRefund/total.spec.ts#L9",
+      "operation": "PaymentRefund.total",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "payment_refund_total"
+    },
+    {
+      "id": "e2e/preApproval/create.spec.ts#L5",
+      "operation": "PreApproval.create",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "pre_approval_create"
+    },
+    {
+      "id": "e2e/preApproval/get.spec.ts#L5",
+      "operation": "PreApproval.get",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "pre_approval_get"
+    },
+    {
+      "id": "e2e/preApproval/search.spec.ts#L5",
+      "operation": "PreApproval.search",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "pre_approval_search"
+    },
+    {
+      "id": "e2e/preApproval/update.spec.ts#L5",
+      "operation": "PreApproval.update",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "pre_approval_update"
+    },
+    {
+      "id": "e2e/preApprovalPlan/create.spec.ts#L5",
+      "operation": "PreApprovalPlan.create",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "pre_approval_plan_create"
+    },
+    {
+      "id": "e2e/preApprovalPlan/get.spec.ts#L5",
+      "operation": "PreApprovalPlan.get",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "pre_approval_plan_get"
+    },
+    {
+      "id": "e2e/preApprovalPlan/search.spec.ts#L5",
+      "operation": "PreApprovalPlan.search",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "pre_approval_plan_search"
+    },
+    {
+      "id": "e2e/preApprovalPlan/update.spec.ts#L5",
+      "operation": "PreApprovalPlan.update",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "pre_approval_plan_update"
+    },
+    {
+      "id": "e2e/preference/create.spec.ts#L6",
+      "operation": "Preference.create",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "preference_create"
+    },
+    {
+      "id": "e2e/preference/get.spec.ts#L6",
+      "operation": "Preference.get",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "preference_get"
+    },
+    {
+      "id": "e2e/preference/search.spec.ts#L5",
+      "operation": "Preference.search",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "preference_search"
+    },
+    {
+      "id": "e2e/preference/update.spec.ts#L7",
+      "operation": "Preference.update",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "preference_update"
+    },
+    {
+      "id": "e2e/user/get.spec.ts#L5",
+      "operation": "User.get",
+      "status": "external-unrun",
+      "localScope": "endpoint",
+      "file": "tests/wire.rs",
+      "test": "user_get"
+    }
+  ],
+  "additionalRegressions": [
+    {
+      "file": "tests/safety.rs",
+      "test": "parallel_writes_and_terminal_header_are_isolated"
+    },
+    {
+      "file": "src/client_tests.rs",
+      "test": "lost_reply_or_cancellation_does_not_replay_writes"
+    },
+    {
+      "file": "tests/safety.rs",
+      "test": "invalid_success_cannot_confirm_a_write"
+    },
+    {
+      "file": "src/client_tests.rs",
+      "test": "no_external_mock_or_injected_headers"
+    },
+    {
+      "file": "tests/qr.rs",
+      "test": "qr_invalid_inputs_fail_before_transport"
+    },
+    {
+      "file": "tests/qr.rs",
+      "test": "qr_get_reconciliation_fields"
+    },
+    {
+      "file": "tests/safety.rs",
+      "test": "orders_decode_both_discount_forms_and_explicit_split_targets"
+    },
+    {
+      "file": "tests/webhook.rs",
+      "test": "forbid_manifest_field_injection"
+    },
+    {
+      "file": "tests/webhook.rs",
+      "test": "never_trust_body_or_debug_values"
+    },
+    {
+      "file": "tests/webhook.rs",
+      "test": "preserve_unknown_notification_topics_and_integer_ids"
+    },
+    {
+      "file": "tests/webhook.rs",
+      "test": "v1_requires_lowercase_hex"
+    }
+  ]
+}

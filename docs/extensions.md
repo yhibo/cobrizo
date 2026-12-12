@@ -1,6 +1,6 @@
 # Additional server operations
 
-These six operations extend the pinned Node 3.7.0 surface. Cross-checks used the [Argentina OpenAPI snapshot](https://github.com/mercadopago/openapi/blob/4bf7b8751434d29f5a1d9a2dfe498c69ce50d3cb/by-site/MLA/spec3.yaml) and product documentation. All tests use a loopback HTTP server. No terminal, payment, printer or seller account was used.
+These six operations extend the pinned Go 1.17.0 and Node 3.7.0 surfaces. Cross-checks used the [Argentina OpenAPI snapshot](https://github.com/mercadopago/openapi/blob/4bf7b8751434d29f5a1d9a2dfe498c69ce50d3cb/by-site/MLA/spec3.yaml) and product documentation. All tests use a loopback HTTP server. No terminal, payment, printer or seller account was used.
 
 Run `cargo test --locked --test catalog` to exercise [the request and response fixtures](../tests/catalog.rs). See the [QR notes](qr.md) for additional store and register operations.
 
