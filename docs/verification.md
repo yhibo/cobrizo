@@ -10,6 +10,12 @@ The Go package ran 132 top-level tests. Its 22 integration cases were inventorie
 
 The [CI workflow](../.github/workflows/ci.yml) is configured for Linux on 1.90.0 and stable, and macOS on stable. No hosted result is claimed. CI needs public dependencies, uses read-only repository permissions and skips the ignored readback even with all features enabled.
 
+## Independent checks
+
+An independent reviewer compared the public interfaces and test names against both upstream trees. The transaction endpoints originally exposed only a subset of the Go receipt. The [wire regressions](../tests/wire.rs) now check the created cash-out, payment, refund and chargeback, plus an updated payment ID, amount and status. The [safety cases](../tests/guardrails.rs) require a recognizable receipt before a successful decode, support numeric seller and application IDs on recovery and reject implicit full captures through patches.
+
+The primary and translated README use identical runnable samples and relative links. Independent local render checks covered narrow and desktop layouts in light and dark themes with no horizontal page or code overflow. The [simulator](../examples/qr.rs) and [amount example](../examples/payment.rs) ran from an independent clean clone. No live account or GitHub-hosted check was involved.
+
 ## Reproduce locally
 
 Use Rust 1.90 or later, Cargo, a C toolchain and CMake. Install rustfmt and Clippy for the current stable toolchain. Fetch dependencies once with `cargo fetch --locked`. Use `--frozen` in place of `--locked` on a machine with the complete cache. Tests and examples use local sockets or in-memory data.
@@ -40,7 +46,7 @@ cargo deny --locked check
 cargo deny --config deny.toml --manifest-path fuzz/Cargo.toml --locked check
 ```
 
-On 2026-12-12 cargo-audit scanned 169 primary and 163 fuzz lockfile dependencies against 1,641 advisories with no reported vulnerability. The two cargo-deny checks passed for advisories, bans, licenses and sources. The all-target graph includes two major versions of the procedural macro parser syn. The LLVM fuzz exception is unused in the main graph. These warnings remain visible. The native host duplicate check was empty. [Design](../PORTING.md) and [rights](licenses.md) describe the provider and license decisions.
+On 2026-12-12 cargo-audit scanned 169 primary and 163 fuzz lockfile dependencies against 1,641 advisories with no reported vulnerability. The two cargo-deny checks passed for advisories, bans, licenses and sources. The all-target graph includes two major versions of the procedural macro parser syn. The LLVM fuzz exception is unused in the main graph. These warnings remain visible. The native host duplicate check was empty. Feature inspection found AWS-LC and no active OpenSSL or ring dependency in the native graph. [Design](../PORTING.md) and [rights](licenses.md) describe the provider and license decisions.
 
 ## Optional sandbox readback
 

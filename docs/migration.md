@@ -19,7 +19,7 @@ Start with [the local order](../examples/qr.rs) and [the in-memory payment](../e
 
 ## Guard against accidental capture
 
-When importing JSON, use snake_case API field names. Payment, advanced payment and order creation reject unknown top-level keys. Updates reject unknown fields as well. Omitting `capture` leaves the provider default in effect. Send `false` explicitly when reserving funds without capture. Null capture flags are invalid.
+When importing JSON, use snake_case API field names. Payment, advanced payment and order creation reject unknown top-level keys. Patch structs using `Field` also reject unknown top-level fields. Omitting `capture` leaves the provider default in effect. Send `false` explicitly when reserving funds without capture. Null capture flags are invalid.
 
 For a partial payment capture, prefer `capture_amount`. An update with `capture: true` requires a positive transaction amount. For full capture call `payment().capture(&id, None, &key)` or `advanced_payment().capture(&id, &key)`. Advanced payment updates cannot initiate capture. Older Point payment intents express `amount` in integer minor units, so ARS 15.00 is 1500. Do not pass the Orders decimal string to that endpoint.
 
