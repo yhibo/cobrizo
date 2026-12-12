@@ -5,7 +5,7 @@ The first local QR checkpoint is `a9f5c379b92d189f3f000b03b417b430654bd735` in t
 ```toml
 [dependencies]
 cifra-sur = { path = "../mercadopago-rs" }
-tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util"] }
 ```
 
 1. In the SDK checkout run `cargo run --locked --example qr` and `cargo test --locked --test qr --test webhook`. They use synthetic data. The example makes a create and an authenticated read on loopback.

@@ -1,0 +1,67 @@
+# QR Orders in Argentina
+
+Use `client.qr()` from `cifra_sur`. This module targets Argentina (MLA, ARG, ARS). It uses the current [QR Orders guide](https://www.mercadopago.com.ar/developers/es/docs/qr-code/payment-processing) and [store and register guide](https://www.mercadopago.com.ar/developers/es/docs/qr-code/create-store-and-pos). Its examples and HTTP tests run on loopback with synthetic data. They establish local serialization and decoding only.
+
+```sh
+cargo run --example qr
+cargo test --test qr
+```
+
+The [example](../examples/qr.rs) creates a hybrid order, retrieves it and confirms that it still awaits payment. It never takes credentials or contacts Mercado Pago.
+
+## Choose the right identifiers
+
+1. Create the store for the test seller's `user_id`. Supply a unique alphanumeric store `external_id` of up to 60 characters. Keep address details and coordinates accurate in the intended environment. The service uses them for location and tax handling. The SDK checks coordinate ranges and allows up to four intervals per weekday.
+2. Assign the register to that store using `StoreRef::Id(store.id)` or `StoreRef::External(...)`. Use `OperatingMode::Pdv` for attended integrated sales. Give each register a unique alphanumeric `external_id` of up to 40 characters. POS v2 can omit this field, but QR Orders needs it. Supply one stored key of 1–64 characters per register mutation.
+3. Use the **register's external ID** in `CreateOrder::new`. Use the **provider's register ID** for updates, reads and deletion. Create a unique external order reference of 1–64 ASCII letters, digits, hyphens or underscores. Keep personal information out of all references and descriptions.
+4. Store the external reference, intended seller, application, register, item prices, allowed discounts, currency, order key and request before sending. On success, persist the provider order ID and payment transaction ID. A partial refund takes the payment ID, separate from the order ID and any payment reference ID.
+
+| QR mode | Display to the buyer |
+|---|---|
+| `Mode::Static` | The register's reusable `qr_response.qr_code` or supplied image. |
+| `Mode::Dynamic` | The exact payload from `order.qr_data()`, specific to this order. |
+| `Mode::Hybrid` | Either code for one payment. Both refer to the same order. |
+
+An isolated cURL example spells the hybrid value `hibrid`. The [endpoint reference](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/create-order/post) and product field table agree on `hybrid`, which the client sends. Keep payloads, images and URLs out of logs.
+
+The [register reference](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/pos/create-pos/post) also lists `Standalone` for nonintegrated use and two merchant-enabled modes. `Unattended` requires provider enablement in Argentina or Uruguay. `SelfService` is restricted to enabled Argentine fuel stations with category 473000. Both require an HTTPS callback. The SDK only configures these registers. It does not host a callback or establish a merchant's eligibility.
+
+## Validate the sale
+
+`CreateOrder::new` computes the total from one to ten items and emits a single payment of that same amount. Input prices accept whole pesos or exactly two decimals. The SDK checks multiplication and addition in integer cents and writes a two-decimal total as a JSON string. The account determines currency. Optional expiration is a whole-second duration between 30 seconds and 3,600 hours. The provider documents a 15-minute default.
+
+The [create reference](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/create-order/post) marks items required and prohibits combining item categories with explicit order discounts, even though one sample combines them. The SDK follows the field definitions. A payment method can receive one discounted total. Check that an applied discount was offered for the method used, and compare the resulting `paid_amount` with the intended price. An OAuth marketplace fee requires a correctly authorized integration.
+
+A scan, a `created` response and a notification are insufficient to release goods. Follow [signature verification and reconciliation](notifications.md). Retrieve an expected order using its original stored ID, even if delivery fails. Confirm the account, application, QR product, reference, register, currency, amount, payment ID, status, detail and refund records from that authenticated read. Hold for reconciliation if a required field is missing, unexpected or inconsistent.
+
+The [QR state table](https://www.mercadopago.com.ar/developers/es/docs/qr-code/resources/status-order-transaction) distinguishes an order with `processed/processed` and a payment with `processed/accredited` from a partially refunded order that can still report `processed`. Inspect the payment and refunds individually. Unknown values are preserved for the caller. Neither a missing array in a write response nor a nonterminal refund authorizes a new operation.
+
+## Recovery and limits
+
+- Every call makes one attempt. Preserve the same key and identical request when retrying the same intent. Use a different key for a genuinely different operation. Orders accept keys up to 128 characters. The create reference documents conflicts for different payloads within 24 hours. This does not establish a safe replay guarantee after 24 hours. Investigate a conflict, wait on a lock and honor throttling.
+- After a lost response, timeout, cancellation or server error, reconcile before issuing another write. For store creation the API documents no key. Search by the unique external ID and check the owner before deciding whether another attempt is justified. For a missing order ID, recover it through the seller's supported order lookup or manual reconciliation. Never assume that the original write failed.
+- Cancel only in `created`. The [product guide](https://www.mercadopago.com.ar/developers/es/docs/qr-code/payment-processing) limits direct retrieval to orders under three months old and refunds to 180 days from payment. Keep reconciliation records for the longer interval.
+- The [refund endpoint](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/refund-order/post) requires a processed order. `Refund::Full` sends no body. `Refund::Partial` always sends one transaction ID and a positive exact amount. Verify the outstanding balance and previous refunds separately before requesting it. Confirm the refund's own ID, amount and state afterwards.
+
+## Local evidence by operation
+
+The [Argentina OpenAPI snapshot](https://github.com/mercadopago/openapi/blob/4bf7b8751434d29f5a1d9a2dfe498c69ce50d3cb/by-site/MLA/spec3.yaml) includes older unversioned POS operations. The product guide and [current POS reference](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/pos/update-pos/patch) specify v2 and PATCH. Store and register management are additional operations beyond the pinned Node clients. This module excludes legacy Instore order APIs and Point status simulation.
+
+| Method on `client.qr()` | HTTP contract | Test in [tests/qr.rs](../tests/qr.rs) |
+|---|---|---|
+| `create` | [POST /v1/orders](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/create-order/post) | `qr_create_modes_and_single_payment` |
+| `get` | [GET /v1/orders/{id}](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/get-order/get) | `qr_get_reconciliation_fields`, `qr_get_authenticates_and_preserves_unknown_states` |
+| `cancel` | [POST /v1/orders/{id}/cancel](https://www.mercadopago.com.ar/developers/es/docs/qr-code/payment-processing) | `qr_cancel_is_bodyless_and_surfaces_conflicts` |
+| `refund` | [POST /v1/orders/{id}/refund](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/refund-order/post) | `qr_full_refund_omits_body`, `qr_partial_refund_targets_one_payment` |
+| `create_store` | [POST /users/{user_id}/stores](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/stores/create-store/post) | `qr_store_creation_and_lookup` |
+| `get_store` | [GET /stores/{id}](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/stores/get-store/get) | `qr_store_creation_and_lookup` |
+| `search_stores` | [GET /users/{user_id}/stores/search](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/stores/search-store/get) | `qr_store_reference_accepts_published_search_wrapper_and_both_dates` |
+| `update_store` | [PUT /users/{user_id}/stores/{id}](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/stores/update-store/put) | `qr_store_update_and_delete` |
+| `delete_store` | [DELETE /users/{user_id}/stores/{id}](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/stores/delete-store/delete) | `qr_store_update_and_delete` |
+| `create_register` | [POST /v2/pos](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/pos/create-pos/post) | `qr_register_creation_and_lookup` |
+| `get_register` | [GET /v2/pos/{pos_id}](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/pos/get-pos/get) | `qr_register_creation_and_lookup` |
+| `search_registers` | [GET /v2/pos](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/pos/search-pos/get) | `qr_register_store_filter_and_mode_constraints` |
+| `update_register` | [PATCH /v2/pos/{pos_id}](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/pos/update-pos/patch) | `qr_register_update_and_delete` |
+| `delete_register` | [DELETE /v2/pos/{pos_id}](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/pos/delete-pos/delete) | `qr_register_update_and_delete` |
+
+Store search accepts a single result object and the reference's one-element array. If both date names are present, `Store::created_at()` prefers `date_created` and preserves `date_creation` separately. POS search uses `data` and accepts page sizes from 1 through 30. A repeated POS deletion can return HTTP 200 with an empty body after the first 204.

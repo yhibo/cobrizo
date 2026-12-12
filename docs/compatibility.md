@@ -1,0 +1,33 @@
+# Product and country compatibility
+
+This is a **documentation matrix**. No row certifies any account, product, hardware or live payment. Confirm seller country, application permissions, payment method availability and the current local API contract before integration.
+
+## Country evidence
+
+The [pinned site schemas](https://github.com/mercadopago/openapi/tree/4bf7b8751434d29f5a1d9a2dfe498c69ce50d3cb/by-site) describe supported currencies. The [tag metadata](https://github.com/mercadopago/openapi/blob/4bf7b8751434d29f5a1d9a2dfe498c69ce50d3cb/by-site/MLA/spec3.yaml#L41-L123) gives site lists for QR Orders and Terminals. The table also checks each site's public product guides. “Tag only” means that the standard country guide path returned 404 at review. “Unconfirmed” means neither source established the product there. These observations do not prove unavailability.
+
+| Site | Local currency | QR purchase orders | Point | Subscriptions |
+|---|---|---|---|---|
+| Argentina · MLA | ARS | [Guide](https://www.mercadopago.com.ar/developers/es/docs/qr-code/payment-processing.md) and tag | [Guide](https://www.mercadopago.com.ar/developers/es/docs/mp-point/payment-processing.md) and tag | [Guide](https://www.mercadopago.com.ar/developers/es/docs/subscriptions/overview) |
+| Brazil · MLB | BRL | [Guide](https://www.mercadopago.com.br/developers/pt/docs/qr-code/payment-processing.md) and tag | [Guide](https://www.mercadopago.com.br/developers/pt/docs/mp-point/payment-processing.md) and tag | [Guide](https://www.mercadopago.com.br/developers/pt/docs/subscriptions/overview) |
+| Chile · MLC | CLP | [Guide](https://www.mercadopago.cl/developers/es/docs/qr-code/payment-processing.md) and tag | [Guide](https://www.mercadopago.cl/developers/es/docs/mp-point/payment-processing.md) and tag | [Guide](https://www.mercadopago.cl/developers/es/docs/subscriptions/overview) |
+| Colombia · MCO | COP | Tag only | Unconfirmed | [Guide](https://www.mercadopago.com.co/developers/es/docs/subscriptions/overview) |
+| Mexico · MLM | MXN | [Separate cash-out guide](https://www.mercadopago.com.mx/developers/es/docs/qr-code-ca/payment-processing.md), purchases unconfirmed | [Guide](https://www.mercadopago.com.mx/developers/es/docs/mp-point/payment-processing.md) and tag | [Guide](https://www.mercadopago.com.mx/developers/es/docs/subscriptions/overview) |
+| Peru · MPE | PEN | Tag only | Unconfirmed | [Guide](https://www.mercadopago.com.pe/developers/es/docs/subscriptions/overview) |
+| Uruguay · MLU | UYU | [Guide](https://www.mercadopago.com.uy/developers/es/docs/qr-code/payment-processing.md) and tag | [Guide only](https://www.mercadopago.com.uy/developers/es/docs/mp-point/payment-processing.md) | [Guide](https://www.mercadopago.com.uy/developers/es/docs/subscriptions/overview) |
+
+For reproducibility, inspect `info.description` and `tags[].x-mp-sites` in each site file. Compare each country's developer domain at `/developers/{language}/docs/` with `qr-code/payment-processing.md`, `mp-point/payment-processing.md`, `mp-point/integration-test.md` and `subscriptions/overview.md`. The locale is Portuguese for Brazil and Spanish elsewhere. The [upstream README](https://github.com/mercadopago/openapi/blob/4bf7b8751434d29f5a1d9a2dfe498c69ce50d3cb/README.md) disagrees with its schema tags about QR, terminal and subscription sites. The general Orders path also serves several products. Mere route presence cannot establish QR or Point access. See [upstream inventory](upstream.md) for method-level evidence.
+
+## Wire constraints
+
+- The specialized QR builder targets **Argentina**. Static, dynamic and hybrid presentations all refer to one order. The local guide uses decimal strings with zero or two fractional digits. The builder computes exact totals to cents. Brazil and Uruguay also document those scales, but their payment rules and eligibility require separate verification.
+- Chile's [QR contract](https://www.mercadopago.cl/developers/es/docs/qr-code/payment-processing.md) requires integer CLP, including for amounts carried in strings. Do not reuse an ARS total ending in `.00`. Other site descriptions allow decimals, subject to product-specific rules. Currency code syntax alone cannot enforce site or product restrictions.
+- Prefer Orders for new online integrations where available. The [catalog](https://www.mercadopago.com.ar/developers/es/reference) also lists the legacy Payments API. Use exact JSON numbers for its numeric fields. Ask the seller's API for supported payment methods, installments and identification types. A list from another site cannot establish eligibility.
+- Existing Point payment-intent operations are for migration support. Follow the [Point Orders migration guide](https://www.mercadopago.com.ar/developers/es/docs/mp-point/resources/migrate-payment-intent-to-orders) for new work. Older in-store QR routes are deprecated in the [schema](https://github.com/mercadopago/openapi/blob/4bf7b8751434d29f5a1d9a2dfe498c69ce50d3cb/spec3.yaml). Avoid retrying writes against alternate paths.
+- Advanced payments, disbursements, partner fields and marketplace flows can have additional contractual or permission requirements. Confirm access separately. A successful local fixture does not grant access.
+
+## Point status simulation
+
+The [Point API reference](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/point/orders/simulate-order/post) documents `POST /v1/orders/{order_id}/events` for a **Point order created with test credentials**. A value of `qr` for `payment_method_type` describes a simulated method on Point. It gives no authority to use this endpoint on a standalone QR order.
+
+The expected HTTP response is 204 without a body. Allow up to ten seconds for a transition, or forty for `action_required` in PDV mode. The [test guide](https://www.mercadopago.com.ar/developers/es/docs/mp-point/integration-test) describes Webhooks and a follow-up order read. The reference rules out terminal interaction. Neither simulated notifications nor the HTTP acknowledgement establish actual payment. Use the [QR test buyer flow](https://www.mercadopago.com.ar/developers/es/docs/qr-code/test-integration) separately. For signing limits and delivery evidence see [notifications](notifications.md).
