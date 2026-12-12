@@ -1,4 +1,4 @@
-use cifra_sur::Client;
+use cobrizo::Client;
 use std::{collections::HashMap, net::TcpListener};
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},

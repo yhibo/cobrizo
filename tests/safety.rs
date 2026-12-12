@@ -1,5 +1,5 @@
 mod common;
-use cifra_sur::{
+use cobrizo::{
     Client, Error, Failure, Id, IdempotencyKey, Options,
     order::{Events, Refund},
 };
@@ -62,7 +62,7 @@ async fn partial_refunds_cannot_fall_back_to_full() {
     c.order().refund_total(&id(), &key()).await.unwrap();
     assert!(rx.await.unwrap().body.is_empty());
     for data in ["{}", r#"{"amount":null}"#, r#"{"value":10}"#] {
-        assert!(serde_json::from_str::<cifra_sur::payment_refund::Create>(data).is_err());
+        assert!(serde_json::from_str::<cobrizo::payment_refund::Create>(data).is_err());
     }
 }
 #[tokio::test]
@@ -209,12 +209,12 @@ async fn search_all_advances_by_actual_count_without_prefetch() {
 }
 #[test]
 fn subscription_and_fractional_fee_shapes() {
-    let sub:cifra_sur::pre_approval::PreApprovalResponse=serde_json::from_str(r#"{"id":"sub","auto_recurring":{"free_trial":{"frequency":1,"frequency_type":"months"}},"first_invoice_offset":7,"payment_method_id":"account_money","summarized":{"quotas":6,"last_charged_amount":100}}"#).unwrap();
+    let sub:cobrizo::pre_approval::PreApprovalResponse=serde_json::from_str(r#"{"id":"sub","auto_recurring":{"free_trial":{"frequency":1,"frequency_type":"months"}},"first_invoice_offset":7,"payment_method_id":"account_money","summarized":{"quotas":6,"last_charged_amount":100}}"#).unwrap();
     assert_eq!(
         sub.auto_recurring.unwrap().free_trial.unwrap().frequency,
         Some(1)
     );
-    let fees: cifra_sur::payment::Amounts =
+    let fees: cobrizo::payment::Amounts =
         serde_json::from_str(r#"{"original":1.23,"refunded":0.17}"#).unwrap();
     assert_eq!(fees.refunded.unwrap().as_str(), "0.17");
 }
@@ -240,7 +240,7 @@ fn orders_decode_both_discount_forms_and_explicit_split_targets() {
     ] {
         let raw =
             format!(r#"{{"id":"ORD1","transactions":{{"payments":[{{"discounts":{value}}}]}}}}"#);
-        let order: cifra_sur::order::OrderResponse = serde_json::from_str(&raw).unwrap();
+        let order: cobrizo::order::OrderResponse = serde_json::from_str(&raw).unwrap();
         assert_eq!(
             order.transactions.unwrap().payments.unwrap()[0]
                 .discounts
@@ -261,7 +261,7 @@ fn orders_decode_both_discount_forms_and_explicit_split_targets() {
 
 #[tokio::test]
 async fn bounded_read_retries_never_extend_to_writes() {
-    use cifra_sur::ReadRetry;
+    use cobrizo::ReadRetry;
     use std::sync::{Arc, Mutex};
     let (c, listener) = common::listener();
     let attempts = Arc::new(Mutex::new(Vec::new()));

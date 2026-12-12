@@ -1,7 +1,7 @@
 //! Explicitly opt-in, read-only checks of pre-existing, dedicated test resources.
 #![cfg(feature = "sandbox")]
 
-use cifra_sur::{Client, Id};
+use cobrizo::{Client, Id};
 
 fn required(name: &str) -> Result<String, &'static str> {
     std::env::var(name)

@@ -5,8 +5,8 @@
 //! reconcile with an authenticated read before deciding whether to retry.
 //!
 //! ```
-//! use cifra_sur::{Amount, NumberAmount};
-//! # fn main() -> Result<(), cifra_sur::Error> {
+//! use cobrizo::{Amount, NumberAmount};
+//! # fn main() -> Result<(), cobrizo::Error> {
 //! let order: Amount = "9007199254740993.10".parse()?;
 //! let payment = NumberAmount::from(order);
 //! assert_eq!(payment.as_str(), "9007199254740993.10");

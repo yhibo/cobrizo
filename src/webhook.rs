@@ -8,7 +8,7 @@
 //! caveats and the separate reconciliation procedure.
 //!
 //! ```
-//! use cifra_sur::webhook::{Delivery, VerificationError};
+//! use cobrizo::webhook::{Delivery, VerificationError};
 //! use std::time::Duration;
 //!
 //! fn matches_order(

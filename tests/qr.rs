@@ -2,11 +2,11 @@ mod common;
 
 use std::time::Duration;
 
-use cifra_sur::qr::{
+use cobrizo::qr::{
     CreateOrder, Discount, DiscountMethod, Hours, Item, Location, Mode, OperatingMode, Refund,
     RegisterRequest, RegisterSearch, RegisterUpdate, StoreRef, StoreRequest, StoreUpdate, Weekday,
 };
-use cifra_sur::{Amount, Error, Id, IdempotencyKey};
+use cobrizo::{Amount, Error, Id, IdempotencyKey};
 use common::{Request, mock};
 use serde_json::{Value, json};
 

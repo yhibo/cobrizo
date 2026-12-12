@@ -1,6 +1,6 @@
 //! SDK entry-point characterization against synthetic HTTP fixtures.
 mod common;
-use cifra_sur::{Id, IdempotencyKey};
+use cobrizo::{Id, IdempotencyKey};
 use serde_json::{Value, json};
 
 fn id() -> Id {
@@ -45,7 +45,7 @@ fn check(r: common::Request, method: &str, path: &str, body: Value) {
 
 #[tokio::test]
 async fn card_token_create() {
-    let input: cifra_sur::card_token::Create =
+    let input: cobrizo::card_token::Create =
         serde_json::from_value(json!({"card_id": "fixture"})).unwrap();
     let (client, rx) = common::mock(200, r#"{"id":"77","status":"future_state"}"#);
     let result = client.card_token().create(&input, &key()).await.unwrap();
@@ -73,7 +73,7 @@ async fn card_token_get() {
 
 #[tokio::test]
 async fn customer_card_create() {
-    let input: cifra_sur::customer_card::Create =
+    let input: cobrizo::customer_card::Create =
         serde_json::from_value(json!({"token": "opaque"})).unwrap();
     let (client, rx) = common::mock(200, r#"{"id":"77","status":"future_state"}"#);
     let result = client
@@ -122,7 +122,7 @@ async fn customer_card_remove() {
 
 #[tokio::test]
 async fn customer_card_update() {
-    let input: cifra_sur::customer_card::Update =
+    let input: cobrizo::customer_card::Update =
         serde_json::from_value(json!({"expiration_year": 2032})).unwrap();
     let (client, rx) = common::mock(200, r#"{"id":"77","status":"future_state"}"#);
     let result = client
@@ -154,7 +154,7 @@ async fn customer_card_list() {
 
 #[tokio::test]
 async fn customer_create() {
-    let input: cifra_sur::customer::Create =
+    let input: cobrizo::customer::Create =
         serde_json::from_value(json!({"email": "buyer@example.invalid"})).unwrap();
     let (client, rx) = common::mock(200, r#"{"id":"77","status":"future_state"}"#);
     let result = client.customer().create(&input, &key()).await.unwrap();
@@ -195,7 +195,7 @@ async fn customer_remove() {
 
 #[tokio::test]
 async fn customer_update() {
-    let input: cifra_sur::customer::Update =
+    let input: cobrizo::customer::Update =
         serde_json::from_value(json!({"first_name": null})).unwrap();
     let (client, rx) = common::mock(200, r#"{"id":"77","status":"future_state"}"#);
     let result = client
@@ -214,7 +214,7 @@ async fn customer_update() {
 
 #[tokio::test]
 async fn customer_search() {
-    let input: cifra_sur::customer::Search =
+    let input: cobrizo::customer::Search =
         serde_json::from_value(json!({"offset": 1, "limit": 7})).unwrap();
     let (client, rx) = common::mock(
         200,
@@ -232,7 +232,7 @@ async fn customer_search() {
 
 #[tokio::test]
 async fn customer_create_card() {
-    let input: cifra_sur::customer::CreateCard =
+    let input: cobrizo::customer::CreateCard =
         serde_json::from_value(json!({"token": "opaque"})).unwrap();
     let (client, rx) = common::mock(200, r#"{"id":"77","status":"future_state"}"#);
     let result = client
@@ -294,7 +294,7 @@ async fn customer_list_cards() {
 
 #[tokio::test]
 async fn customer_search_all() {
-    let input: cifra_sur::customer::Search =
+    let input: cobrizo::customer::Search =
         serde_json::from_value(json!({"offset": 1, "limit": 7})).unwrap();
     let (client, rx) = common::mock(
         200,
@@ -312,7 +312,7 @@ async fn customer_search_all() {
 
 #[tokio::test]
 async fn advanced_payment_create() {
-    let input: cifra_sur::advanced_payment::Create =
+    let input: cobrizo::advanced_payment::Create =
         serde_json::from_value(json!({"description": "case"})).unwrap();
     let (client, rx) = common::mock(200, r#"{"id":"77","status":"future_state"}"#);
     let result = client
@@ -344,7 +344,7 @@ async fn advanced_payment_get() {
 
 #[tokio::test]
 async fn advanced_payment_search() {
-    let input: cifra_sur::advanced_payment::Search =
+    let input: cobrizo::advanced_payment::Search =
         serde_json::from_value(json!({"offset": 1, "limit": 7})).unwrap();
     let (client, rx) = common::mock(
         200,
@@ -362,7 +362,7 @@ async fn advanced_payment_search() {
 
 #[tokio::test]
 async fn advanced_payment_update() {
-    let input: cifra_sur::advanced_payment::Update =
+    let input: cobrizo::advanced_payment::Update =
         serde_json::from_value(json!({"status": "cancelled"})).unwrap();
     let (client, rx) = common::mock(200, r#"{"id":"77","status":"future_state"}"#);
     let result = client
@@ -445,7 +445,7 @@ async fn chargeback_get() {
 
 #[tokio::test]
 async fn chargeback_search() {
-    let input: cifra_sur::chargeback::Search =
+    let input: cobrizo::chargeback::Search =
         serde_json::from_value(json!({"offset": 1, "limit": 7})).unwrap();
     let (client, rx) = common::mock(
         200,
@@ -476,7 +476,7 @@ async fn disbursement_refund_list_all() {
 
 #[tokio::test]
 async fn disbursement_refund_create_all() {
-    let input: cifra_sur::disbursement_refund::CreateAll =
+    let input: cobrizo::disbursement_refund::CreateAll =
         serde_json::from_value(json!({"amount": 2.75})).unwrap();
     let (client, rx) = common::mock(200, r#"{"id":"77","status":"future_state"}"#);
     let result = client
@@ -495,7 +495,7 @@ async fn disbursement_refund_create_all() {
 
 #[tokio::test]
 async fn disbursement_refund_create() {
-    let input: cifra_sur::disbursement_refund::Create =
+    let input: cobrizo::disbursement_refund::Create =
         serde_json::from_value(json!({"amount": 2.75})).unwrap();
     let (client, rx) = common::mock(200, r#"{"id":"77","status":"future_state"}"#);
     let result = client
@@ -527,7 +527,7 @@ async fn invoice_get() {
 
 #[tokio::test]
 async fn invoice_search() {
-    let input: cifra_sur::invoice::Search =
+    let input: cobrizo::invoice::Search =
         serde_json::from_value(json!({"offset": 1, "limit": 7})).unwrap();
     let (client, rx) = common::mock(
         200,
@@ -571,7 +571,7 @@ async fn payment_refund_get() {
 
 #[tokio::test]
 async fn payment_refund_create() {
-    let input: cifra_sur::payment_refund::Create =
+    let input: cobrizo::payment_refund::Create =
         serde_json::from_value(json!({"amount": 3.55})).unwrap();
     let (client, rx) = common::mock(200, r#"{"id":"77","status":"future_state"}"#);
     let result = client
@@ -624,7 +624,7 @@ async fn payment_method_get() {
 
 #[tokio::test]
 async fn payment_search() {
-    let input: cifra_sur::payment::Search =
+    let input: cobrizo::payment::Search =
         serde_json::from_value(json!({"offset": 1, "limit": 7})).unwrap();
     let (client, rx) = common::mock(
         200,
@@ -672,7 +672,7 @@ async fn payment_capture() {
 
 #[tokio::test]
 async fn payment_create() {
-    let input: cifra_sur::payment::Create =
+    let input: cobrizo::payment::Create =
         serde_json::from_value(json!({"transaction_amount": 10.75, "description": "case"}))
             .unwrap();
     let (client, rx) = common::mock(200, r#"{"id":"77","status":"future_state"}"#);
@@ -696,7 +696,7 @@ async fn payment_get() {
 
 #[tokio::test]
 async fn payment_update() {
-    let input: cifra_sur::payment::Update =
+    let input: cobrizo::payment::Update =
         serde_json::from_value(json!({"description": null})).unwrap();
     let (client, rx) = common::mock(200, r#"{"id":"77","status":"future_state"}"#);
     let result = client
@@ -715,7 +715,7 @@ async fn payment_update() {
 
 #[tokio::test]
 async fn payment_search_all() {
-    let input: cifra_sur::payment::Search =
+    let input: cobrizo::payment::Search =
         serde_json::from_value(json!({"offset": 1, "limit": 7})).unwrap();
     let (client, rx) = common::mock(
         200,
@@ -733,7 +733,7 @@ async fn payment_search_all() {
 
 #[tokio::test]
 async fn pre_approval_create() {
-    let input: cifra_sur::pre_approval::Create =
+    let input: cobrizo::pre_approval::Create =
         serde_json::from_value(json!({"reason": "plan"})).unwrap();
     let (client, rx) = common::mock(200, r#"{"id":"77","status":"future_state"}"#);
     let result = client.pre_approval().create(&input, &key()).await.unwrap();
@@ -756,7 +756,7 @@ async fn pre_approval_get() {
 
 #[tokio::test]
 async fn pre_approval_search() {
-    let input: cifra_sur::pre_approval::Search =
+    let input: cobrizo::pre_approval::Search =
         serde_json::from_value(json!({"offset": 1, "limit": 7})).unwrap();
     let (client, rx) = common::mock(
         200,
@@ -774,7 +774,7 @@ async fn pre_approval_search() {
 
 #[tokio::test]
 async fn pre_approval_update() {
-    let input: cifra_sur::pre_approval::Update =
+    let input: cobrizo::pre_approval::Update =
         serde_json::from_value(json!({"status": "paused"})).unwrap();
     let (client, rx) = common::mock(200, r#"{"id":"77","status":"future_state"}"#);
     let result = client
@@ -793,7 +793,7 @@ async fn pre_approval_update() {
 
 #[tokio::test]
 async fn pre_approval_plan_create() {
-    let input: cifra_sur::pre_approval_plan::Create =
+    let input: cobrizo::pre_approval_plan::Create =
         serde_json::from_value(json!({"reason": "plan"})).unwrap();
     let (client, rx) = common::mock(200, r#"{"id":"77","status":"future_state"}"#);
     let result = client
@@ -825,7 +825,7 @@ async fn pre_approval_plan_get() {
 
 #[tokio::test]
 async fn pre_approval_plan_update() {
-    let input: cifra_sur::pre_approval_plan::Update =
+    let input: cobrizo::pre_approval_plan::Update =
         serde_json::from_value(json!({"status": "active"})).unwrap();
     let (client, rx) = common::mock(200, r#"{"id":"77","status":"future_state"}"#);
     let result = client
@@ -844,7 +844,7 @@ async fn pre_approval_plan_update() {
 
 #[tokio::test]
 async fn pre_approval_plan_search() {
-    let input: cifra_sur::pre_approval_plan::Search =
+    let input: cobrizo::pre_approval_plan::Search =
         serde_json::from_value(json!({"offset": 1, "limit": 7})).unwrap();
     let (client, rx) = common::mock(
         200,
@@ -862,7 +862,7 @@ async fn pre_approval_plan_search() {
 
 #[tokio::test]
 async fn point_create_payment_intent() {
-    let input: cifra_sur::point::CreatePaymentIntent =
+    let input: cobrizo::point::CreatePaymentIntent =
         serde_json::from_value(json!({"amount": 2500})).unwrap();
     let (client, rx) = common::mock(200, r#"{"id":"77","status":"future_state"}"#);
     let result = client
@@ -911,7 +911,7 @@ async fn point_cancel_payment_intent() {
 
 #[tokio::test]
 async fn point_get_payment_intent_list() {
-    let input: cifra_sur::point::IntentSearch =
+    let input: cobrizo::point::IntentSearch =
         serde_json::from_value(json!({"offset": 1, "limit": 7})).unwrap();
     let (client, rx) = common::mock(200, r#"{"events":[{"status":"OPEN"}]}"#);
     let result = client
@@ -947,7 +947,7 @@ async fn point_get_payment_intent_status() {
 
 #[tokio::test]
 async fn point_get_devices() {
-    let input: cifra_sur::point::DeviceSearch =
+    let input: cobrizo::point::DeviceSearch =
         serde_json::from_value(json!({"offset": 1, "limit": 7})).unwrap();
     let (client, rx) = common::mock(200, r#"{"devices":[{"id":"device"}]}"#);
     let result = client.point().get_devices(&input).await.unwrap();
@@ -962,7 +962,7 @@ async fn point_get_devices() {
 
 #[tokio::test]
 async fn point_change_device_operating_mode() {
-    let input: cifra_sur::point::ChangeDeviceOperatingMode =
+    let input: cobrizo::point::ChangeDeviceOperatingMode =
         serde_json::from_value(json!({"operating_mode": "PDV"})).unwrap();
     let (client, rx) = common::mock(200, r#"{"operating_mode":"PDV"}"#);
     let result = client
@@ -994,7 +994,7 @@ async fn preference_get() {
 
 #[tokio::test]
 async fn preference_create() {
-    let input: cifra_sur::preference::Create = serde_json::from_value(
+    let input: cobrizo::preference::Create = serde_json::from_value(
         json!({"items": [{"title": "test", "unit_price": 10.25, "quantity": 2}]}),
     )
     .unwrap();
@@ -1011,7 +1011,7 @@ async fn preference_create() {
 
 #[tokio::test]
 async fn preference_update() {
-    let input: cifra_sur::preference::Update =
+    let input: cobrizo::preference::Update =
         serde_json::from_value(json!({"external_reference": "test"})).unwrap();
     let (client, rx) = common::mock(200, r#"{"id":"77","status":"future_state"}"#);
     let result = client
@@ -1030,7 +1030,7 @@ async fn preference_update() {
 
 #[tokio::test]
 async fn preference_search() {
-    let input: cifra_sur::preference::Search =
+    let input: cobrizo::preference::Search =
         serde_json::from_value(json!({"offset": 1, "limit": 7})).unwrap();
     let (client, rx) = common::mock(200, r#"{"elements":[{"id":"77"}],"total":1}"#);
     let result = client.preference().search(&input).await.unwrap();
@@ -1045,7 +1045,7 @@ async fn preference_search() {
 
 #[tokio::test]
 async fn oauth_create() {
-    let input: cifra_sur::oauth::Create=serde_json::from_value(json!({"client_id": "1", "code": "synthetic", "redirect_uri": "https://example.invalid/cb", "client_secret": "opaque"})).unwrap();
+    let input: cobrizo::oauth::Create=serde_json::from_value(json!({"client_id": "1", "code": "synthetic", "redirect_uri": "https://example.invalid/cb", "client_secret": "opaque"})).unwrap();
     let (client, rx) = common::mock(200, r#"{"access_token":"opaque","live_mode":false}"#);
     let result = client.oauth().create(&input, &key()).await.unwrap();
     assert_eq!(result.access_token, "opaque");
@@ -1060,7 +1060,7 @@ async fn oauth_create() {
 
 #[tokio::test]
 async fn oauth_refresh() {
-    let input: cifra_sur::oauth::Refresh = serde_json::from_value(
+    let input: cobrizo::oauth::Refresh = serde_json::from_value(
         json!({"client_id": "1", "client_secret": "opaque", "refresh_token": "synthetic"}),
     )
     .unwrap();
@@ -1078,7 +1078,7 @@ async fn oauth_refresh() {
 
 #[tokio::test]
 async fn oauth_get_authorization_url() {
-    let request = cifra_sur::oauth::Authorization {
+    let request = cobrizo::oauth::Authorization {
         client_id: Some("123".into()),
         state: Some("a+b /".into()),
         redirect_uri: Some("https://example.invalid/cb".into()),
@@ -1103,7 +1103,7 @@ async fn oauth_get_authorization_url() {
 
 #[tokio::test]
 async fn merchant_order_create() {
-    let input: cifra_sur::merchant_order::Create =
+    let input: cobrizo::merchant_order::Create =
         serde_json::from_value(json!({"external_reference": "test"})).unwrap();
     let (client, rx) = common::mock(200, r#"{"id":"77","status":"future_state"}"#);
     let result = client
@@ -1135,7 +1135,7 @@ async fn merchant_order_get() {
 
 #[tokio::test]
 async fn merchant_order_update() {
-    let input: cifra_sur::merchant_order::Update =
+    let input: cobrizo::merchant_order::Update =
         serde_json::from_value(json!({"external_reference": "test"})).unwrap();
     let (client, rx) = common::mock(200, r#"{"id":"77","status":"future_state"}"#);
     let result = client
@@ -1154,7 +1154,7 @@ async fn merchant_order_update() {
 
 #[tokio::test]
 async fn merchant_order_search() {
-    let input: cifra_sur::merchant_order::Search =
+    let input: cobrizo::merchant_order::Search =
         serde_json::from_value(json!({"offset": 1, "limit": 7})).unwrap();
     let (client, rx) = common::mock(200, r#"{"elements":[{"id":"77"}],"total":1}"#);
     let result = client.merchant_order().search(&input).await.unwrap();
@@ -1177,7 +1177,7 @@ async fn user_get() {
 
 #[tokio::test]
 async fn order_create() {
-    let input: cifra_sur::order::Create=serde_json::from_value(json!({"type": "online", "total_amount": "1.25", "transactions": {"payments": [{"amount": "1.25"}]}})).unwrap();
+    let input: cobrizo::order::Create=serde_json::from_value(json!({"type": "online", "total_amount": "1.25", "transactions": {"payments": [{"amount": "1.25"}]}})).unwrap();
     let (client, rx) = common::mock(200, r#"{"id":"77","status":"future_state"}"#);
     let result = client.order().create(&input, &key()).await.unwrap();
     assert_eq!(result.id.as_str(), "77");
@@ -1225,7 +1225,7 @@ async fn order_capture() {
 
 #[tokio::test]
 async fn order_events() {
-    let input: cifra_sur::order::Events =
+    let input: cobrizo::order::Events =
         serde_json::from_value(json!({"status": "processed"})).unwrap();
     let (client, rx) = common::mock(204, r#""#);
     client.order().events(&id(), &input, &key()).await.unwrap();
@@ -1252,7 +1252,7 @@ async fn order_cancel() {
 
 #[tokio::test]
 async fn order_refund() {
-    let input: cifra_sur::order::Refund =
+    let input: cobrizo::order::Refund =
         serde_json::from_value(json!({"transactions": [{"id": "PAY", "amount": "3.25"}]})).unwrap();
     let (client, rx) = common::mock(200, r#"{"id":"77","status":"future_state"}"#);
     let result = client.order().refund(&id(), &input, &key()).await.unwrap();
@@ -1267,7 +1267,7 @@ async fn order_refund() {
 
 #[tokio::test]
 async fn order_search() {
-    let input: cifra_sur::order::Search =
+    let input: cobrizo::order::Search =
         serde_json::from_value(json!({"offset": 1, "limit": 7})).unwrap();
     let (client, rx) = common::mock(200, r#"{"data":[{"id":"77"}],"paging":{"total":"1"}}"#);
     let result = client.order().search(&input).await.unwrap();
@@ -1282,7 +1282,7 @@ async fn order_search() {
 
 #[tokio::test]
 async fn order_create_transaction() {
-    let input: cifra_sur::order::CreateTransaction =
+    let input: cobrizo::order::CreateTransaction =
         serde_json::from_value(json!({"payments": [{"amount": "30.00"}]})).unwrap();
     let (client, rx) = common::mock(200, r#"{"payments":[{"id":"77"}]}"#);
     let result = client
@@ -1301,7 +1301,7 @@ async fn order_create_transaction() {
 
 #[tokio::test]
 async fn order_update_transaction() {
-    let input: cifra_sur::order::UpdateTransaction =
+    let input: cobrizo::order::UpdateTransaction =
         serde_json::from_value(json!({"amount": "4.95"})).unwrap();
     let (client, rx) = common::mock(200, r#"{"payment_method":{"id":"visa"}}"#);
     let result = client

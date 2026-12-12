@@ -6,8 +6,8 @@
 //! settlement. Check the order and its transactions with [Qr::get].
 //!
 //! ```
-//! use cifra_sur::qr::{CreateOrder, Item, Mode};
-//! # fn main() -> Result<(), cifra_sur::Error> {
+//! use cobrizo::qr::{CreateOrder, Item, Mode};
+//! # fn main() -> Result<(), cobrizo::Error> {
 //! let item = Item::new("Sample", "12.25".parse()?, 2, "unit");
 //! let order = CreateOrder::new("sale_01", "POS01", Mode::Hybrid, vec![item])?;
 //! assert_eq!(order.total_amount().as_str(), "24.50");

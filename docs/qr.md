@@ -1,6 +1,6 @@
 # QR Orders in Argentina
 
-Use `client.qr()` from `cifra_sur`. This module targets Argentina (MLA, ARG, ARS). It uses the current [QR Orders guide](https://www.mercadopago.com.ar/developers/es/docs/qr-code/payment-processing) and [store and register guide](https://www.mercadopago.com.ar/developers/es/docs/qr-code/create-store-and-pos). Its examples and HTTP tests run on loopback with synthetic data. They establish local serialization and decoding only.
+Use `client.qr()` from `cobrizo`. This module targets Argentina (MLA, ARG, ARS). It uses the current [QR Orders guide](https://www.mercadopago.com.ar/developers/es/docs/qr-code/payment-processing) and [store and register guide](https://www.mercadopago.com.ar/developers/es/docs/qr-code/create-store-and-pos). Its examples and HTTP tests run on loopback with synthetic data. They establish local serialization and decoding only.
 
 ```sh
 cargo run --example qr

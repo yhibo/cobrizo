@@ -115,7 +115,7 @@ impl Client {
             .retry(reqwest::retry::never())
             .no_proxy()
             .connect_timeout(Duration::from_secs(10))
-            .user_agent(concat!("cifra-sur/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("cobrizo/", env!("CARGO_PKG_VERSION")))
             .build()
             .map_err(|_| Error::Configuration)?;
         let mut headers = HeaderMap::new();

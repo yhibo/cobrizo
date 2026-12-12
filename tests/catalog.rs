@@ -1,6 +1,6 @@
 mod common;
 
-use cifra_sur::{
+use cobrizo::{
     Error, Id, IdempotencyKey,
     installments::{Bin, Query},
     terminals::{List, Mode, Print, Setup},

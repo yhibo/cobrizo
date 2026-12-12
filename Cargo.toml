@@ -1,5 +1,5 @@
 [package]
-name = "cifra-sur"
+name = "cobrizo"
 version = "0.1.0"
 description = "Unofficial asynchronous Mercado Pago server SDK"
 edition = "2024"

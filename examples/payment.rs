@@ -1,5 +1,5 @@
 //! Serialize a payment and a partial refund entirely in memory.
-use cifra_sur::{NumberAmount, payment, payment_refund};
+use cobrizo::{NumberAmount, payment, payment_refund};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let amount: NumberAmount = "19.95".parse()?;

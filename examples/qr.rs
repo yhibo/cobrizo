@@ -1,7 +1,7 @@
 //! Exercise the real client against two local HTTP fixtures without account access.
 use std::{io, time::Duration};
 
-use cifra_sur::{
+use cobrizo::{
     Client, IdempotencyKey,
     qr::{CreateOrder, Item, Mode},
 };

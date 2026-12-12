@@ -4,8 +4,8 @@
 //! or account requires independent confirmation. Never pass a full card number.
 //!
 //! ```
-//! use cifra_sur::installments::Query;
-//! # fn main() -> Result<(), cifra_sur::Error> {
+//! use cobrizo::installments::Query;
+//! # fn main() -> Result<(), cobrizo::Error> {
 //! let mut query = Query::new("visa".parse()?, "25.50".parse()?);
 //! query.issuer_id = Some("7".parse()?);
 //! # Ok(())

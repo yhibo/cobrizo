@@ -1,6 +1,6 @@
 #![no_main]
 //! Exercise both API wire decoding and explicit conversions from plain text.
-use cifra_sur::{Amount, Id, NumberAmount};
+use cobrizo::{Amount, Id, NumberAmount};
 use libfuzzer_sys::fuzz_target;
 
 fn check_amount(amount: &Amount) {

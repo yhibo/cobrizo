@@ -1,6 +1,6 @@
 #![no_main]
 //! Raw JSON bodies and newline-delimited signature, request ID and query ID.
-use cifra_sur::webhook::{Delivery, Notification, VerificationError};
+use cobrizo::webhook::{Delivery, Notification, VerificationError};
 use libfuzzer_sys::fuzz_target;
 use std::time::{Duration, UNIX_EPOCH};
 
