@@ -24,6 +24,18 @@ The example starts a local HTTP simulator, creates a hybrid order for two items 
 
 A successful run prints `Local QR order is still awaiting payment.` The simulator returns `created` and never moves money. See the [integration checklist](docs/pos-integration.md) for the IDs and amounts to save before an order leaves your system.
 
+### Recover a lost reply and verify a refund
+
+```sh
+cargo run --locked --example qr_recovery
+cargo run --locked --example qr_refund
+```
+
+- [Lost reply](examples/qr_recovery.rs) drops the connection after the server receives the order. A lookup by reference and a direct read recover the pending order without sending another creation request.
+- [Partial refund](examples/qr_refund.rs) distinguishes two refunds of ARS 5.00 on the same payment. It waits for the new refund ID and the full history to agree, even when the first read is stale.
+
+Both examples use a local simulator and keep state in memory. See [recovery and limits](docs/qr.md#recovery-and-limits) before adapting them.
+
 ## Use the SDK in a Rust application
 
 The crate is unpublished. With your application next to this checkout, add the following dependencies to its `Cargo.toml`.

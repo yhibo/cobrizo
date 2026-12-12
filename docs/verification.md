@@ -40,10 +40,14 @@ cargo test --locked --all-features
 cargo +1.90.0 test --locked --all-features
 RUSTDOCFLAGS="-D warnings" cargo doc --locked --all-features --no-deps
 cargo run --locked --example qr
+cargo run --locked --example qr_recovery
+cargo run --locked --example qr_refund
 cargo run --locked --example payment
 cargo build --locked --release --examples
 cargo bench --locked --bench offline
 ```
+
+The [lost reply](../examples/qr_recovery.rs) and [partial refund](../examples/qr_refund.rs) examples are test targets in the [manifest](../Cargo.toml). The default suite exercises both main functions and their negative cases. Run just these checks with `cargo test --locked --example qr_recovery --example qr_refund`. The historical totals above predate these additions. With the eight example checks included, Rust 1.100.1 on aarch64-apple-darwin passed 213 tests by default and 218 with all features, with the external readback ignored. Both optimized binaries ran with only a system path in the environment. A clean checkout of the staged sources also passed both examples and their eight checks on Rust 1.90.0.
 
 The [bench](../benches/offline.rs) measures order construction and encoding, response parsing and HMAC verification in separate loops. It uses a counting system allocator and 10,000 iterations per fixture. Results include allocation counter overhead and exclude networking and provider latency. The [parser checks](fuzzing.md) completed 40,000 libFuzzer executions across amounts, identifiers and webhook handling.
 

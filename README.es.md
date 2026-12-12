@@ -24,6 +24,18 @@ El ejemplo inicia un simulador HTTP local, crea una orden híbrida por dos unida
 
 Si ves `Local QR order is still awaiting payment.`, la prueba salió bien y la orden sigue pendiente de pago. El simulador devuelve `created` y nunca mueve dinero. La [guía de integración](docs/pos-integration.md) detalla qué identificadores e importes guardar antes de enviar la orden.
 
+### Recuperá una orden y verificá una devolución
+
+```sh
+cargo run --locked --example qr_recovery
+cargo run --locked --example qr_refund
+```
+
+- [Respuesta perdida](examples/qr_recovery.rs) corta la conexión después de que el servidor recibe la orden. Una búsqueda por referencia y una consulta por ID recuperan la orden pendiente sin volver a crearla.
+- [Devolución parcial](examples/qr_refund.rs) distingue dos reintegros de ARS 5,00 sobre el mismo pago. Espera a que el ID de la nueva devolución coincida con el historial completo, aunque la primera consulta traiga datos desactualizados.
+
+Los dos ejemplos usan un simulador local y guardan el estado en memoria. Antes de adaptarlos, revisá la [guía de recuperación y sus límites](docs/qr.md#recovery-and-limits).
+
 ## Usá el SDK en una aplicación Rust
 
 El crate todavía no está publicado. Si tu aplicación y este repositorio están en carpetas hermanas, agregá estas dependencias al `Cargo.toml` de tu aplicación.

@@ -36,3 +36,11 @@ unsafe_code = "forbid"
 [[bench]]
 name = "offline"
 harness = false
+
+[[example]]
+name = "qr_recovery"
+test = true
+
+[[example]]
+name = "qr_refund"
+test = true
