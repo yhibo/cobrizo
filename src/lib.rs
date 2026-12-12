@@ -39,3 +39,4 @@ pub use client::{Client, Options};
 
 pub mod webhook;
 
+pub mod qr;
