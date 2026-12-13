@@ -1,6 +1,6 @@
 [English](checkout-pro.md) · **Español** · [README en español](../README.es.md) · [README](../README.md)
 
-# Creá una preferencia de Mercado Pago Checkout Pro en Rust
+# Checkout Pro de Mercado Pago en Rust con Preferencias y Orders
 
 Usá `client.preference().create(&request, &key).await?` para crear una preferencia por cada compra. Guardá el `id` que recibís junto con la venta. El frontend lo usa para abrir Checkout Pro. **La confirmación del pago es un paso aparte.**
 
@@ -49,3 +49,17 @@ El ejemplo usa `Client::loopback`. **`Client::new` apunta a la API compartida.**
 2. **Después de crear la preferencia**, pasale el ID que guardaste al [SDK del frontend](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/web-integration/add-frontend-sdk). Para volver a consultar la preferencia, usá `client.preference().get(&created.id).await?`.
 3. **Si perdés la respuesta**, usá [`search`](../src/preference.rs) con [`external_reference`](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/search-preferences/get) y el mismo vendedor. Revisá todas las páginas y consultá por ID cada posible coincidencia. Si quedan dudas, dejá la operación pendiente. Evitá repetir el POST a ciegas.
 4. **Antes de entregar la compra**, recordá que las [URLs de retorno](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/configure-back-urls) solo sirven para navegar. Verificá las [notificaciones de pago](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/payment-notifications) y [consultá el pago](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/get-payment/get) con `client.payment().get(&payment_id).await?`. Acá usá el **ID del pago**. Compará el vendedor, la referencia de la venta, la moneda y el importe. Comprobá la aprobación y las devoluciones. Dejá pendientes los casos sin resolver y [evitá procesar dos veces una notificación](notifications.md).
+
+## Abrí Checkout Pro con Orders
+
+Si tu aplicación usa [Checkout Pro con Orders](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/create-order), armá una `order::Create` con `kind` en `online`, `processing_mode` en `manual`, una referencia única de la venta y el total exacto en `Amount`. Verificá el título, la cantidad y el precio de cada producto. Sumá los importes en la moneda de la venta y controlá los desbordes. El [recorrido de prueba](../tests/hosted_checkout.rs) envía dos unidades de ARS 1.250,50 y comprueba un total de ARS 2.501,00.
+
+Guardá el ID de la orden con la venta original. Para abrir el checkout, usá la `checkout_url` que devuelve Mercado Pago. Mantené tanto la URL como el `client_token` fuera de los registros. En este ejemplo, al crear la orden el importe pagado todavía es cero. Cuando recibas un aviso, vinculá el ID verificado con la venta y consultá `client.order().get(&id).await?`. Contrastá la aplicación, el vendedor, la moneda, los totales, el pago y las posibles reversiones con los datos guardados.
+
+## Probá el servidor en ambos recorridos
+
+```sh
+cargo test --locked --test hosted_checkout
+```
+
+Las [pruebas](../tests/hosted_checkout.rs) usan un servidor local y notificaciones ficticias firmadas de forma independiente. El caso de Preferencias espera la aprobación del pago completo y consulta la orden comercial asociada. El de Orders vuelve a consultar la orden en línea original después de recibir un aviso firmado. Estas pruebas cubren el servidor. El recorrido en el navegador, la habilitación para operar y la entrega de avisos del proveedor requieren evidencia propia. Consultá la [matriz de verificación](flows.md).

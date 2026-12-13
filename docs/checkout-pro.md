@@ -1,6 +1,6 @@
 **English** · [Español](checkout-pro.es.md) · [README](../README.md) · [README en español](../README.es.md)
 
-# Create a Mercado Pago Checkout Pro preference in Rust
+# Mercado Pago Checkout Pro in Rust with Preferences and Orders
 
 Use `client.preference().create(&request, &key).await?` to create a preference for one checkout. Save the returned `id` with your sale. The frontend uses it to open Checkout Pro. **Payment confirmation is a separate step.**
 
@@ -49,3 +49,17 @@ The example uses `Client::loopback`. **`Client::new` targets the shared API.** B
 2. **After creation**, pass the saved preference ID to the [frontend SDK](https://www.mercadopago.com.ar/developers/en/docs/checkout-pro-preferences/web-integration/add-frontend-sdk). To read the preference again, use `client.preference().get(&created.id).await?`.
 3. **If the reply is lost**, use [`search`](../src/preference.rs) with [`external_reference`](https://www.mercadopago.com.ar/developers/en/reference/online-payments/checkout-pro-preferences/search-preferences/get) under the same seller. Check all pages and retrieve candidates by ID. Leave ambiguous results pending. Never repeat the POST blindly.
 4. **Before fulfillment**, treat [return URLs](https://www.mercadopago.com.ar/developers/en/docs/checkout-pro-preferences/configure-back-urls) as navigation only. Verify [payment notifications](https://www.mercadopago.com.ar/developers/en/docs/checkout-pro-preferences/payment-notifications) and [retrieve the payment](https://www.mercadopago.com.ar/developers/en/reference/online-payments/checkout-pro-preferences/get-payment/get) with `client.payment().get(&payment_id).await?`. Use the **payment ID** here. Match the seller, sale reference, currency and amount, then check approval and refunds. Keep unresolved cases pending and [deduplicate deliveries](notifications.md).
+
+## Open Checkout Pro with Orders
+
+If the application uses [Checkout Pro via Orders](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/create-order), create an `order::Create` with `kind` set to `online`, `processing_mode` set to `manual`, a unique sale reference and an exact `Amount` total. Check that each item has a title, quantity and price. Sum the line totals using checked arithmetic in the correct currency. The [hosted flow](../tests/hosted_checkout.rs) sends two items at ARS 1,250.50 and checks a total of ARS 2,501.00.
+
+Save the returned order ID and associate it with the original sale. Use the provider's `checkout_url` for the buyer. Keep the URL and `client_token` out of logs. A created order still has zero paid in this scenario. On an event, bind the verified resource ID to the sale and call `client.order().get(&id).await?`. Check the application, seller, currency, totals, payment and reversals against the stored sale.
+
+## Test the merchant side of both flows
+
+```sh
+cargo test --locked --test hosted_checkout
+```
+
+The [tests](../tests/hosted_checkout.rs) use a local server and independently signed synthetic deliveries. The Preferences path waits for a full approved payment and checks the associated Merchant Order. The Orders path retrieves the original online order after receiving a signed event. These checks cover server code. Browser interaction, production eligibility and provider delivery require separate evidence. See the [verification matrix](flows.md).

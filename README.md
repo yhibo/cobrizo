@@ -52,7 +52,7 @@ Cobrizo is not published on crates.io. To use a pinned Git revision, add this bl
 ```toml
 [dependencies.cobrizo]
 git = "https://github.com/yhibo/cobrizo"
-rev = "3471641f4bd6ffba765ced688f38215274b870d4"
+rev = "8f68eb6b62145ba4ac23226ddb0ea5bbb83f454f"
 ```
 
 To use a local checkout next to your application, use the following block **instead**. It includes Tokio for the simulator. If you chose Git, add only the Tokio section to run the async example.
@@ -108,14 +108,14 @@ For the full QR request cycle, copy [`examples/qr.rs`](examples/qr.rs) into `src
 |---|---|
 | Create Argentine QR orders and manage stores and registers | [Static, dynamic and hybrid QR](docs/qr.md) |
 | Create an online order with Checkout API | [Orders](docs/coverage.md#order) with `client.order()` and `Amount` |
-| Create a Checkout Pro preference | [Preferences guide](docs/checkout-pro.md) |
+| Open Checkout Pro via Preferences or Orders | [Integration and reconciliation](docs/checkout-pro.md) |
 | Use the Payments API and issue refunds | [Payment example](examples/payment.rs) and [operations](docs/coverage.md#payment) |
 | Work with customers, cards, subscriptions, OAuth or Point | [API map](docs/coverage.md) and [country support](docs/compatibility.md) |
 | Manage Point terminals or look up installment options | [Additional operations and availability limits](docs/extensions.md) |
 | Verify v1 webhook signatures and reconcile a delivery | [Notifications](docs/notifications.md) |
 | Migrate from another Rust SDK, Go or Node.js | [Migration guide](docs/migration.md) and [porting decisions](PORTING.md) |
 
-Use `Amount` for decimal strings on Orders and `NumberAmount` for numeric fields on Payments. Run `cargo run --locked --example payment` to check the exact JSON amounts for a payment and a partial refund in memory.
+Use `Amount` for decimal strings on Orders and `NumberAmount` for numeric fields on Payments. For ARS comparisons, `to_minor_units(2)` returns centavos or `None` on excess scale or overflow. Run `cargo run --locked --example payment` to check the exact JSON amounts for a payment and a partial refund in memory.
 
 Check local currency and product rules before constructing a request. Point event simulation applies only to Point test orders.
 
@@ -127,9 +127,25 @@ Check local currency and product rules before constructing a request. Point even
 
 Keep tokens, signatures, personal data and QR payloads out of logs. See [troubleshooting](docs/troubleshooting.md) and the [security policy](SECURITY.md).
 
-## What has been tested with Mercado Pago?
+## Verification by workflow
 
-The [API map](docs/coverage.md) covers 81 methods across 19 resources from the [Go SDK 1.17.0](docs/go.md) and separately tracks the [Node.js 3.7.0 client](docs/node-coverage.md). [Argentine test seller checks](docs/argentina-tests.md) confirmed creation, retrieval and cancellation of static, dynamic and hybrid QR orders. Mobile buyer payments, notification delivery, signature availability and provider refunds remain unverified.
+The [API map](docs/coverage.md) covers 81 methods across 19 resources from the [Go SDK 1.17.0](docs/go.md) and separately tracks [Node.js 3.7.0 compatibility](docs/node-coverage.md). The [verification matrix](docs/flows.md) distinguishes local scenarios from responses observed at Mercado Pago.
+
+| Workflow | Evidence |
+|---|---|
+| [Checkout Pro](docs/checkout-pro.md) | Local HTTP checks for Preferences and Orders, a signed test event, a fresh payment lookup and Merchant Order reconciliation. A duplicate event fulfills the example sale once. |
+| [Checkout API and Payments](tests/checkout_flows.rs) | Local HTTP checks for creation, capture, uncertain responses, holds, rejection, pending cash vouchers and partial refunds. |
+| [Customers and subscriptions](tests/recurring_flows.rs) | Local HTTP checks for tokenized cards, plans, pause, resume, cancellation and the payment behind an installment. |
+| [Point, OAuth, partners and chargebacks](tests/platform_flows.rs) | Local HTTP checks for terminals, events, token refresh, advanced payments and seller-scoped reads. |
+| [Argentine QR and catalogs](docs/argentina-tests.md) | Mercado Pago test seller checks for stores, registers, static, dynamic and hybrid orders through cancellation, payment methods and an installment quote. |
+
+Repeat the Checkout cases without credentials.
+
+```sh
+cargo test --locked --test hosted_checkout --test checkout_flows --test checkout_compat
+```
+
+Hosted buyer purchases, mobile QR payments, webhook delivery and provider refunds still need external verification. The [optional readback](docs/verification.md#optional-checkout-readback) checks an existing test sale without creating another charge.
 
 ## Verify and contribute
 

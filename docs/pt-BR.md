@@ -20,6 +20,8 @@ cargo run --locked --example payment
 - **Webhooks**. O [exemplo de assinatura](../examples/webhook.rs) valida uma notificação sintética e rejeita uma alteração do identificador. Consulte o recurso na conta correta antes de considerar o pagamento aprovado.
 - **Pagamentos e reembolsos**. O [exemplo em memória](../examples/payment.rs) usa `NumberAmount` para números JSON. Para valores decimais enviados como texto na API de Orders, use `Amount`.
 
+Confira a [matriz de verificação](flows.md) para distinguir os fluxos locais de Checkout Pro com Preferências ou Orders, Checkout API, assinaturas e Point dos testes externos argentinos.
+
 ## O que foi verificado no Brasil?
 
 Os testes externos de QR documentados usaram uma [conta de teste da Argentina](argentina-tests.md). Eles não comprovam o funcionamento com uma conta brasileira. Consulte a [matriz por país e produto](compatibility.md) e a [documentação brasileira do Mercado Pago](https://www.mercadopago.com.br/developers/pt) antes de adaptar os exemplos a BRL ou Pix.

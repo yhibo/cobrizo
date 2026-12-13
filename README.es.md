@@ -52,7 +52,7 @@ Cobrizo todavía no está publicado en crates.io. Para usar una revisión fija d
 ```toml
 [dependencies.cobrizo]
 git = "https://github.com/yhibo/cobrizo"
-rev = "3471641f4bd6ffba765ced688f38215274b870d4"
+rev = "8f68eb6b62145ba4ac23226ddb0ea5bbb83f454f"
 ```
 
 Para trabajar con una copia local al lado de tu aplicación, usá **en su lugar** el siguiente bloque. Incluye Tokio para el simulador. Si elegiste Git, agregá sólo la sección de Tokio para ejecutar el ejemplo asíncrono.
@@ -108,14 +108,14 @@ Para probar el circuito QR completo, copiá [`examples/qr.rs`](examples/qr.rs) e
 |---|---|
 | Crear órdenes QR argentinas y administrar sucursales y cajas | [QR estático, dinámico e híbrido](docs/qr.md) |
 | Crear una orden en línea con Checkout API | [Orders](docs/coverage.md#order) con `client.order()` y `Amount` |
-| Crear una preferencia de Checkout Pro | [Guía de preferencias](docs/checkout-pro.es.md) |
+| Abrir Checkout Pro con Preferencias u Orders | [Integración y conciliación](docs/checkout-pro.es.md) |
 | Usar la API de pagos y hacer devoluciones | [Ejemplo de pago](examples/payment.rs) y [operaciones](docs/coverage.md#payment) |
 | Trabajar con clientes, tarjetas, suscripciones, OAuth o Point | [Mapa de la API](docs/coverage.md) y [disponibilidad por país](docs/compatibility.md) |
 | Administrar terminales Point o consultar cuotas | [Operaciones adicionales y límites de disponibilidad](docs/extensions.md) |
 | Verificar firmas v1 de webhooks y conciliar una notificación | [Notificaciones](docs/notifications.md) |
 | Migrar desde otro SDK de Rust, Go o Node.js | [Guía de migración](docs/migration.md) y [decisiones del port](PORTING.md) |
 
-Usá `Amount` para los decimales que Orders recibe como texto y `NumberAmount` para los campos numéricos de Payments. Ejecutá `cargo run --locked --example payment` para comprobar en memoria los importes exactos en el JSON de un pago y una devolución parcial.
+Usá `Amount` para los decimales que Orders recibe como texto y `NumberAmount` para los campos numéricos de Payments. Para comparar importes en ARS, `to_minor_units(2)` devuelve centavos o `None` si sobran decimales o hay desborde. Ejecutá `cargo run --locked --example payment` para comprobar en memoria los importes exactos en el JSON de un pago y una devolución parcial.
 
 Revisá las reglas de la moneda y del producto antes de armar la solicitud. La simulación de eventos de Point solo corresponde a órdenes de prueba de Point.
 
@@ -127,9 +127,25 @@ Revisá las reglas de la moneda y del producto antes de armar la solicitud. La s
 
 Evitá registrar tokens, firmas, datos personales y contenido de códigos QR. Consultá la [guía de problemas frecuentes](docs/troubleshooting.md) y la [política de seguridad](SECURITY.md).
 
-## ¿Qué se probó con Mercado Pago?
+## Qué verifica cada flujo
 
-El [mapa de la API](docs/coverage.md) cubre los 81 métodos de 19 recursos del [SDK de Go 1.17.0](docs/go.md) y documenta por separado el [cliente de Node.js 3.7.0](docs/node-coverage.md). Las [pruebas con un vendedor argentino de ensayo](docs/argentina-tests.md) confirmaron la creación, consulta y cancelación de órdenes QR estáticas, dinámicas e híbridas. Falta verificar el pago desde el celular, la entrega de notificaciones, la disponibilidad de su firma y la devolución con el proveedor.
+El [mapa de la API](docs/coverage.md) cubre los 81 métodos de 19 recursos del [SDK de Go 1.17.0](docs/go.md) y registra aparte la [compatibilidad con Node.js 3.7.0](docs/node-coverage.md). La [matriz de pruebas](docs/flows.md) separa los recorridos locales de las respuestas recibidas de Mercado Pago.
+
+| Flujo | Qué se comprobó |
+|---|---|
+| [Checkout Pro](docs/checkout-pro.es.md) | Por HTTP local, apertura con Preferencias y Orders, aviso firmado de prueba, consulta del pago y conciliación con la orden comercial. Una notificación repetida no duplica la entrega del ejemplo. |
+| [Checkout API y Payments](tests/checkout_flows.rs) | Por HTTP local, creación, captura, recuperación de respuestas inciertas, reservas, rechazos, cupones pendientes y devoluciones parciales. |
+| [Clientes y suscripciones](tests/recurring_flows.rs) | Por HTTP local, tarjetas tokenizadas, planes, pausa, reactivación, cancelación y consulta del pago asociado a una cuota. |
+| [Point, OAuth, socios y contracargos](tests/platform_flows.rs) | Por HTTP local, terminales, eventos, renovación de acceso, pagos avanzados y consultas por vendedor. |
+| [QR argentino y catálogos](docs/argentina-tests.md) | Con Mercado Pago en prueba, sucursales, cajas, órdenes estáticas, dinámicas e híbridas hasta la cancelación, consultas de medios de pago y cotización de cuotas. |
+
+Podés repetir los casos de Checkout sin credenciales.
+
+```sh
+cargo test --locked --test hosted_checkout --test checkout_flows --test checkout_compat
+```
+
+Las compras en el checkout alojado, el pago QR desde el celular, la entrega de webhooks y las devoluciones del proveedor siguen pendientes de verificación externa. La [consulta opcional](docs/verification.md#optional-checkout-readback) comprueba una venta de prueba existente sin emitir otro cobro.
 
 ## Verificá el código y colaborá
 

@@ -51,6 +51,6 @@ External writes were performed in a separately controlled test run. The reposito
 
 Use a separate order and a different Argentine test buyer for a mobile purchase. A successful scan alone cannot establish a payment. Verify the payment, any refunds and [notifications](notifications.md) independently. Point event simulation only applies to Point orders.
 
-## Untested product paths
+## Products without external results
 
-The remaining [operation matrix](coverage.md) has local coverage only unless listed above. Checkout, subscriptions, Point, OAuth, customer records, disputes, partner flows and terminal operations require their own appropriate test prerequisites. Never substitute a live credential, a personal payment instrument or a production notification setting.
+The [workflow matrix](flows.md) and [operation inventory](coverage.md) describe local evidence for methods outside the table above. The [Checkout readback](verification.md#optional-checkout-readback) can check known test resources independently. Checkout, subscriptions, Point, OAuth, customer records, disputes, partner flows and terminal operations require their own appropriate test prerequisites. Never substitute a live credential, a personal payment instrument or a production notification setting.

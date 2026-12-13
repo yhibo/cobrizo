@@ -1,6 +1,6 @@
 # Server API coverage
 
-[Go inventory](go.md) · [Go JSON](go.json) · [Go comparisons](go-differential.md) · [Node compatibility](node-coverage.md) · [Country limits](compatibility.md)
+[Workflow tests](flows.md) · [Go inventory](go.md) · [Go JSON](go.json) · [Go comparisons](go-differential.md) · [Node compatibility](node-coverage.md) · [Country limits](compatibility.md)
 
 The primary Go release has 81 methods across 19 packages. It includes four automatic search helpers, a local OAuth URL builder and a separate Point events interface. Several helpers share an HTTP operation. Method counts from Go and Node overlap and must not be added.
 
@@ -33,6 +33,8 @@ Each row below links a Rust module and the synthetic regression for its call sha
 |---|---|---|---|
 | `Get` | `get` | `GET /v1/chargebacks/{id}` | [`chargeback_get`](../tests/wire.rs) |
 | `Search` | `search` | `GET /v1/chargebacks/search` | [`chargeback_search`](../tests/wire.rs) |
+
+For Argentina, use `client.chargeback().for_seller(seller_id)?` for both [search](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-api/chargebacks/search-chargebacks/get) and [case detail](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-api/chargebacks/get-chargeback/get). This view sends the authenticated seller's `X-Caller-Id` only on these reads. Supply a trusted seller ID and a positive `payment_id` for search. Pagination defaults to 10 cases at offset zero. The unscoped methods retain the legacy SDK behavior without that header. [Loopback tests](../tests/platform_flows.rs) cover both variants, grouped payments and a forbidden read.
 
 ### [customer](../src/customer.rs)
 

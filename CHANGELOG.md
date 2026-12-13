@@ -2,6 +2,11 @@
 
 ## 0.1.0 · Unreleased
 
+- Added [multi-request tests](docs/flows.md) for hosted and API checkout, cash vouchers, subscriptions, customer cards, OAuth, Point, partners and chargebacks, plus an [opt-in readback](docs/verification.md#optional-checkout-readback) for existing test sales.
+- Added checked `to_minor_units` conversions for Orders and Payments and scoped `X-Caller-Id` to chargeback reads through `for_seller`.
+- Corrected Merchant Order search dates and cancellation spelling. Accepted provider variants of optional fields in checkout and recurring payment responses while keeping request validation strict.
+- **Search change**. Authorized payment searches now require an identifier and use a limit of 12 by default, with an allowed range of 1 through 15. See the [Go comparison](docs/go-differential.md).
+
 - Aligned the repository with the Cobrizo crate name. Added a [checkout migration guide](docs/migration.md#updating-an-existing-checkout), [Checkout Pro example](examples/checkout_pro.rs) and [webhook example](examples/webhook.rs).
 
 - Added offline examples for recovering a QR order after a lost response and reconciling partial refunds by ID against the full payment history.

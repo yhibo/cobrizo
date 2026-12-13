@@ -12,7 +12,7 @@ Usá [una revisión fija de Git o una ruta local](../README.es.md#instalación-c
 
 ## ¿En qué se diferencian Checkout Pro, Checkout API, Pagos y QR?
 
-- Para **Checkout Pro**, creá una preferencia con `client.preference()`. Guardá su ID y dejá que el comprador continúe en el checkout. [Probá una preferencia local](checkout-pro.es.md).
+- Para **Checkout Pro**, la API de la aplicación determina si creás una preferencia con `client.preference()` o una orden en línea manual con `client.order()`. Guardá el ID y [comprobá el pago después del checkout](checkout-pro.es.md).
 - Para **Checkout API con Orders**, usá `client.order()` e importes decimales en texto con `Amount`. Consultá las [operaciones de Orders](coverage.md#order) y la [guía del producto](https://www.mercadopago.com.ar/developers/es/docs/checkout-api-orders/overview).
 - Para la **API de pagos**, usá `client.payment()` e importes numéricos de tipo `NumberAmount`. El [ejemplo de pago](../examples/payment.rs) comprueba el JSON en memoria.
 - Para **cobros presenciales con QR en Argentina**, armá una `qr::CreateOrder` con el ID externo de la caja, los ítems y sus precios. Usá `client.qr()` para enviarla y consultarla. [Compará QR estático, dinámico e híbrido](qr.md).

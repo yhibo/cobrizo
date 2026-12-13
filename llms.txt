@@ -13,12 +13,14 @@
 ## Implementation
 
 - [API map](https://github.com/yhibo/cobrizo/blob/main/docs/coverage.md): Rust modules, methods, routes and matching contract tests.
-- [Checkout Pro](https://github.com/yhibo/cobrizo/blob/main/docs/checkout-pro.md): create and retrieve an ARS preference.
+- [Checkout Pro](https://github.com/yhibo/cobrizo/blob/main/docs/checkout-pro.md): open hosted checkout through Preferences or Orders and reconcile an ARS sale.
 - [Argentine QR](https://github.com/yhibo/cobrizo/blob/main/docs/qr.md): registers, orders, recovery and partial refunds.
 - [Webhooks](https://github.com/yhibo/cobrizo/blob/main/docs/notifications.md): signature coverage and resource reconciliation.
 - [Migration](https://github.com/yhibo/cobrizo/blob/main/docs/migration.md): moving from other Rust, Go and Node.js clients.
 
 ## Evidence and boundaries
+
+- [Workflow checks](https://github.com/yhibo/cobrizo/blob/main/docs/flows.md) separate local simulations from provider evidence for each product.
 
 - [Product and country matrix](https://github.com/yhibo/cobrizo/blob/main/docs/compatibility.md): documented differences across markets.
 - [External observations](https://github.com/yhibo/cobrizo/blob/main/docs/argentina-tests.md): what was tested with a test seller and what remains open.

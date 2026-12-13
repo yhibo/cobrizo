@@ -1,6 +1,6 @@
 # Verification record
 
-[Operation matrix](coverage.md) · [Go comparison](go-differential.md) · [Node comparison](differential.md) · [Open items](progress.md)
+[Verification by workflow](flows.md) · [Operation matrix](coverage.md) · [Go comparison](go-differential.md) · [Node comparison](differential.md) · [Open items](progress.md)
 
 ## What the evidence covers
 
@@ -8,7 +8,11 @@ The local fixtures exercise outgoing requests, response decoding, typed errors a
 
 The Go package ran 132 top-level tests. Its 22 integration cases were inventoried only. The secondary [Node package](upstream.md) ran 190 unit tests with 59 external cases excluded. Source case counts and Rust regression counts have different units. Aliases and helpers can exercise the same endpoint. See [Go mappings](go.json) and [Node mappings](node-coverage.json).
 
-The [CI workflow](../.github/workflows/ci.yml) is configured for Linux on 1.90.0 and stable, and macOS on stable. No hosted result is claimed. CI needs public dependencies, uses read-only repository permissions and skips the ignored readback even with all features enabled.
+The [CI workflow](../.github/workflows/ci.yml) is configured for Linux on 1.90.0 and stable, and macOS on stable. The [hosted run at 4007b0f](https://github.com/yhibo/cobrizo/actions/runs/49044155603) passed on all three targets before the expanded workflow tests. Check [Actions](https://github.com/yhibo/cobrizo/actions/workflows/ci.yml) for each subsequent revision. CI needs public dependencies, uses read-only repository permissions and skips the opt-in external readbacks even with all features enabled.
+
+At [`8f68eb6`](https://github.com/yhibo/cobrizo/commit/8f68eb6b62145ba4ac23226ddb0ea5bbb83f454f) on macOS, the default suite passed 258 tests. The all-features suite passed 265 including seven local sandbox safeguards and skipped two external reads. Both counts include six doctests and overlap. Formatting, strict Clippy, rustdoc with warnings denied and all six examples passed. See [workflow evidence](flows.md) and the separate [provider record](argentina-tests.md).
+
+### Earlier baseline
 
 At revision `8dc3904` on aarch64-apple-darwin, all three runs passed on 2026-12-12. The counts include four doctests. The `sandbox` feature adds five local safety cases and one ignored external readback. That [readback](#optional-sandbox-readback) also passed in a separate protected process. Neither the ordinary test run nor CI sends requests to Mercado Pago.
 
@@ -101,3 +105,25 @@ Run the synthetic checks with `cargo test --locked --features sandbox --test san
 The test accepts positive decimal seller, application and register IDs up to 20 digits, an alphanumeric order ID beginning with `ORD` and an external reference in the QR request format. These are conservative input checks for this test. The seller tag is an additional safeguard. A missing tag, mismatch or lookup failure ends the check. The [create-order error table](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/create-order/post) mentions production credentials under `401 invalid_credentials`, conflicting with the [QR testing guide](https://www.mercadopago.com.ar/developers/es/docs/qr-code/test-integration). Stop on authentication failure. Never substitute production credentials.
 
 A readback cannot prove QR signature delivery or the write lifecycle. Those require separately authorized isolated experiments. A Point simulation cannot substitute for a QR test.
+
+## Optional Checkout readback
+
+The [Checkout readback](../tests/sandbox/checkout.rs) is a separate, ignored test. It issues only GET requests and requires a pre-existing synthetic sale. Its [loopback checks](flows.md) run with the sandbox feature in CI. An ignored test is never evidence of a remote pass.
+
+1. Build the executable without secrets as in the [QR instructions](#optional-sandbox-readback). Check the exact application, product, API, seller and **Prueba** environment in [Mercado Pago Developers](https://www.mercadopago.com.ar/developers/es/docs/your-integrations/application-details) independently. Never substitute another product's application or a production credential.
+2. Use private process injection for the variables below, only on the compiled test executable. Do not pass credentials through Cargo, command arguments, logs, URLs or shared files.
+3. Give that executable the arguments `--ignored --exact checkout::isolated_checkout_readback`. Check that exactly one test ran. It stops if `CI` is present or the seller lookup does not return the expected MLA test user. Treat missing fields and mismatches as unresolved.
+
+| Variable | Expected input |
+|---|---|
+| `COBRIZO_TEST_CONTEXT` | `confirmed-dedicated-mla-checkout-test` |
+| `COBRIZO_TEST_PRODUCT` | `preference`, `order` or `payment` |
+| `COBRIZO_TEST_ACCESS_TOKEN`, `COBRIZO_TEST_SELLER` | Test access token and independently established test seller ID |
+| `COBRIZO_TEST_RESOURCE` | The preference ID, an online test order ID starting with `ORDTST`, or a numeric payment ID |
+| `COBRIZO_TEST_EXTERNAL_REFERENCE`, `COBRIZO_TEST_CENTS` | Unique sale reference and positive integer ARS centavos for the full sale |
+| `COBRIZO_TEST_APPLICATION` | Expected test application ID for `preference` and `order` |
+| `COBRIZO_TEST_STATUS` | Independently expected provider status for `order` or `payment` |
+
+The preference fixture must have priced ARS items and no shipping, discounts or other adjustments. The test checks the subtotal, any reported total, seller and application. It then requires one matching [search result](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/search-preferences/get) with site MLA and `live_mode: false`. The order check matches application, seller, site country, currency, amount, reference and status. A [direct payment lookup](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/get-payment/get) checks seller, `live_mode: false`, amount, currency, reference and status. It cannot independently bind the application ID. Select the correct application in the portal before using this mode.
+
+A successful readback of an expected pending, rejected or canceled state is still an unpaid sale. This check does not authorize fulfillment, validate a browser session or establish webhook delivery.

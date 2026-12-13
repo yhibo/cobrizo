@@ -12,7 +12,7 @@ Use the [pinned Git dependency or a local path](../README.md#install-with-cargo)
 
 ## How do Checkout Pro, Checkout API, Payments and QR differ?
 
-- For **Checkout Pro**, use `client.preference()` to create a preference. Save the preference ID and let the buyer proceed through checkout. [Try the local preference example](checkout-pro.md).
+- For **Checkout Pro**, use the API selected for the application. Create a preference with `client.preference()` or a manual online order with `client.order()`. Save its ID and [verify the payment after checkout](checkout-pro.md).
 - For **Checkout API with Orders**, use `client.order()` and decimal strings with `Amount`. See [the Orders operations](coverage.md#order) and the [product guide](https://www.mercadopago.com.ar/developers/en/docs/checkout-api-orders/overview).
 - For **Payments**, use `client.payment()` and the numeric `NumberAmount` type. The [payment example](../examples/payment.rs) checks serialization in memory.
 - For **in-person QR in Argentina**, create a `qr::CreateOrder` with the register's external ID and priced items. Use `client.qr()` to submit and read the order. [Compare static, dynamic and hybrid QR](qr.md).
