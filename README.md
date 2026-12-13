@@ -53,7 +53,7 @@ Cobrizo is not published on crates.io. To use a pinned Git revision, add this bl
 ```toml
 [dependencies.cobrizo]
 git = "https://github.com/yhibo/cobrizo"
-rev = "d433bcffbdb59895706f88dd12b056ebfa253d5e"
+rev = "7ed02517462855c004754f58fb8a5c5bdb704fce"
 ```
 
 To use a local checkout next to your application, use the following block **instead**. It includes Tokio for the simulator. If you chose Git, add only the Tokio section to run the async example.
@@ -134,7 +134,7 @@ The [API map](docs/coverage.md) covers 81 methods across 19 resources from the [
 
 | Workflow | Evidence |
 |---|---|
-| [Checkout Pro via Orders](docs/checkout-pro.md) | [Mercado Pago Argentina test environment](docs/argentina-tests.md#checkout-pro-via-orders) confirmed creation, search, retrieval and the hosted guest card form. The order was still in `created` on the last read. |
+| [Checkout Pro via Orders](docs/checkout-pro.md) | In [Mercado Pago Argentina’s test environment](docs/argentina-tests.md#checkout-pro-via-orders), we created, found and retrieved two orders. The first opened the guest card form. We canceled the second and verified `canceled` by ID. It still returned a checkout link. |
 | [Checkout Pro reconciliation](tests/hosted_checkout.rs) | Local tests cover Preferences and Orders, a signed test event, a fresh payment lookup, Merchant Order reconciliation, duplicate delivery and [uncertain cancellation](tests/hosted_cancel.rs). |
 | [Checkout API and Payments](tests/checkout_flows.rs) | Local HTTP checks for creation, capture, uncertain responses, holds, rejection, pending cash vouchers and partial refunds. |
 | [Customers and subscriptions](tests/recurring_flows.rs) | Local HTTP checks for tokenized cards, plans, pause, resume, cancellation and the payment behind an installment. |

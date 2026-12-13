@@ -53,7 +53,7 @@ Cobrizo todavía no está publicado en crates.io. Para usar una revisión fija d
 ```toml
 [dependencies.cobrizo]
 git = "https://github.com/yhibo/cobrizo"
-rev = "d433bcffbdb59895706f88dd12b056ebfa253d5e"
+rev = "7ed02517462855c004754f58fb8a5c5bdb704fce"
 ```
 
 Para trabajar con una copia local al lado de tu aplicación, usá **en su lugar** el siguiente bloque. Incluye Tokio para el simulador. Si elegiste Git, agregá sólo la sección de Tokio para ejecutar el ejemplo asíncrono.
@@ -134,7 +134,7 @@ El [mapa de la API](docs/coverage.md) cubre los 81 métodos de 19 recursos del [
 
 | Flujo | Qué se comprobó |
 |---|---|
-| [Checkout Pro con Orders](docs/checkout-pro.es.md) | En el [entorno de prueba de Mercado Pago Argentina](docs/argentina-tests.md#checkout-pro-via-orders) se verificaron la creación, la búsqueda, la consulta y la apertura del formulario de tarjeta como invitado. La última consulta devolvió `created`. |
+| [Checkout Pro con Orders](docs/checkout-pro.es.md) | En el [entorno de prueba de Mercado Pago Argentina](docs/argentina-tests.md#checkout-pro-via-orders) creamos, buscamos y consultamos dos órdenes. La primera abrió el formulario de tarjeta como invitado. Cancelamos la segunda y confirmamos `canceled` por ID. Todavía devolvía un enlace de pago. |
 | [Conciliación de Checkout Pro](tests/hosted_checkout.rs) | Las pruebas locales cubren Preferencias y Orders, un aviso firmado, la consulta del pago, la conciliación de la orden comercial, avisos duplicados y [cancelación con respuesta incierta](tests/hosted_cancel.rs). |
 | [Checkout API y Payments](tests/checkout_flows.rs) | Por HTTP local, creación, captura, recuperación de respuestas inciertas, reservas, rechazos, cupones pendientes y devoluciones parciales. |
 | [Clientes y suscripciones](tests/recurring_flows.rs) | Por HTTP local, tarjetas tokenizadas, planes, pausa, reactivación, cancelación y consulta del pago asociado a una cuota. |

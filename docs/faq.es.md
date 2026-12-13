@@ -41,4 +41,4 @@ Para pagos recurrentes usá [suscripciones](../src/pre_approval.rs) y [planes](.
 
 ## ¿Qué puedo probar sin una cuenta de Mercado Pago?
 
-Los [ejemplos](../README.es.md#ejemplos) y las pruebas predeterminadas usan datos ficticios. Las [verificaciones externas en Argentina](argentina-tests.md) confirmaron la creación, consulta, cancelación y vencimiento de órdenes QR. Con Checkout Pro vía Orders se llegó hasta el formulario de tarjeta como invitado. Falta verificar pagos del comprador, entrega de notificaciones, disponibilidad de su firma y devoluciones con el proveedor.
+Los [ejemplos](../README.es.md#ejemplos) y las pruebas predeterminadas usan datos ficticios. Las [verificaciones externas en Argentina](argentina-tests.md) confirmaron la creación, consulta, cancelación y vencimiento de órdenes QR. Con Checkout Pro vía Orders se llegó al formulario de tarjeta como invitado. Tras [cancelar otra orden](argentina-tests.md#cancellation-before-payment), la respuesta todavía incluía un enlace de pago. Revisá el estado antes de ofrecerlo. Falta verificar pagos del comprador, entrega de notificaciones, disponibilidad de su firma y devoluciones con el proveedor.

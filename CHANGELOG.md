@@ -2,6 +2,8 @@
 
 ## 0.1.0 · Unreleased
 
+- Verified a [two-line Checkout Pro cancellation](docs/argentina-tests.md#cancellation-before-payment) with a separate Argentine test cart. Added a local regression for a canceled order that still returns a checkout link.
+
 - Verified [Checkout Pro via Orders in Argentina](docs/argentina-tests.md#checkout-pro-via-orders) through the guest card form. Preserved unreported paid totals in the example and added local checks for search summaries, contradictory payment activity and cancellation after an uncertain response.
 
 - Added a runnable [Checkout Pro Orders example](examples/checkout_pro_orders.rs) and verified the separate Preferences redirect field `init_point` locally. Extended the optional readback to include expired orders, processing, failures, disputes and chargebacks.

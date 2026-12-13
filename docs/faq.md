@@ -41,4 +41,4 @@ Use [pre-approvals](../src/pre_approval.rs) and [subscription plans](../src/pre_
 
 ## What can I verify without a Mercado Pago account?
 
-All [examples](../README.md#examples) and the default tests use synthetic data. The [Argentine provider checks](argentina-tests.md) verified QR creation, lookup, cancellation and expiry. For Checkout Pro via Orders, the checks reached the hosted guest card form. Buyer payments, notification delivery, signature availability and provider refunds remain unverified.
+All [examples](../README.md#examples) and the default tests use synthetic data. The [Argentine provider checks](argentina-tests.md) verified QR creation, lookup, cancellation and expiry. For Checkout Pro via Orders, the first test reached the guest card form. A [separate cancellation](argentina-tests.md#cancellation-before-payment) left a checkout link in the response. Check the status before showing it. Buyer payments, notification delivery, signature availability and provider refunds remain unverified.

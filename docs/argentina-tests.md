@@ -56,7 +56,9 @@ Use a separate order and a different Argentine test buyer for a mobile purchase.
 
 ## Checkout Pro via Orders
 
-On December 12–13, 2026 (Argentina), a separate **Checkout Pro** application configured for **Orders** was checked in **Prueba**. The Rust client verified the expected seller, `MLA` and `test_user` before the requests. The sale had a nonpersonal reference and one line of two fictional items at ARS 1,250.50 each.
+On December 12–13, 2026 (Argentina), a separate **Checkout Pro** application configured for **Orders** was checked in **Prueba**. The Rust client verified the expected seller, `MLA` and `test_user` before the requests. Two independent test carts used different references and keys. Both totaled ARS 2,501.00. The first contained two fictional notebooks at ARS 1,250.50 each.
+
+### Guest card form
 
 | Step | Observed result |
 |---|---|
@@ -67,6 +69,20 @@ On December 12–13, 2026 (Argentina), a separate **Checkout Pro** application c
 
 The [local example](../examples/checkout_pro_orders.rs) distinguishes an unreported paid total from an explicit zero. It exercises a GET without a link. The [search regression](../tests/hosted_checkout.rs) also covers a direct GET with a link. Use the provider's full URL and reconcile against a saved order ID. Keep checkout links, tokens and buyer details out of logs.
 
+### Cancellation before payment
+
+On December 13, the seller and application were matched again. The notebook order was retrieved by its original ID and reference before a separate [cancellation test](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro/cancel-order/post). This second cart contained one pencil case at ARS 2,000.00 and two pencils at ARS 250.50 each.
+
+| Step | Observed result |
+|---|---|
+| Catalogs and installments | Three GETs returned 200. The identification type catalog included DNI, the payment method catalog included active Visa and a quote for ARS 1,000.00 returned matching plans. No card number, BIN or issuer was supplied. A quote does not demonstrate payment approval. |
+| Create and retrieve | POST returned 201 and GET returned 200. Both matched the seller, application, `online` type, `manual` mode, `created` status, Argentine country code, ARS total, reference and both lines. Each returned a hosted HTTPS URL bound to the order. Neither reported a paid total or status detail. Neither listed payments. |
+| Recover before cancellation | A search restricted to the time window and reference returned the same order ID. The result omitted country and checkout link from the SDK view. A direct GET confirmed both. |
+| Cancel | A fresh GET confirmed the expected cart with no payment activity reported. A single cancellation request with a separate key returned HTTP 200 with the same ID and `canceled`. A GET confirmed cancellation and both lines. A later search and direct reads agreed. |
+| Recheck the original | The notebook order still reported `created`, with the original line and no payments listed. Only the second cart was canceled. |
+
+**The canceled order still returned a checkout URL.** A later GET confirmed an HTTPS link bound to that order. We did not open it or compare the complete URLs between responses. The [local regression](../tests/hosted_cancel.rs) deliberately varies a secondary parameter and withholds the link once the order is canceled. Use the current order state to decide whether to offer checkout.
+
 ## Products without external results
 
-The [workflow matrix](flows.md) and [operation inventory](coverage.md) describe local evidence for methods outside the two tables above. The [Checkout readback](verification.md#optional-checkout-readback) can check known test resources independently. Checkout Pro via Preferences, Checkout API, subscriptions, Point, OAuth, customer records, disputes, partner flows and terminal operations require their own appropriate test prerequisites. Never substitute a live credential, a personal payment instrument or a production notification setting.
+The [workflow matrix](flows.md) and [operation inventory](coverage.md) describe local evidence for methods outside the tables above. The [Checkout readback](verification.md#optional-checkout-readback) can check known test resources independently. Checkout Pro via Preferences, Checkout API, subscriptions, Point, OAuth, customer records, disputes, partner flows and terminal operations require their own appropriate test prerequisites. Never substitute a live credential, a personal payment instrument or a production notification setting.

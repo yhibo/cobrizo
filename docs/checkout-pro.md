@@ -69,6 +69,8 @@ Expect `Verified a local Checkout Pro order in ARS. Status created. Paid total n
 
 Save the returned order ID and associate it with the original sale. Use the provider's `checkout_url` for the buyer. Keep the URL and `client_token` out of logs. Preserve all query parameters in the returned link. In our [Argentine test](argentina-tests.md#checkout-pro-via-orders), the order was `created` with no payment listed. The SDK read `total_paid_amount` as `None`. Keep that distinct from an explicit zero. A search result can omit both the country and the link. Check the full order by ID before proceeding. On an event, bind the verified resource ID to the sale and call `client.order().get(&id).await?`. Check the application, seller, currency, totals, payment and reversals against the stored sale.
 
+**Check the state before showing the payment link again.** In the [two-line cancellation test](argentina-tests.md#cancellation-before-payment), a GET returned `checkout_url` even after the order reached `canceled`. Stop offering the link on cancellation. If the current state or identity is uncertain, keep the sale pending for reconciliation.
+
 ### Cancel an unpaid order
 
 For a [cancellation](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro/cancel-order/post), check the current order, sale reference, seller, application, exact amounts and payment activity first. Only proceed for an eligible unpaid order in `created` or `action_required`. Store a distinct key and call `client.order().cancel(&id, &cancel_key).await?`. After a lost response, retrieve the original order and reconcile each payment. The [local cancellation tests](../tests/hosted_cancel.rs) cover a pending ticket, a 503 response and conflicting receipt data.

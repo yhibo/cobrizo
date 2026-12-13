@@ -8,9 +8,9 @@ The local fixtures exercise outgoing requests, response decoding, typed errors a
 
 The Go package ran 132 top-level tests. Its 22 integration cases were inventoried only. The secondary [Node package](upstream.md) ran 190 unit tests with 59 external cases excluded. Source case counts and Rust regression counts have different units. Aliases and helpers can exercise the same endpoint. See [Go mappings](go.json) and [Node mappings](node-coverage.json).
 
-The [CI workflow](../.github/workflows/ci.yml) is configured for Linux on 1.90.0 and stable, and macOS on stable. The [hosted run at 546cf64](https://github.com/yhibo/cobrizo/actions/runs/49049209405) passed on all three targets with the previous Checkout and QR tests. Check [Actions](https://github.com/yhibo/cobrizo/actions/workflows/ci.yml) for each subsequent revision. CI needs public dependencies, uses read-only repository permissions and skips the opt-in external readbacks even with all features enabled.
+The [CI workflow](../.github/workflows/ci.yml) is configured for Linux on 1.90.0 and stable, and macOS on stable. The [hosted run at 174b5b8](https://github.com/yhibo/cobrizo/actions/runs/49062511542) passed on all three targets with the hosted checkout and partial cancellation receipt tests. Check [Actions](https://github.com/yhibo/cobrizo/actions/workflows/ci.yml) for each subsequent revision. CI needs public dependencies, uses read-only repository permissions and skips the opt-in external readbacks even with all features enabled.
 
-At [`d433bcf`](https://github.com/yhibo/cobrizo/commit/d433bcffbdb59895706f88dd12b056ebfa253d5e) on macOS, the default suite passed 268 tests. The all-features suite passed 276 including eight local sandbox safeguards and skipped two external reads. Both counts include six doctests and overlap. Formatting, strict Clippy, rustdoc with warnings denied and all seven examples passed. See [workflow evidence](flows.md) and the separate [provider record](argentina-tests.md).
+At [`7ed0251`](https://github.com/yhibo/cobrizo/commit/7ed02517462855c004754f58fb8a5c5bdb704fce) on macOS, the default suite passed 270 tests. The all-features suite passed 278 including eight local sandbox safeguards and skipped two external reads. Both counts include six doctests and overlap. Formatting, strict Clippy, rustdoc with warnings denied and all seven examples passed. See [workflow evidence](flows.md) and the separate [provider record](argentina-tests.md).
 
 ### Earlier baseline
 
@@ -111,7 +111,7 @@ A readback cannot prove QR signature delivery or the write lifecycle. Those requ
 
 ## Optional Checkout readback
 
-The [Checkout readback](../tests/sandbox/checkout.rs) is a separate, ignored test. It issues only GET requests and requires a pre-existing synthetic sale. Its [loopback checks](flows.md) run with the sandbox feature in CI. The [Argentine Checkout Pro Orders run](argentina-tests.md#checkout-pro-via-orders) separately executed this test twice against the same created order. An ordinary run that skips it provides no external evidence.
+The [Checkout readback](../tests/sandbox/checkout.rs) is a separate, ignored test. It issues only GET requests and requires a pre-existing synthetic sale. Its [loopback checks](flows.md) run with the sandbox feature in CI. The [Argentine Checkout Pro Orders run](argentina-tests.md#checkout-pro-via-orders) separately executed this test twice against the same created order. The [two-line cancellation](argentina-tests.md#cancellation-before-payment) used a separate controlled run. An ordinary run that skips it provides no external evidence.
 
 1. Build the executable without secrets as in the [QR instructions](#optional-sandbox-readback). Check the exact application, product, API, seller and **Prueba** environment in [Mercado Pago Developers](https://www.mercadopago.com.ar/developers/es/docs/your-integrations/application-details) independently. Never substitute another product's application or a production credential.
 2. Use private process injection for the variables below, only on the compiled test executable. Do not pass credentials through Cargo, command arguments, logs, URLs or shared files.
