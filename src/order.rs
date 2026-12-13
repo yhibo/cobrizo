@@ -40,6 +40,22 @@ pub use models::{
 };
 use reqwest::Method;
 
+impl OrderResponse {
+    /// Returns true if the order or any of its payments explicitly reports live mode.
+    ///
+    /// A false result includes responses without environment flags. It cannot
+    /// confirm test mode. Verify the application, credentials and seller separately.
+    #[must_use]
+    pub fn reports_live_mode(&self) -> bool {
+        self.live_mode == Some(true)
+            || self
+                .transactions
+                .as_ref()
+                .and_then(|tx| tx.payments.as_ref())
+                .is_some_and(|payments| payments.iter().any(|p| p.live_mode == Some(true)))
+    }
+}
+
 /// Order operations sharing a connection pool.
 #[derive(Debug, Clone, Copy)]
 pub struct Api<'a>(&'a Client);

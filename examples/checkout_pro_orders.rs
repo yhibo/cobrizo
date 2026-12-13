@@ -5,11 +5,32 @@
 #[path = "support/server.rs"]
 mod server;
 
-use cobrizo::{Amount, IdempotencyKey, order};
+use cobrizo::{Amount, Client, IdempotencyKey, order};
 use serde_json::{Value, json};
 use server::Step;
 
 const EXPIRATION: &str = "PT1H";
+
+// Loopback isolates this example. A missing live_mode cannot confirm test mode.
+// Check the order and every payment before continuing after either response.
+async fn create_and_read(
+    client: &Client,
+    request: &order::Create,
+    key: &IdempotencyKey,
+) -> Result<(order::OrderResponse, order::OrderResponse), Box<dyn std::error::Error>> {
+    let orders = client.order();
+    let created = orders.create(request, key).await?;
+    if created.reports_live_mode() {
+        return Err("order creation reported live mode".into());
+    }
+    // Persist the ID with the original sale before handing off the URL.
+    // Never reconstruct a URL from the ID or assume GET returns the URL again.
+    let current = orders.get(&created.id).await?;
+    if current.reports_live_mode() {
+        return Err("order lookup reported live mode".into());
+    }
+    Ok((created, current))
+}
 
 // Save both values with the sale before POST. Reuse them on every retry and GET.
 struct Attempt {
@@ -149,11 +170,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     ])
     .await?;
 
-    let orders = client.order();
-    let created = orders.create(&request, &attempt.key).await?;
-    // Persist the ID with the original sale before handing off the URL.
-    // Never reconstruct a URL from the ID or assume GET returns the URL again.
-    let current = orders.get(&created.id).await?;
+    let (created, current) = create_and_read(&client, &request, &attempt.key).await?;
     server.await??;
     let now_secs = 1_700_000_005; // Simulated shop clock after GET.
     for receipt in [&created, &current] {
@@ -204,6 +221,40 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn live_order_or_payment_stops_before_lookup_or_handoff() {
+        let key = "local-order-only".parse().unwrap();
+        let post = |response| Step::post("/v1/orders", &key, b"{}".to_vec(), Some(response));
+        for live in [
+            json!({"id":"ORDTST42","live_mode":true}),
+            json!({
+                "id":"ORDTST42","live_mode":false,
+                "transactions":{"payments":[{"live_mode":false},{"live_mode":true}]}
+            }),
+        ] {
+            for (steps, expected) in [
+                (
+                    vec![post(live.clone())],
+                    "order creation reported live mode",
+                ),
+                (
+                    vec![
+                        post(json!({"id":"ORDTST42","live_mode":false})),
+                        Step::get("/v1/orders/ORDTST42", live),
+                    ],
+                    "order lookup reported live mode",
+                ),
+            ] {
+                let (client, server) = server::simulate(steps).await.unwrap();
+                let error = create_and_read(&client, &order::Create::default(), &key)
+                    .await
+                    .unwrap_err();
+                server.await.unwrap().unwrap();
+                assert_eq!(error.to_string(), expected);
+            }
+        }
+    }
 
     fn attempt(first_attempt_secs: u64) -> Attempt {
         Attempt {

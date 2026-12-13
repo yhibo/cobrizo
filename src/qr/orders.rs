@@ -408,6 +408,20 @@ pub struct Order {
 }
 
 impl Order {
+    /// Returns true if the order or any of its payments explicitly reports live mode.
+    ///
+    /// A false result includes responses without environment flags. It cannot
+    /// confirm test mode. Verify the application, credentials and seller separately.
+    #[must_use]
+    pub fn reports_live_mode(&self) -> bool {
+        self.live_mode == Some(true)
+            || self
+                .transactions
+                .payments
+                .iter()
+                .any(|p| p.live_mode == Some(true))
+    }
+
     /// Borrow the exact payload to encode into a QR image. Never log this data.
     pub fn qr_data(&self) -> Option<&str> {
         self.type_response.as_ref()?.qr_data.as_deref()

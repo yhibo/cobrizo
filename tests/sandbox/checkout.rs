@@ -44,50 +44,7 @@ impl<'a> Product<'a> {
 
 // The operator identifies the Checkout Pro application independently.
 fn matches_pro_cart(order: &OrderResponse, cents: u64) -> bool {
-    let no_other_activity = order.transactions.as_ref().is_none_or(|tx| {
-        tx.cash_outs.as_ref().is_none_or(Vec::is_empty)
-            && tx.refunds.as_ref().is_none_or(Vec::is_empty)
-            && tx.chargebacks.as_ref().is_none_or(Vec::is_empty)
-    });
-    // This synthetic cart has no shipping charge, taxes, discounts or fees.
-    let no_adjustments = order.taxes.as_ref().is_none_or(Vec::is_empty)
-        && order
-            .discounts
-            .as_ref()
-            .and_then(|d| d.payment_methods.as_ref())
-            .is_none_or(Vec::is_empty)
-        && order
-            .marketplace_fee
-            .as_ref()
-            .is_none_or(|a| a.to_minor_units(2) == Some(0))
-        && order
-            .shipment
-            .as_ref()
-            .and_then(|s| s.cost.as_ref())
-            .is_none_or(|a| a.to_minor_units(2) == Some(0));
-    let cart_matches = order.items.as_ref().is_some_and(|items| {
-        items.iter().try_fold(0_u64, |sum, item| {
-            let quantity = item.quantity?;
-            if quantity == 0
-                || item
-                    .currency_id
-                    .as_ref()
-                    .is_some_and(|c| c.as_str() != "ARS")
-            {
-                return None;
-            }
-            let price = item.unit_price.as_ref()?.to_minor_units(2)?;
-            if price == 0 {
-                return None;
-            }
-            sum.checked_add(price.checked_mul(quantity)?)
-        }) == Some(cents)
-    });
-    order.processing_mode.as_deref() == Some("manual")
-        && order.splits.as_ref().is_none_or(Vec::is_empty)
-        && no_other_activity
-        && no_adjustments
-        && cart_matches
+    order.processing_mode.as_deref() == Some("manual") && super::simple_cart(order, cents)
 }
 
 // A GET can show no reported activity even when the paid total was omitted.
@@ -288,12 +245,7 @@ impl Sale {
                     OrderCheck::Ticket(method) => unpaid_ticket(&order, self.cents, method),
                 };
                 matched
-                    && order.live_mode != Some(true)
-                    && order
-                        .transactions
-                        .as_ref()
-                        .and_then(|tx| tx.payments.as_ref())
-                        .is_none_or(|payments| payments.iter().all(|p| p.live_mode != Some(true)))
+                    && !order.reports_live_mode()
                     && order.id == self.resource
                     && order.kind.as_deref() == Some("online")
                     && order.country_code.as_deref() == Some("ARG")
@@ -333,6 +285,9 @@ impl Sale {
             .get(&self.resource)
             .await
             .map_err(|_| "preference lookup failed")?;
+        if p.live_mode == Some(true) {
+            return Err("preference lookup reported live mode");
+        }
         let subtotal = p
             .items
             .unwrap_or_default()
@@ -572,6 +527,43 @@ async fn untrusted_identity_or_wrong_receipt_stops_the_readback() {
         Err("unexpected preference receipt"),
     )
     .await;
+}
+
+#[tokio::test]
+async fn direct_preference_mode_can_veto_but_cannot_replace_search() {
+    let with_mode = |mode: &str| PREF.replacen('{', &format!(r#"{{"live_mode":{mode},"#), 1);
+    for (mode, reason) in [
+        ("true", "preference lookup reported live mode"),
+        ("null", "preference lookup failed"),
+        (r#""false""#, "preference lookup failed"),
+        ("0", "preference lookup failed"),
+        (r#"false,"live_mode":true"#, "preference lookup failed"),
+    ] {
+        let calls = simulate(
+            fixture("pref-3"),
+            Product::Preference("81"),
+            &[USER, &with_mode(mode)],
+            Err(reason),
+        )
+        .await;
+        assert_eq!(calls.len(), 2);
+        assert_eq!(calls[1].target, "/checkout/preferences/pref-3");
+    }
+    for (hit, result) in [
+        (HIT.to_owned(), Ok(())),
+        (
+            HIT.replace("false", "true"),
+            Err("preference search did not confirm test mode"),
+        ),
+    ] {
+        simulate(
+            fixture("pref-3"),
+            Product::Preference("81"),
+            &[USER, &with_mode("false"), &hit],
+            result,
+        )
+        .await;
+    }
 }
 
 #[tokio::test]

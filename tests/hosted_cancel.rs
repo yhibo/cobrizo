@@ -38,6 +38,7 @@ fn cents(amount: &Option<Amount>) -> Option<u64> {
 
 fn same_sale(receipt: &order::OrderResponse, id: &Id, reference: &str) -> bool {
     &receipt.id == id
+        && !receipt.reports_live_mode()
         && receipt.kind.as_deref() == Some("online")
         && receipt.processing_mode.as_deref() == Some("manual")
         && receipt.external_reference.as_deref() == Some(reference)
@@ -181,10 +182,9 @@ async fn exercise_cancellation(cancel_status: u16) {
     assert_eq!(opened.status.as_deref(), Some("created"));
     assert!(opened.checkout_url.is_some());
     let outcome = cancel_if_waiting(orders, &opened.id).await;
-    // Read the original ID even when the acknowledgement is partial or lost.
-    let after = orders.get(&opened.id).await.unwrap();
     if cancel_status == 200 {
         let receipt = outcome.unwrap().expect("expected a cancellation");
+        assert!(!receipt.reports_live_mode());
         assert_eq!(receipt.id, opened.id);
         assert_eq!(receipt.status.as_deref(), Some("canceled"));
         assert_eq!(
@@ -211,6 +211,8 @@ async fn exercise_cancellation(cancel_status: u16) {
             }
         ));
     }
+    // Read the original ID even when the acknowledgement is partial or lost.
+    let after = orders.get(&opened.id).await.unwrap();
     assert!(same_unpaid_ticket(
         &after,
         &opened.id,
@@ -378,6 +380,7 @@ async fn hosted_cancel_before_payment_withholds_the_retained_checkout_link() {
         .cancel(&opened.id, &"local-cancel-84".parse().unwrap())
         .await
         .unwrap();
+    assert!(!ack.reports_live_mode());
     assert_eq!(ack.id, opened.id);
     assert_eq!(ack.status.as_deref(), Some("canceled"));
     let after = orders.get(&opened.id).await.unwrap();
@@ -406,6 +409,8 @@ async fn hosted_cancel_reconciles_an_uncertain_write_without_replaying_it() {
 async fn hosted_cancel_rejects_a_mismatched_or_paid_order_before_writing() {
     let id = "ORDTST72".parse().unwrap();
     for (path, value) in [
+        ("/live_mode", json!(true)),
+        ("/transactions/payments/0/live_mode", json!(true)),
         ("/id", json!("ORDTST73")),
         ("/user_id", json!("1003")),
         ("/integration_data/application_id", json!("1004")),
@@ -437,6 +442,8 @@ async fn hosted_cancel_rejects_a_mismatched_or_paid_order_before_writing() {
         ("/transactions/payments/0/refunded_amount", json!("0.001")),
     ] {
         let mut changed = waiting();
+        changed["live_mode"] = json!(false);
+        changed["transactions"]["payments"][0]["live_mode"] = json!(false);
         *changed.pointer_mut(path).unwrap() = value;
         let (client, request) = common::mock(200, &changed.to_string());
         let outcome = cancel_if_waiting(client.order(), &id).await.unwrap();

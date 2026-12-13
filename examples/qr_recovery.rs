@@ -17,8 +17,6 @@ async fn main() -> Result<()> {
     if cents(draft.total_amount()) != Some(SALE.total_cents) {
         return Err("draft and expected sale amounts differ".into());
     }
-    // Fixed timestamps belong to the simulated clock only.
-    let window = ("2026-01-15T12:00:00Z", "2026-01-15T12:05:00Z");
     // Stand-in for a durable record written before dispatch. Save the exact bytes,
     // unique key, sale context and UTC window together. Never log the record.
     let key: IdempotencyKey = "65eb6168-a8da-4ff1-b9de-73456868bfaf".parse()?;
@@ -37,12 +35,12 @@ async fn main() -> Result<()> {
         Ok(_) => return Err("expected the simulator to drop the create reply".into()),
     }
 
-    let recovered = recover(&client, &SALE, window).await?;
-    server.await??;
+    let recovered = recover(&client, &SALE, WINDOW).await?;
     // Save the returned order and payment IDs together before further work.
     let Some((_order_id, _payment_id)) = recovered else {
         return Err("creation unresolved, keep the original intent for review".into());
     };
+    server.await??;
     println!("Recovered one pending QR order after a lost reply. No second POST.");
     Ok(())
 }
@@ -82,7 +80,8 @@ fn candidate<'a>(page: &'a OrderSearchResponse, sale: &Sale<'_>) -> Option<(&'a 
     let qr = order.config.as_ref()?.qr.as_ref()?;
     let app = order.integration_data.as_ref()?.application_id.as_ref()?;
     // A later GET can be stale. Reject contradictory evidence on either read.
-    (paging.total.as_deref()? == "1"
+    (!order.reports_live_mode()
+        && paging.total.as_deref()? == "1"
         && paging.total_pages.as_deref()? == "1"
         && paging.offset.as_deref()? == "0"
         && paging.limit.as_deref()?.parse::<u64>().ok()? > 0
@@ -141,6 +140,8 @@ fn unpaid(
         && amounts.into_iter().flatten().all(|a| cents(a) == Some(0))
 }
 
+// Fixed timestamps belong to the simulated clock only.
+const WINDOW: (&str, &str) = ("2026-01-15T12:00:00Z", "2026-01-15T12:05:00Z");
 const SEARCH_PATH: &str = "/v1/orders?begin_date=2026-01-15T12%3A00%3A00Z\
     &end_date=2026-01-15T12%3A05%3A00Z&external_reference=sample_42&limit=30&offset=0";
 
@@ -153,12 +154,30 @@ fn search_fixture() -> Value {
 
 #[cfg(test)]
 mod tests {
-    use super::{SALE, candidate, order_fixture, pending, search_fixture};
+    use super::{
+        SALE, SEARCH_PATH, Step, WINDOW, candidate, order_fixture, pending, recover,
+        search_fixture, simulate,
+    };
     use serde_json::{from_value, json};
 
     #[test]
     fn lost_reply_recovers_one_unpaid_order() -> super::Result<()> {
         super::main()
+    }
+
+    #[tokio::test]
+    async fn live_search_result_stops_before_the_order_lookup() -> super::Result<()> {
+        for path in [
+            "/data/0/live_mode",
+            "/data/0/transactions/payments/0/live_mode",
+        ] {
+            let mut page = search_fixture();
+            *page.pointer_mut(path).unwrap() = json!(true);
+            let (client, server) = simulate(vec![Step::get(SEARCH_PATH, page)]).await?;
+            assert!(recover(&client, &SALE, WINDOW).await?.is_none(), "{path}");
+            server.await??;
+        }
+        Ok(())
     }
 
     #[test]
@@ -199,6 +218,8 @@ mod tests {
         let payment = "PAY1".parse().unwrap();
         for (path, value) in [
             ("/id", json!("ORD2")),
+            ("/live_mode", json!(true)),
+            ("/transactions/payments/0/live_mode", json!(true)),
             ("/integration_data/application_id", json!("other")),
             ("/config/qr/external_pos_id", json!("other")),
             ("/currency", json!("USD")),

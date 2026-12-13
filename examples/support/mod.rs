@@ -27,7 +27,8 @@ impl Sale<'_> {
         };
         let qr = &order.config.as_ref()?.qr;
         let app = order.integration_data.as_ref()?.application_id.as_ref()?;
-        (&order.id == id
+        (!order.reports_live_mode()
+            && &order.id == id
             && &payment.id == payment_id
             && order.user_id.as_ref()?.as_str() == self.seller
             && app.as_str() == self.application
@@ -61,13 +62,14 @@ pub const SALE: Sale<'static> = Sale {
 // Independent wire fixture for the authenticated GET. Never log payloads.
 pub fn order_fixture() -> Value {
     json!({
-        "id":"ORD1", "type":"qr", "external_reference":"sample_42",
+        "id":"ORD1", "type":"qr", "external_reference":"sample_42", "live_mode":false,
         "user_id":"1001", "integration_data":{"application_id":"1002"},
         "country_code":"ARG", "currency":"ARS", "total_amount":"49.98",
         "config":{"qr":{"mode":"dynamic","external_pos_id":"POS01"}},
         "status":"created", "status_detail":"created",
         "transactions":{"payments":[{
-            "id":"PAY1", "amount":"49.98", "status":"created", "status_detail":"ready_to_process"
+            "id":"PAY1", "amount":"49.98", "status":"created", "status_detail":"ready_to_process",
+            "live_mode":false
         }]}
     })
 }

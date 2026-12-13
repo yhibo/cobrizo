@@ -116,6 +116,7 @@ async fn preference_payment_and_merchant_order_gate_one_fulfillment() {
         .create(&create, &"local-pref".parse().unwrap())
         .await
         .unwrap();
+    assert_ne!(pref.live_mode, Some(true));
     assert_eq!(pref.client_id.as_deref(), Some(APP));
     assert_eq!(pref.collector_id, Some(SELLER));
     assert_eq!(pref.external_reference, create.external_reference);
@@ -233,6 +234,7 @@ fn accredited_order(o: &order::OrderResponse, expected: &Id) -> bool {
     };
     let cents = |v: &Option<Amount>| v.as_ref().and_then(|v| v.to_minor_units(2));
     &o.id == expected
+        && !o.reports_live_mode()
         && o.kind.as_deref() == Some("online")
         && o.processing_mode.as_deref() == Some("manual")
         && o.country_code.as_deref() == Some("ARG")
@@ -291,7 +293,9 @@ fn order_receipt() -> Value {
 
 #[test]
 fn processed_alone_or_missing_payment_evidence_never_confirms_a_sale() {
-    let receipt = settled_order(order_receipt());
+    let mut receipt = settled_order(order_receipt());
+    receipt["live_mode"] = json!(false);
+    receipt["transactions"]["payments"][0]["live_mode"] = json!(false);
     let id = "ORDTST42".parse().unwrap();
     let check = |v: Value| accredited_order(&serde_json::from_value(v).unwrap(), &id);
     assert!(check(receipt.clone()));
@@ -308,6 +312,8 @@ fn processed_alone_or_missing_payment_evidence_never_confirms_a_sale() {
     cash["transactions"]["cash_outs"] = json!([{"id":"OUT1","amount":"1.00","status":"processed"}]);
     assert!(!check(cash));
     for (path, value) in [
+        ("/live_mode", json!(true)),
+        ("/transactions/payments/0/live_mode", json!(true)),
         ("/id", json!("ORDTST43")),
         ("/processing_mode", json!("automatic")),
         ("/country_code", json!("BRA")),
@@ -357,6 +363,7 @@ async fn hosted_order_exposes_the_redirect_then_reads_back_the_bound_sale() {
         .create(&request, &"local-hosted".parse().unwrap())
         .await
         .unwrap();
+    assert!(!opened.reports_live_mode());
     assert_eq!(opened.status.as_deref(), Some("created"));
     assert_eq!(opened.checkout_url.as_deref(), Some(checkout));
     assert_eq!(
@@ -445,9 +452,11 @@ async fn hosted_search_summary_is_not_the_full_checkout_receipt() {
     let Some([candidate]) = page.data.as_deref() else {
         panic!("expected one search hit")
     };
+    assert!(!candidate.reports_live_mode());
     assert!(candidate.country_code.is_none() && candidate.checkout_url.is_none());
     assert_eq!(candidate.external_reference.as_deref(), Some(REFERENCE));
     let receipt = api.get(&candidate.id).await.unwrap();
+    assert!(!receipt.reports_live_mode());
     assert_eq!(candidate.id, receipt.id);
     for o in [candidate, &receipt] {
         assert_eq!(o.kind.as_deref(), Some("online"));

@@ -5,7 +5,7 @@ mod common;
 #[path = "common/sequence.rs"]
 mod sequence;
 
-use cobrizo::{Client, Currency, Id, qr::Order};
+use cobrizo::{Client, Currency, Id, order::OrderResponse, qr::Order};
 
 fn required(name: &str) -> Result<String, &'static str> {
     std::env::var(name)
@@ -31,6 +31,53 @@ fn is_argentine_test_user(user: &cobrizo::user::UserResponse) -> bool {
             .into_iter()
             .flatten()
             .all(|country| country == "AR")
+}
+
+// Both full-price scenarios require a complete item subtotal and no reported adjustments.
+fn simple_cart(order: &OrderResponse, cents: u64) -> bool {
+    let no_other_activity = order.transactions.as_ref().is_none_or(|tx| {
+        tx.cash_outs.as_ref().is_none_or(Vec::is_empty)
+            && tx.refunds.as_ref().is_none_or(Vec::is_empty)
+            && tx.chargebacks.as_ref().is_none_or(Vec::is_empty)
+    });
+    // This synthetic cart has no shipping charge, taxes, discounts or fees.
+    let no_adjustments = order.taxes.as_ref().is_none_or(Vec::is_empty)
+        && order
+            .discounts
+            .as_ref()
+            .and_then(|d| d.payment_methods.as_ref())
+            .is_none_or(Vec::is_empty)
+        && order
+            .marketplace_fee
+            .as_ref()
+            .is_none_or(|a| a.to_minor_units(2) == Some(0))
+        && order
+            .shipment
+            .as_ref()
+            .and_then(|s| s.cost.as_ref())
+            .is_none_or(|a| a.to_minor_units(2) == Some(0));
+    let cart_matches = order.items.as_ref().is_some_and(|items| {
+        items.iter().try_fold(0_u64, |sum, item| {
+            let quantity = item.quantity?;
+            if quantity == 0
+                || item
+                    .currency_id
+                    .as_ref()
+                    .is_some_and(|c| c.as_str() != "ARS")
+            {
+                return None;
+            }
+            let price = item.unit_price.as_ref()?.to_minor_units(2)?;
+            if price == 0 {
+                return None;
+            }
+            sum.checked_add(price.checked_mul(quantity)?)
+        }) == Some(cents)
+    });
+    order.splits.as_ref().is_none_or(Vec::is_empty)
+        && no_other_activity
+        && no_adjustments
+        && cart_matches
 }
 
 struct Expected {
@@ -68,7 +115,7 @@ impl Expected {
     }
 
     // libtest prints the Debug representation of failures. Only return fixed messages.
-    async fn readback(&self, client: &Client) -> Result<(), &'static str> {
+    async fn verified_register(&self, client: &Client) -> Result<String, &'static str> {
         self.validate()?;
         let user = client
             .user()
@@ -88,27 +135,26 @@ impl Expected {
         }
         let external_id = pos
             .external_id
-            .as_deref()
             .filter(|id| {
                 (1..=40).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric())
             })
             .ok_or("missing external register identifier")?;
+        Ok(external_id)
+    }
+
+    async fn readback(&self, client: &Client) -> Result<(), &'static str> {
+        let external_id = self.verified_register(client).await?;
         let order = client
             .qr()
             .get(&self.order)
             .await
             .map_err(|_| "order lookup failed")?;
-        self.verify_order(&order, external_id)
+        self.verify_order(&order, &external_id)
     }
 
     fn verify_order(&self, order: &Order, external_id: &str) -> Result<(), &'static str> {
         if order.id != self.order
-            || order.live_mode == Some(true)
-            || order
-                .transactions
-                .payments
-                .iter()
-                .any(|p| p.live_mode == Some(true))
+            || order.reports_live_mode()
             || order.kind.as_deref() != Some("qr")
             || order.country_code.as_deref() != Some("ARG")
             || order.currency.as_ref().map(Currency::as_str) != Some("ARS")
@@ -138,16 +184,20 @@ async fn isolated_qr_readback() -> Result<(), &'static str> {
     {
         return Err("sandbox readback disabled");
     }
-    let expected = Expected {
+    let expected = private_order()?;
+    let client = Client::new(&required("COBRIZO_TEST_ACCESS_TOKEN")?)
+        .map_err(|_| "test client initialization failed")?;
+    expected.readback(&client).await
+}
+
+fn private_order() -> Result<Expected, &'static str> {
+    Ok(Expected {
         seller: required_id("COBRIZO_TEST_SELLER")?,
         app: required_id("COBRIZO_TEST_APPLICATION")?,
         register: required_id("COBRIZO_TEST_REGISTER")?,
         order: required_id("COBRIZO_TEST_ORDER")?,
         reference: required("COBRIZO_TEST_EXTERNAL_REFERENCE")?,
-    };
-    let client = Client::new(&required("COBRIZO_TEST_ACCESS_TOKEN")?)
-        .map_err(|_| "test client initialization failed")?;
-    expected.readback(&client).await
+    })
 }
 
 fn fixture() -> Expected {
@@ -349,6 +399,8 @@ fn mode_signals_are_optional_strict_booleans_in_both_order_views() {
         let raw = wire(signal, signal);
         let online: OrderResponse = serde_json::from_str(&raw).unwrap();
         let qr: Order = serde_json::from_str(&raw).unwrap();
+        assert_eq!(online.reports_live_mode(), expected == Some(true));
+        assert_eq!(qr.reports_live_mode(), expected == Some(true));
         assert_eq!(online.live_mode, expected);
         assert_eq!(qr.live_mode, expected);
         assert_eq!(
@@ -365,3 +417,6 @@ fn mode_signals_are_optional_strict_booleans_in_both_order_views() {
         }
     }
 }
+
+#[path = "sandbox/qr_accredited.rs"]
+mod qr_accredited;

@@ -5,6 +5,9 @@ use crate::response_fields::{empty_as_none, integer_or_text, object, objects, sh
 crate::model! {
     PreferenceResponse {
         required id: crate::Id;
+        /// Environment signal when supplied. Absence cannot confirm test mode.
+        #[serde(default, deserialize_with = "crate::models::present")]
+        live_mode: bool,
         total_amount: crate::NumberAmount,
         additional_info: String,
         auto_return: String,

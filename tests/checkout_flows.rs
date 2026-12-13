@@ -443,6 +443,54 @@ fn check_authorization(request: &Request) {
 }
 
 #[tokio::test]
+async fn approved_payment_search_preserves_conflicting_or_missing_mode() {
+    // The order ID and payment ID belong to different API resources.
+    // Matching seller, reference, amount and status cannot establish test mode.
+    let mut row = json!({
+        "id": 301, "collector_id": 42, "external_reference": "sale_03",
+        "transaction_amount": 92.50, "status": "approved"
+    });
+    for mode in [Some(true), None, Some(false)] {
+        if let Some(value) = mode {
+            row["live_mode"] = json!(value);
+        } else {
+            row.as_object_mut().unwrap().remove("live_mode");
+        }
+        let page = json!({"paging":{"total":1,"limit":2,"offset":0},"results":[row]});
+        let (client, server) = common::mock(200, &page.to_string());
+        let result = client
+            .payment()
+            .search(&payment::Search {
+                external_reference: Some("sale_03".into()),
+                range: Some("date_created".into()),
+                begin_date: Some("2026-01-01T00:00:00.000Z".into()),
+                end_date: Some("2026-01-01T00:40:00.000Z".into()),
+                limit: Some(2),
+                offset: Some(0),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        let hit = single(result.results.as_deref());
+        assert_eq!(hit.status.as_deref(), Some("approved"));
+        assert_eq!(hit.live_mode, mode);
+        assert_eq!(hit.collector_id.as_ref().unwrap().as_str(), "42");
+        assert_eq!(hit.external_reference.as_deref(), Some("sale_03"));
+        assert_eq!(
+            hit.transaction_amount.as_ref().unwrap().to_minor_units(2),
+            Some(9250)
+        );
+        read(
+            &server.await.unwrap(),
+            concat!(
+                "/v1/payments/search?external_reference=sale_03&range=date_created&limit=2&offset=0",
+                "&begin_date=2026-01-01T00%3A00%3A00.000Z&end_date=2026-01-01T00%3A40%3A00.000Z"
+            ),
+        );
+    }
+}
+
+#[tokio::test]
 async fn payment_conflict_uses_reference_and_direct_read_before_canceling_a_hold() {
     let (client, listener) = common::listener();
     let held = r#"{"id":9007199254740993,"external_reference":"sale_03","collector_id":42,

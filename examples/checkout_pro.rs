@@ -3,11 +3,29 @@
 mod server;
 
 use cobrizo::{
-    IdempotencyKey, NumberAmount,
-    preference::{Create, Items},
+    Client, IdempotencyKey, NumberAmount,
+    preference::{Create, Items, PreferenceResponse},
 };
 use serde_json::{Value, json};
 use server::Step;
+
+// Loopback isolates this example. A missing live_mode cannot confirm test mode.
+async fn create_and_read(
+    client: &Client,
+    request: &Create,
+    key: &IdempotencyKey,
+) -> Result<(PreferenceResponse, PreferenceResponse), Box<dyn std::error::Error>> {
+    let preferences = client.preference();
+    let created = preferences.create(request, key).await?;
+    if created.live_mode == Some(true) {
+        return Err("preference creation reported live mode".into());
+    }
+    let current = preferences.get(&created.id).await?;
+    if current.live_mode == Some(true) {
+        return Err("preference lookup reported live mode".into());
+    }
+    Ok((created, current))
+}
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -53,9 +71,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     ])
     .await?;
 
-    let preferences = client.preference();
-    let created = preferences.create(&request, &key).await?;
-    let current = preferences.get(&created.id).await?;
+    let (created, current) = create_and_read(&client, &request, &key).await?;
     server.await??;
     // Wallet uses the preference ID. A direct redirect uses init_point even in tests.
     if created.init_point.as_deref() != Some(redirect)
@@ -68,4 +84,48 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     println!("Verified a local Checkout Pro preference in ARS.");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn live_mode_stops_before_lookup_or_handoff() {
+        let key = "local-preference-only".parse().unwrap();
+        let live = json!({"id":"PREF1","live_mode":true});
+        let post = |response| {
+            Step::post(
+                "/checkout/preferences",
+                &key,
+                b"{}".to_vec(),
+                Some(response),
+            )
+        };
+        for (steps, expected) in [
+            (
+                vec![post(live.clone())],
+                "preference creation reported live mode",
+            ),
+            (
+                vec![
+                    post(json!({"id":"PREF1","live_mode":false})),
+                    Step::get("/checkout/preferences/PREF1", live),
+                ],
+                "preference lookup reported live mode",
+            ),
+        ] {
+            let (client, server) = server::simulate(steps).await.unwrap();
+            let error = create_and_read(&client, &Create::default(), &key)
+                .await
+                .unwrap_err();
+            server.await.unwrap().unwrap();
+            assert_eq!(error.to_string(), expected);
+        }
+    }
+
+    #[test]
+    fn exercise_both_http_calls() {
+        main().unwrap();
+    }
 }

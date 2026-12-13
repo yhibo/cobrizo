@@ -70,7 +70,8 @@ impl PartialRefund<'_> {
         let [record] = ack.transactions.refunds.as_slice() else {
             return None;
         };
-        (ack.id == self.order_id
+        (!ack.reports_live_mode()
+            && ack.id == self.order_id
             && ack.status == "processed"
             && ack.status_detail.as_deref()? == "partially_refunded"
             && record.transaction_id == self.payment_id
@@ -82,6 +83,10 @@ impl PartialRefund<'_> {
 
     async fn confirmed(&self, qr: Qr<'_>, refund_id: &Id) -> Result<bool> {
         let current = qr.get(&self.order_id).await?;
+        // A stale read permits later reconciliation. A live signal must stop it.
+        if current.reports_live_mode() {
+            return Err("unexpected live mode during refund reconciliation".into());
+        }
         Ok(self.matches_refund(&current, refund_id))
     }
 
@@ -211,6 +216,41 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn live_receipts_block_refunds_and_stop_reconciliation() -> super::Result<()> {
+        let plan = sample_plan()?;
+        let refund_id = "REF2".parse()?;
+        for path in ["/live_mode", "/transactions/payments/0/live_mode"] {
+            let mut order = before();
+            *order.pointer_mut(path).unwrap() = json!(true);
+            assert!(!plan.can_request(&from_value(order.clone())?), "{path}");
+            let (client, server) = simulate(vec![Step::get(ORDER_PATH, order)]).await?;
+            assert!(
+                plan.confirmed(client.qr(), &refund_id).await.is_err(),
+                "{path}"
+            );
+            server.await??;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn reject_live_refund_acknowledgements_even_on_a_later_payment() -> super::Result<()> {
+        let plan = sample_plan()?;
+        let mut ack = receipt();
+        ack["live_mode"] = json!(true);
+        assert!(plan.acknowledgement(&from_value(ack.clone())?).is_none());
+        ack["live_mode"] = json!(false);
+        let history = before();
+        let payment = &history["transactions"]["payments"][0];
+        ack["transactions"]["payments"] = json!([payment, payment]);
+        let later = &mut ack["transactions"]["payments"][1];
+        later["id"] = json!("PAY2");
+        later["live_mode"] = json!(true);
+        assert!(plan.acknowledgement(&from_value(ack)?).is_none());
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn lost_acknowledgement_leaves_one_unattributed_write() -> super::Result<()> {
         let plan = sample_plan()?;
         let (client, server) = simulate(vec![
@@ -273,6 +313,8 @@ mod tests {
         let plan = sample_plan()?;
         let expected = "REF2".parse()?;
         for (path, value) in [
+            ("/live_mode", json!(true)),
+            ("/transactions/payments/0/live_mode", json!(true)),
             ("/status_detail", json!("processed")),
             ("/total_paid_amount", json!("49.97")),
             ("/transactions/payments/0/refunded_amount", json!("5.00")),
