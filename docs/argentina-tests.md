@@ -1,6 +1,6 @@
-# Mercado Pago Argentina · QR, Checkout Pro and Checkout API results
+# Mercado Pago Argentina · QR, Point, Checkout Pro and Checkout API results
 
-[QR](#observed-results) · [Checkout Pro via Orders](#checkout-pro-via-orders) · [Preferences](#checkout-pro-via-preferences) · [Rapipago](#checkout-api-via-orders-with-rapipago) · [Private readback](verification.md#optional-sandbox-readback) · [API coverage](coverage.md)
+[QR](#observed-results) · [Point](#point-with-a-virtual-terminal) · [Checkout Pro via Orders](#checkout-pro-via-orders) · [Preferences](#checkout-pro-via-preferences) · [Rapipago](#checkout-api-via-orders-with-rapipago) · [Pago Fácil](#checkout-api-via-orders-with-pago-fácil) · [Manual order](#manual-order-in-the-checkout-api-application) · [Cards](#checkout-api-card-tokenization) · [Private readback](verification.md#optional-sandbox-readback) · [API coverage](coverage.md)
 
 On 2026-12-12 an isolated Argentine **Código QR** test application exercised the shared Mercado Pago API. The seller was independently identified in the **Prueba** panel. The API returned the expected ID, site `MLA` and tag `test_user` from `GET /users/me`. The application ID on the test credential panel differed from the parent application's number. The **test** application ID matched the one on the retrieved orders.
 
@@ -34,11 +34,12 @@ The temporary setup used to check updates and removal was separate from the regi
 
 ## Reproduce safely
 
-Run the six-request [loopback regression](../tests/qr_lifecycle.rs), conflict case and expired cart recovery without credentials.
+Run the [QR lifecycle and recovery checks](../tests/qr_lifecycle.rs), Point simulations and Checkout cases locally without credentials. The two external readbacks remain ignored.
 
 ```sh
 cargo test --locked --test qr_lifecycle
-cargo test --locked --features sandbox --test sandbox
+cargo test --locked --test platform_flows --test point_response
+cargo test --locked --features sandbox --test checkout_flows --test sandbox
 ```
 
 External writes were performed in a separately controlled test run. The repository contains no automatic external writer. For an authorized repetition follow the [official setup](https://www.mercadopago.com.ar/developers/es/docs/qr-code/create-store-and-pos) and [test procedure](https://www.mercadopago.com.ar/developers/es/docs/qr-code/test-integration/test-purchase).
@@ -53,6 +54,22 @@ External writes were performed in a separately controlled test run. The reposito
 For an [expiry check](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/get-order/get), use a separate unpaid dynamic order with a short lifetime. After the deadline, search within the creation window and read the order again. Match the original cart and identifiers. Check the order and its payment independently. Elapsed time alone cannot prove either state.
 
 Use a separate order and a different Argentine test buyer for a mobile purchase. A successful scan alone cannot establish a payment. Verify the payment, any refunds and [notifications](notifications.md) independently. Point event simulation only applies to Point orders.
+
+## Point with a virtual terminal
+
+On December 13, 2026, a dedicated **Point** application used the [standard virtual terminal](https://www.mercadopago.com.ar/developers/es/docs/mp-point/integration-test) in **Prueba**. The seller from `GET /users/me` matched the panel, site `MLA` and tag `test_user`. The order requested `no_ticket`, a ten-minute lifetime (`PT10M`) and one payment of ARS 2,501.00.
+
+Each [GET by ID](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/point/orders/get-order/get) matched the order, payment ID, application, seller, reference, country and currency. The SDK reported the amount on the payment and no order `total_amount` in any of the three states.
+
+| Request | Follow-up GET |
+|---|---|
+| `POST /v1/orders` returned 201 | HTTP 200. The order showed `created` with detail `created`. The payment showed `created` without a detail or method. Neither reported a paid amount. |
+| [`POST /v1/orders/{order_id}/events`](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/point/orders/simulate-order/post) for `processed` returned 204 | HTTP 200. Order and payment showed `processed` with detail `accredited`. The method was Visa credit in one installment. Payment `paid_amount` and order `total_paid_amount` each showed ARS 2,501.00. |
+| A second event POST for `refunded` returned 204 | HTTP 200. Order and payment showed `refunded` with detail `refunded`. Both paid amounts persisted. The payment reported `refunded_amount` of ARS 2,501.00. One refund matched that amount and linked to the payment ID through `transaction_id`. |
+
+The refund check accepted either `processed` or `refunded` for the refund entry itself. It did not distinguish the two or check the entry's own ID. The [local flow](../tests/platform_flows.rs) uses a synthetic `processed` entry with no ID. [Response tests](../tests/point_response.rs) cover missing entries and conflicting payment links or amounts.
+
+**Both transitions were simulations.** The run did not call the order refund endpoint, use hardware, process a QR purchase or verify webhook delivery. For an authorized repeat, use a fresh test order and a distinct idempotency key for each operation. Check the order and payment after each event. Only request the simulated refund after confirming processing. A 204 alone cannot establish either transition. See [Point timing and limits](compatibility.md#point-status-simulation).
 
 ## Checkout Pro via Orders
 
@@ -97,6 +114,34 @@ On December 13, 2026, a dedicated **Checkout API** application configured for **
 
 **The voucher was issued and remained unpaid.** An initial 201 can precede the instructions. Save the ID, use bounded reads and stop on a mismatch. Never create another order to wait for a barcode. The [local regression](../tests/checkout_flows.rs) exercises a POST and two GETs without a second write. This result covers neither a cash payment nor a card authorization.
 
+## Checkout API via Orders with Pago Fácil
+
+On December 13, 2026, the **Checkout API** application in **Prueba** used an independent automatic order for ARS 2,632.50 with a three-day (`P3D`) Pago Fácil voucher. The panel and `GET /users/me` identified the expected `MLA` seller with tag `test_user`. Direct reads matched the order ID, test application, seller, reference, country, currency and total.
+
+| Step | Observed result |
+|---|---|
+| Create and retrieve | POST returned 201 and GET returned 200. Both already included an HTTPS ticket URL and a barcode. The order and sole payment showed `action_required` with detail `waiting_payment`. The order reported zero `total_paid_amount` and no `checkout_url`. The payment did not report `paid_amount`. |
+| Check before cancellation | The [read-only test](verification.md#optional-checkout-readback) passed with `pagofacil`. A fresh GET returned 200 and confirmed the unpaid voucher before the write. |
+| [Cancel once](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-api/cancel-order/post) | The cancellation returned 200. A subsequent GET returned 200. The order showed `canceled` with detail `canceled`. The **same payment ID** showed `canceled` with detail `canceled_transaction`. The order still reported zero paid. |
+
+**The canceled payment still included a ticket URL and barcode.** Neither was used or compared across responses. Withhold both after cancellation. The [official test procedure](https://www.mercadopago.com.ar/developers/es/docs/checkout-api-orders/integration-test/rapipago-pagofacil) checks for an order waiting for payment. Cash collection was never tested. The [local test](../tests/checkout_flows.rs) varies the instructions across responses and withholds the link after cancellation.
+
+## Manual order in the Checkout API application
+
+On December 13, 2026, the dedicated **Checkout API** application in **Prueba** submitted a separate [manual order](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-api/create-order/post) for ARS 2,501.00 with a fictional payer and `config.location.state_id` set to `AR-B`. The request supplied no items or payments. The test seller matched `GET /users/me`, site `MLA` and tag `test_user`.
+
+One POST returned 201 and three [GETs by ID](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-api/get-order/get) returned 200. They showed a `manual` order in `created` with a `checkout_url`. The reads matched the order ID, application, seller, reference, country, currency and total. The SDK did not report `total_paid_amount`, `status_detail`, the payer or the state ID on retrieval. The last read showed one line with quantity one at the full order price, no payments and an HTTPS Mercado Pago checkout link containing the correct order ID.
+
+The checkout variant remained uncertain. The run stopped without opening the link or writing again. This observation does not identify the order as Checkout Pro or establish how other manual orders behave. The [local test](../tests/checkout_flows.rs) keeps this case separate from adding and processing a manual transaction.
+
+## Checkout API card tokenization
+
+On December 13, 2026, we used the public key from the same **Prueba** panel as the Checkout API Orders voucher checks. The seller had matched the expected Argentine test user. A temporary local page loaded [MercadoPago.js](https://www.mercadopago.com.ar/developers/es/docs/checkout-api-orders/payment-integration/websites/cards) and mounted its three secure fields. It used only the fictional Visa credit card and approval scenario from the [Argentine test guide](https://www.mercadopago.com.ar/developers/es/docs/checkout-api-orders/integration-test/cards). The method lookup recognized Visa credit.
+
+**The browser tokenization result reported `live_mode: true`.** Our test required an explicit `false`. We discarded the result in the browser before sending a token to the backend. No card order was submitted. The cause remains unresolved. This test establishes neither a charge nor a card rejection.
+
+Keep the [Fields response](https://github.com/mercadopago/sdk-js/blob/main/docs/fields.md) separate from the [server token API](../src/card_token.rs). The browser check never called Cobrizo's token endpoints. A [local regression](../tests/checkout_flows.rs) verifies that the Rust server model preserves an explicit boolean and treats missing or null mode as unknown. Never infer test mode from an active token, a prefix or the seller tag alone.
+
 ## Checkout Pro via Preferences
 
 On December 13, 2026, a separate **Checkout Pro** application used the **Preferences** API with credentials from the test panel. The seller ID matched the panel, site `MLA` and tag `test_user`. The [test account guide](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/test-accounts) describes the seller associated with the application.
@@ -109,4 +154,4 @@ When reproducing the check, verify the product and credentials independently. St
 
 ## Products without external results
 
-The [workflow matrix](flows.md) and [operation inventory](coverage.md) describe local evidence for methods outside the checks above. Direct Payments, subscriptions, Point, OAuth, customer records, disputes and partner flows require their own test prerequisites. Never substitute a live credential, a personal payment instrument or a production notification setting.
+The [workflow matrix](flows.md) and [operation inventory](coverage.md) describe local evidence for methods outside the checks above. Direct Payments, subscriptions, physical Point terminals, OAuth, customer records, disputes and partner flows require their own test prerequisites. Never substitute a live credential, a personal payment instrument or a production notification setting.

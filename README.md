@@ -24,15 +24,13 @@ Expected output is `Local QR order is still awaiting payment.` The [example](exa
 
 From the checkout, run any of these examples with `cargo run --locked --example NAME`. Each runs on loopback or in memory.
 
-| Name | What you can verify |
-|---|---|
-| [`checkout_pro`](examples/checkout_pro.rs) | [Create and retrieve a Checkout Pro preference](docs/checkout-pro.md) with an exact numeric price. |
-| [`checkout_pro_orders`](examples/checkout_pro_orders.rs) | Open a Checkout Pro order, verify the checkout link and check how the order reports the paid total. |
-| [`payment`](examples/payment.rs) | Serialize a Payments API request and a partial refund. |
-| [`webhook`](examples/webhook.rs) | [Verify a v1 webhook](docs/notifications.md) and reject a changed resource ID. |
-| [`qr`](examples/qr.rs) | Create an Argentine QR order and read its payment status. |
-| [`qr_recovery`](examples/qr_recovery.rs) | Recover a lost response by reference and order ID. |
-| [`qr_refund`](examples/qr_refund.rs) | Reconcile two partial refunds of the same amount. |
+- [`checkout_pro`](examples/checkout_pro.rs) · [Create and retrieve a Checkout Pro preference](docs/checkout-pro.md) with an exact numeric price.
+- [`checkout_pro_orders`](examples/checkout_pro_orders.rs) · Open a Checkout Pro order, verify the checkout link and check how the order reports the paid total.
+- [`payment`](examples/payment.rs) · Serialize a Payments API request and a partial refund.
+- [`webhook`](examples/webhook.rs) · [Verify a v1 webhook](docs/notifications.md) and reject a changed resource ID.
+- [`qr`](examples/qr.rs) · Create an Argentine QR order and read its payment status.
+- [`qr_recovery`](examples/qr_recovery.rs) · Recover a lost response by reference and order ID.
+- [`qr_refund`](examples/qr_refund.rs) · Reconcile two partial refunds of the same amount.
 
 ### Recover a lost reply and verify a refund
 
@@ -53,7 +51,7 @@ Cobrizo is not published on crates.io. To use a pinned Git revision, add this bl
 ```toml
 [dependencies.cobrizo]
 git = "https://github.com/yhibo/cobrizo"
-rev = "ac88e3efc6ded87b1a5afb691842961a65846b10"
+rev = "b93b510f5c7976fd91c81759509aee2ffc79c340"
 ```
 
 To use a local checkout next to your application, use the following block **instead**. It includes Tokio for the simulator. If you chose Git, add only the Tokio section to run the async example.
@@ -136,21 +134,23 @@ The [API map](docs/coverage.md) covers 81 methods across 19 resources from the [
 |---|---|
 | [Checkout Pro via Orders](docs/checkout-pro.md) | In [Mercado Pago Argentina’s test environment](docs/argentina-tests.md#checkout-pro-via-orders), we created, found and retrieved two orders. The first opened the guest card form. We canceled the second and verified `canceled` by ID. It still returned a checkout link. |
 | [Checkout Pro via Preferences](docs/argentina-tests.md#checkout-pro-via-preferences) | Creation, GET and search matched the test seller and preference. Search reported `live_mode: true`. The sandbox check rejected it and we stopped before opening checkout. |
-| [Checkout API via Orders](docs/argentina-tests.md#checkout-api-via-orders-with-rapipago) | One Argentine Rapipago order moved from `processing` to `action_required`. We verified the unpaid voucher, barcode presence and zero paid total through the API. |
+| [Checkout API via Orders](docs/argentina-tests.md#checkout-api-via-orders-with-rapipago) | We verified unpaid Rapipago and [Pago Fácil](docs/argentina-tests.md#checkout-api-via-orders-with-pago-fácil) vouchers. After cancellation, the Pago Fácil payment still included a link and barcode. [Card tokenization](docs/argentina-tests.md#checkout-api-card-tokenization) reported `live_mode: true`. We discarded the result before submitting a card order. |
+| [Point in Argentina](docs/argentina-tests.md#point-with-a-virtual-terminal) | We simulated accreditation and a full refund of ARS 2,501.00 on a virtual terminal order. API reads matched the same order, payment and amount. Hardware and the refund endpoint remain unverified. |
 | [Checkout Pro reconciliation](tests/hosted_checkout.rs) | Local tests cover Preferences and Orders, a signed test event, a fresh payment lookup, Merchant Order reconciliation, duplicate delivery and [uncertain cancellation](tests/hosted_cancel.rs). |
 | [Checkout API and Payments](tests/checkout_flows.rs) | Local HTTP checks for creation, capture, uncertain responses, holds, rejection, pending cash vouchers and partial refunds. |
 | [Customers and subscriptions](tests/recurring_flows.rs) | Local HTTP checks for tokenized cards, plans, pause, resume, cancellation and the payment behind an installment. |
 | [Point, OAuth, partners and chargebacks](tests/platform_flows.rs) | Local HTTP checks for terminals, events, token refresh, advanced payments and seller-scoped reads. |
 | [Argentine QR and catalogs](docs/argentina-tests.md) | Mercado Pago test seller checks for stores, registers, static, dynamic and hybrid orders through cancellation, dynamic cart expiry, payment methods and an installment quote. |
 
-Repeat the local Checkout cases without credentials.
+Repeat the local Checkout and Point cases without credentials.
 
 ```sh
 cargo test --locked --test hosted_checkout --test hosted_cancel --test checkout_flows --test checkout_compat
+cargo test --locked --test platform_flows --test point_response
 cargo test --locked --features sandbox --test sandbox
 ```
 
-Buyer payment approval in Checkout Pro and QR, webhook delivery and provider refunds still need external verification. The [optional readback](docs/verification.md#optional-checkout-readback) checks an existing test sale without creating another charge.
+Buyer approval in Checkout Pro, Checkout API and QR, webhook delivery and the refund endpoint still need external verification. The [optional readback](docs/verification.md#optional-checkout-readback) checks an existing test sale without creating another charge.
 
 ## Verify and contribute
 

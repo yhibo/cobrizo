@@ -41,4 +41,13 @@ Use [pre-approvals](../src/pre_approval.rs) and [subscription plans](../src/pre_
 
 ## What can I verify without a Mercado Pago account?
 
-All [examples](../README.md#examples) and the default tests use synthetic data. The [Argentine provider checks](argentina-tests.md) verified QR creation, lookup, cancellation and expiry. For Checkout Pro via Orders, the first test reached the guest card form. A [separate cancellation](argentina-tests.md#cancellation-before-payment) left a checkout link in the response. Check the status before showing it. With Checkout API we [verified an unpaid Rapipago voucher](argentina-tests.md#checkout-api-via-orders-with-rapipago). The [Preferences check](argentina-tests.md#checkout-pro-via-preferences) stopped when search reported `live_mode: true` for a test seller. Buyer payments, notification delivery, signature availability and provider refunds remain unverified.
+The [examples](../README.md#examples) and default tests use synthetic data. You can reproduce order creation and retrieval, recovery after an uncertain response and checks for withholding canceled vouchers locally.
+
+## What did Mercado Pago confirm in Argentina?
+
+- [QR](argentina-tests.md#observed-results) covered creation, lookup, cancellation and expiry. A mobile buyer purchase remains open.
+- [Point](argentina-tests.md#point-with-a-virtual-terminal) confirmed simulated accreditation and refund of the same payment on a virtual terminal through API reads.
+- [Checkout Pro](argentina-tests.md#checkout-pro-via-orders) reached the guest card form. A separate order retained its checkout link after cancellation.
+- [Rapipago](argentina-tests.md#checkout-api-via-orders-with-rapipago) and [Pago Fácil](argentina-tests.md#checkout-api-via-orders-with-pago-fácil) issued unpaid vouchers. After cancellation, the Pago Fácil payment still included a link and barcode.
+
+[Preferences search](argentina-tests.md#checkout-pro-via-preferences) and [tokenization of a fictional card](argentina-tests.md#checkout-api-card-tokenization) reported `live_mode: true` in separate checks. We stopped both cases before payment. Buyer approval, notification delivery, signature availability and the refund endpoint remain unverified.

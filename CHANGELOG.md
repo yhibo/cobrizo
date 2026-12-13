@@ -2,6 +2,10 @@
 
 ## 0.1.0 · Unreleased
 
+- Reconciled [simulated Point processing and refund](docs/argentina-tests.md#point-with-a-virtual-terminal) with the original payment through authenticated reads. Added regressions for a missing total, an unrelated refund and a one-cent mismatch.
+- Extended the optional checkout check to distinguish Pago Fácil from Rapipago. Verified [Pago Fácil issuance and cancellation](docs/argentina-tests.md#checkout-api-via-orders-with-pago-fácil). The canceled payment still carried its instructions.
+- Documented an [unexpected manual checkout response](docs/argentina-tests.md#manual-order-in-the-checkout-api-application) and a [browser token environment conflict](docs/argentina-tests.md#checkout-api-card-tokenization). Added local coverage for unknown and explicit token modes.
+
 - Checked an [unpaid Rapipago voucher](docs/argentina-tests.md#checkout-api-via-orders-with-rapipago) through Checkout API and added a method-specific readback. Reproduced a delay before instructions became available.
 - Recorded [Checkout Pro Preferences](docs/argentina-tests.md#checkout-pro-via-preferences) creation and retrieval. The sandbox check now reports a distinct error when search cannot confirm test mode.
 - Accept numeric strings for selected installments on order responses. Keep numeric counts on requests and presets.

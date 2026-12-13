@@ -41,4 +41,13 @@ Para pagos recurrentes usá [suscripciones](../src/pre_approval.rs) y [planes](.
 
 ## ¿Qué puedo probar sin una cuenta de Mercado Pago?
 
-Los [ejemplos](../README.es.md#ejemplos) y las pruebas predeterminadas usan datos ficticios. Las [verificaciones externas en Argentina](argentina-tests.md) confirmaron la creación, consulta, cancelación y vencimiento de órdenes QR. Con Checkout Pro vía Orders se llegó al formulario de tarjeta como invitado. Tras [cancelar otra orden](argentina-tests.md#cancellation-before-payment), la respuesta todavía incluía un enlace de pago. Revisá el estado antes de ofrecerlo. Con Checkout API [verificamos un comprobante impago de Rapipago](argentina-tests.md#checkout-api-via-orders-with-rapipago). La prueba de [Preferencias](argentina-tests.md#checkout-pro-via-preferences) se detuvo cuando la búsqueda devolvió `live_mode: true` para el vendedor de prueba. Falta verificar pagos del comprador, entrega de notificaciones, disponibilidad de su firma y devoluciones con el proveedor.
+Los [ejemplos](../README.es.md#ejemplos) y las pruebas predeterminadas usan datos ficticios. Podés reproducir localmente el alta y la consulta de órdenes, la recuperación de respuestas inciertas y los controles que evitan mostrar un cupón cancelado.
+
+## ¿Qué se verificó con Mercado Pago en Argentina?
+
+- [QR](argentina-tests.md#observed-results) cubre alta, consulta, cancelación y vencimiento. Una compra desde el celular sigue pendiente.
+- [Point](argentina-tests.md#point-with-a-virtual-terminal) confirmó por API la acreditación y la devolución simuladas del mismo pago en una terminal virtual.
+- [Checkout Pro](argentina-tests.md#checkout-pro-via-orders) llegó al formulario de tarjeta como invitado. Otra orden conservó el enlace tras la cancelación.
+- [Rapipago](argentina-tests.md#checkout-api-via-orders-with-rapipago) y [Pago Fácil](argentina-tests.md#checkout-api-via-orders-with-pago-fácil) emitieron cupones impagos. Tras cancelar el cupón de Pago Fácil, la API seguía devolviendo un enlace y un código de barras.
+
+La [búsqueda de Preferencias](argentina-tests.md#checkout-pro-via-preferences) y la [tokenización de una tarjeta ficticia](argentina-tests.md#checkout-api-card-tokenization) informaron `live_mode: true` en pruebas separadas. Frenamos ambos casos antes de pagar. Siguen pendientes la aprobación de un pago de comprador, la entrega de notificaciones, la disponibilidad de su firma y el endpoint de devoluciones.
