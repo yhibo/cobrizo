@@ -14,14 +14,32 @@ struct Sale {
 
 enum Product<'a> {
     Preference(&'a str),
-    Order(&'a str, &'a str),
-    Rapipago(&'a str, &'a str),
+    Order {
+        app: &'a str,
+        status: &'a str,
+        ticket: Option<&'a str>,
+    },
     Payment(&'a str),
 }
 
+impl<'a> Product<'a> {
+    fn order(kind: &'a str, app: &'a str, status: &'a str) -> Result<Self, &'static str> {
+        let ticket = match kind {
+            "order" => None,
+            "rapipago" | "pagofacil" => Some(kind),
+            _ => return Err("unexpected product"),
+        };
+        Ok(Self::Order {
+            app,
+            status,
+            ticket,
+        })
+    }
+}
+
 // A voucher is an instruction to pay. Never open its link or log the barcode.
-// https://www.mercadopago.com.ar/developers/es/docs/checkout-api-orders/payment-integration/websites/rapipago-pagofacil
-fn rapipago_ticket(order: &OrderResponse, cents: u64) -> bool {
+// https://www.mercadopago.com.ar/developers/es/docs/checkout-api-orders/integration-test/rapipago-pagofacil
+fn unpaid_ticket(order: &OrderResponse, cents: u64, expected_method: &str) -> bool {
     let Some(tx) = &order.transactions else {
         return false;
     };
@@ -54,7 +72,7 @@ fn rapipago_ticket(order: &OrderResponse, cents: u64) -> bool {
         .flatten()
         .all(|a| a.to_minor_units(2) == Some(0))
         && method.kind.as_deref() == Some("ticket")
-        && method.id.as_ref().map(Id::as_str) == Some("rapipago")
+        && method.id.as_ref().map(Id::as_str) == Some(expected_method)
         && method
             .barcode_content
             .as_deref()
@@ -84,8 +102,16 @@ impl Sale {
         let valid_order = |app: &str| valid_app(app) && id.starts_with("ORDTST") && id.len() > 6;
         let valid_product = match product {
             Product::Preference(app) => valid_app(app) && !id.eq_ignore_ascii_case("search"),
-            Product::Rapipago(app, status) => valid_order(app) && *status == "action_required",
-            Product::Order(app, status) => {
+            Product::Order {
+                app,
+                status,
+                ticket: Some(_),
+            } => valid_order(app) && *status == "action_required",
+            Product::Order {
+                app,
+                status,
+                ticket: None,
+            } => {
                 valid_order(app)
                     && matches!(
                         *status,
@@ -144,15 +170,17 @@ impl Sale {
         }
         let matched = match product {
             Product::Preference(app) => return self.preference(client, app).await,
-            Product::Order(app, status) | Product::Rapipago(app, status) => {
+            Product::Order {
+                app,
+                status,
+                ticket,
+            } => {
                 let order = client
                     .order()
                     .get(&self.resource)
                     .await
                     .map_err(|_| "order lookup failed")?;
-                let voucher_ok = !matches!(product, Product::Rapipago(..))
-                    || rapipago_ticket(&order, self.cents);
-                voucher_ok
+                ticket.is_none_or(|method| unpaid_ticket(&order, self.cents, method))
                     && order.id == self.resource
                     && order.kind.as_deref() == Some("online")
                     && order.country_code.as_deref() == Some("ARG")
@@ -268,26 +296,22 @@ async fn isolated_checkout_readback() -> Check {
     };
     let status;
     let app;
-    let product = match required("COBRIZO_TEST_PRODUCT")?.as_str() {
+    let kind = required("COBRIZO_TEST_PRODUCT")?;
+    let product = match kind.as_str() {
         "preference" => {
             app = required("COBRIZO_TEST_APPLICATION")?;
             Product::Preference(&app)
-        }
-        kind @ ("order" | "rapipago") => {
-            app = required("COBRIZO_TEST_APPLICATION")?;
-            status = required("COBRIZO_TEST_STATUS")?;
-            if kind == "rapipago" {
-                Product::Rapipago(&app, &status)
-            } else {
-                Product::Order(&app, &status)
-            }
         }
         "payment" => {
             // GET /v1/payments/{id} does not identify the originating application.
             status = required("COBRIZO_TEST_STATUS")?;
             Product::Payment(&status)
         }
-        _ => return Err("unexpected product"),
+        kind => {
+            app = required("COBRIZO_TEST_APPLICATION")?;
+            status = required("COBRIZO_TEST_STATUS")?;
+            Product::order(kind, &app, &status)?
+        }
     };
     let client = Client::new(&required("COBRIZO_TEST_ACCESS_TOKEN")?)
         .map_err(|_| "test client initialization failed")?;
@@ -346,7 +370,7 @@ async fn confirms_only_the_expected_sale_via_scoped_reads() {
     assert!(r[2].target.contains("site_id=MLA"));
     let r = simulate(
         fixture("ORDTST1"),
-        Product::Order("81", "created"),
+        Product::order("order", "81", "created").unwrap(),
         &[USER, ONLINE],
         Ok(()),
     )
@@ -390,7 +414,7 @@ async fn untrusted_identity_or_wrong_receipt_stops_the_readback() {
     .await;
     assert!(
         fixture("ORD1")
-            .validate(&Product::Order("81", "created"))
+            .validate(&Product::order("order", "81", "created").unwrap())
             .is_err()
     );
     simulate(
@@ -423,7 +447,7 @@ async fn untrusted_identity_or_wrong_receipt_stops_the_readback() {
     }
     simulate(
         fixture("ORDTST1"),
-        Product::Order("81", "created"),
+        Product::order("order", "81", "created").unwrap(),
         &[USER, &ONLINE.replace("81", "82")],
         Err("unexpected checkout test receipt"),
     )
@@ -471,7 +495,7 @@ async fn online_readback_covers_non_success_states_without_crossing_apis() {
     for status in ["processing", "failed", "expired", "charged_back"] {
         simulate(
             fixture("ORDTST1"),
-            Product::Order("81", status),
+            Product::order("order", "81", status).unwrap(),
             &[USER, &ONLINE.replace("created", status)],
             Ok(()),
         )
@@ -488,7 +512,7 @@ async fn online_readback_covers_non_success_states_without_crossing_apis() {
     }
     assert!(
         fixture("ORDTST1")
-            .validate(&Product::Order("81", "in_process"))
+            .validate(&Product::order("order", "81", "in_process").unwrap())
             .is_err()
     );
     assert!(
@@ -498,14 +522,14 @@ async fn online_readback_covers_non_success_states_without_crossing_apis() {
     );
     simulate(
         fixture("ORDTST1"),
-        Product::Order("81", "expired"),
+        Product::order("order", "81", "expired").unwrap(),
         &[USER, ONLINE],
         Err("unexpected checkout test receipt"),
     )
     .await;
 }
 
-fn voucher() -> serde_json::Value {
+fn voucher(method: &str) -> serde_json::Value {
     let mut order: serde_json::Value = serde_json::from_str(ONLINE).unwrap();
     order["processing_mode"] = "automatic".into();
     order["status"] = "action_required".into();
@@ -515,7 +539,7 @@ fn voucher() -> serde_json::Value {
         "id":"PAYTST1", "amount":"2501.00",
         "status":"action_required", "status_detail":"waiting_payment",
         "payment_method":{
-            "type":"ticket", "id":"rapipago", "barcode_content":"fixture-code",
+            "type":"ticket", "id":method, "barcode_content":"fixture-code",
             "ticket_url":concat!("https://www.mercadopago.com.ar", "/payments/000/ticket")
         }
     }]});
@@ -523,39 +547,61 @@ fn voucher() -> serde_json::Value {
 }
 
 #[tokio::test]
-async fn rapipago_reads_only_the_order_after_checking_the_test_seller() {
-    for (id, app, status) in [
-        ("ORDTST1", "81", "processing"),
-        ("ORD1", "81", "action_required"),
-        ("ORDTST1", "42", "action_required"),
-    ] {
-        assert!(
-            fixture(id)
-                .validate(&Product::Rapipago(app, status))
-                .is_err()
-        );
+async fn tickets_read_only_the_order_after_checking_the_test_seller() {
+    assert!(Product::order("other", "81", "action_required").is_err());
+    for method in ["rapipago", "pagofacil"] {
+        for (id, app, status) in [
+            ("ORDTST1", "81", "processing"),
+            ("ORDTST1", "81", "processed"),
+            ("ORD1", "81", "action_required"),
+            ("ORDTST1", "42", "action_required"),
+        ] {
+            let product = Product::order(method, app, status).unwrap();
+            assert!(fixture(id).validate(&product).is_err());
+        }
+        let calls = simulate(
+            fixture("ORDTST1"),
+            Product::order(method, "81", "action_required").unwrap(),
+            &[USER, &voucher(method).to_string()],
+            Ok(()),
+        )
+        .await;
+        assert_eq!(calls.len(), 2);
+        assert_eq!(calls[1].target, "/v1/orders/ORDTST1");
     }
-    let calls = simulate(
-        fixture("ORDTST1"),
-        Product::Rapipago("81", "action_required"),
-        &[USER, &voucher().to_string()],
-        Ok(()),
-    )
-    .await;
-    assert_eq!(calls.len(), 2);
-    assert_eq!(calls[1].target, "/v1/orders/ORDTST1");
 }
 
 #[tokio::test]
-async fn rapipago_rejects_incomplete_or_contradictory_vouchers() {
+async fn tickets_reject_the_other_cash_network_in_both_directions() {
+    for (expected, actual) in [("rapipago", "pagofacil"), ("pagofacil", "rapipago")] {
+        simulate(
+            fixture("ORDTST1"),
+            Product::order(expected, "81", "action_required").unwrap(),
+            &[USER, &voucher(actual).to_string()],
+            Err("unexpected checkout test receipt"),
+        )
+        .await;
+    }
+}
+
+#[tokio::test]
+async fn tickets_reject_incomplete_or_contradictory_vouchers() {
+    for method in ["rapipago", "pagofacil"] {
+        check_invalid_vouchers(method).await;
+    }
+}
+
+async fn check_invalid_vouchers(expected: &str) {
     use serde_json::json;
     let tx = "/transactions";
     let pay = "/transactions/payments/0";
     let method = "/transactions/payments/0/payment_method";
-    let sample = voucher();
+    let sample = voucher(expected);
     let duplicate = &sample["transactions"]["payments"][0];
     for (path, key, value) in [
         ("", "status", json!("processing")),
+        ("", "status", json!("processed")),
+        ("", "status_detail", json!(null)),
         ("", "status_detail", json!("waiting_capture")),
         ("", "processing_mode", json!("manual")),
         ("", "total_paid_amount", json!(null)),
@@ -575,9 +621,11 @@ async fn rapipago_rejects_incomplete_or_contradictory_vouchers() {
         (pay, "confirmed_amount", json!("0.01")),
         (pay, "refunded_amount", json!("0.01")),
         (pay, "status", json!("processing")),
+        (pay, "status", json!("processed")),
+        (pay, "status_detail", json!(null)),
         (pay, "status_detail", json!("waiting_retry")),
         (method, "type", json!("credit_card")),
-        (method, "id", json!("pagofacil")),
+        (method, "id", json!(null)),
         (method, "barcode_content", json!("  ")),
         (method, "ticket_url", json!(null)),
         (
@@ -590,7 +638,7 @@ async fn rapipago_rejects_incomplete_or_contradictory_vouchers() {
         changed.pointer_mut(path).unwrap()[key] = value;
         simulate(
             fixture("ORDTST1"),
-            Product::Rapipago("81", "action_required"),
+            Product::order(expected, "81", "action_required").unwrap(),
             &[USER, &changed.to_string()],
             Err("unexpected checkout test receipt"),
         )
