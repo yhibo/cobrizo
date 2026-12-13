@@ -65,9 +65,13 @@ Run the [Orders example](../examples/checkout_pro_orders.rs) against the local s
 cargo run --locked --example checkout_pro_orders
 ```
 
-Expect `Verified a local Checkout Pro order in ARS. Order created. No payment received.` The example checks the total in minor units, the seller and the application. When including `payer`, supply the buyer’s email in `payer.email`. Set [return URLs](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/web-integration/configure-back-urls) under `config.online`. Include `success_url` when using `auto_return`. The simulated GET omits the checkout link and token to verify that reconciliation works with the saved ID.
+Expect `Verified a local Checkout Pro order in ARS. Status created. Paid total not reported.` The example checks the total in minor units, the seller and the application. When including `payer`, supply the buyer’s email in `payer.email`. Set [return URLs](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/web-integration/configure-back-urls) under `config.online`. Include `success_url` when using `auto_return`. The simulated GET omits the checkout link and token to verify that reconciliation works with the saved ID.
 
-Save the returned order ID and associate it with the original sale. Use the provider's `checkout_url` for the buyer. Keep the URL and `client_token` out of logs. A created order still has zero paid in this scenario. On an event, bind the verified resource ID to the sale and call `client.order().get(&id).await?`. Check the application, seller, currency, totals, payment and reversals against the stored sale.
+Save the returned order ID and associate it with the original sale. Use the provider's `checkout_url` for the buyer. Keep the URL and `client_token` out of logs. Preserve all query parameters in the returned link. In our [Argentine test](argentina-tests.md#checkout-pro-via-orders), the order was `created` with no payment listed. The SDK read `total_paid_amount` as `None`. Keep that distinct from an explicit zero. A search result can omit both the country and the link. Check the full order by ID before proceeding. On an event, bind the verified resource ID to the sale and call `client.order().get(&id).await?`. Check the application, seller, currency, totals, payment and reversals against the stored sale.
+
+### Cancel an unpaid order
+
+For a [cancellation](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro/cancel-order/post), check the current order, sale reference, seller, application, exact amounts and payment activity first. Only proceed for an eligible unpaid order in `created` or `action_required`. Store a distinct key and call `client.order().cancel(&id, &cancel_key).await?`. After a lost response, retrieve the original order and reconcile each payment. The [local cancellation tests](../tests/hosted_cancel.rs) cover a pending ticket, a 503 response and conflicting receipt data.
 
 ## Prepare an Argentine test purchase
 
@@ -76,7 +80,7 @@ First confirm the application and credentials in **Prueba**. Isolate the buyer's
 ## Test the merchant side of both flows
 
 ```sh
-cargo test --locked --test hosted_checkout
+cargo test --locked --test hosted_checkout --test hosted_cancel
 ```
 
 The [tests](../tests/hosted_checkout.rs) use a local server and independently signed synthetic deliveries. The Preferences path waits for a full approved payment and checks the associated Merchant Order. The Orders path retrieves the original online order after receiving a signed event. These checks cover server code. Browser interaction, production eligibility and provider delivery require separate evidence. See the [verification matrix](flows.md).

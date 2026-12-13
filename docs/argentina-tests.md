@@ -1,10 +1,10 @@
-# Argentine QR test results
+# Mercado Pago Argentina · QR and Checkout Pro test results
 
-[QR integration](qr.md) · [Private readback](verification.md#optional-sandbox-readback) · [API coverage](coverage.md) · [Webhook limits](notifications.md)
+[Checkout Pro via Orders](#checkout-pro-via-orders) · [QR integration](qr.md) · [Private readback](verification.md#optional-sandbox-readback) · [API coverage](coverage.md) · [Webhook limits](notifications.md)
 
 On 2026-12-12 an isolated Argentine **Código QR** test application exercised the shared Mercado Pago API. The seller was independently identified in the **Prueba** panel. The API returned the expected ID, site `MLA` and tag `test_user` from `GET /users/me`. The application ID on the test credential panel differed from the parent application's number. The **test** application ID matched the one on the retrieved orders.
 
-All data submitted for orders and store fixtures was for integration testing. This record deliberately omits credentials, identifiers, request bodies, response bodies, QR images and customer data. The checks establish behavior for one test integration. They do not certify production eligibility or other countries.
+All data submitted for orders and store fixtures was for integration testing. This record deliberately omits credentials, identifiers, request bodies, response bodies, QR images and customer data. The observations below apply to the stated test applications in Argentina. Each product has its own verification scope. Production eligibility and other countries require separate checks.
 
 ## Observed results
 
@@ -54,6 +54,19 @@ For an [expiry check](https://www.mercadopago.com.ar/developers/es/reference/in-
 
 Use a separate order and a different Argentine test buyer for a mobile purchase. A successful scan alone cannot establish a payment. Verify the payment, any refunds and [notifications](notifications.md) independently. Point event simulation only applies to Point orders.
 
+## Checkout Pro via Orders
+
+On December 12–13, 2026 (Argentina), a separate **Checkout Pro** application configured for **Orders** was checked in **Prueba**. The Rust client verified the expected seller, `MLA` and `test_user` before the requests. The sale had a nonpersonal reference and one line of two fictional items at ARS 1,250.50 each.
+
+| Step | Observed result |
+|---|---|
+| [Create](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/create-order) | One `POST /v1/orders` returned HTTP 201. The test order ID, seller, application, reference, online type, Argentine country code, ARS currency and total of ARS 2,501.00 matched. A combined check of status, processing mode, link and explicit zero paid failed. The failing field was not isolated on that response. The original ID was retained and creation was never repeated. |
+| Retrieve by ID | Repeated GETs returned HTTP 200. The same order was `online`, `manual` and `created`. The title, quantity and unit price matched. The HTTPS checkout link included the order ID and another parameter. No payments were listed. The SDK reported neither `total_paid_amount` nor `status_detail`. The [opt-in checkout readback](verification.md#optional-checkout-readback) passed twice in separate runs. |
+| Search and reconcile | A bounded search by reference returned HTTP 200 and one match. The summary identified the same order, seller, application, reference, mode, type, currency, total and status. It did not report the country or checkout link. The subsequent GET returned both. |
+| [Hosted guest checkout](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/integration-test/test-purchase-with-card) | The provider's link opened in a private browser separate from the seller session. It showed the payment options and then the guest card form. The form was not submitted. The last server read still showed `created` with no payments listed. No approval, rejection, delivery or refund was verified. |
+
+The [local example](../examples/checkout_pro_orders.rs) distinguishes an unreported paid total from an explicit zero. It exercises a GET without a link. The [search regression](../tests/hosted_checkout.rs) also covers a direct GET with a link. Use the provider's full URL and reconcile against a saved order ID. Keep checkout links, tokens and buyer details out of logs.
+
 ## Products without external results
 
-The [workflow matrix](flows.md) and [operation inventory](coverage.md) describe local evidence for methods outside the table above. The [Checkout readback](verification.md#optional-checkout-readback) can check known test resources independently. Checkout, subscriptions, Point, OAuth, customer records, disputes, partner flows and terminal operations require their own appropriate test prerequisites. Never substitute a live credential, a personal payment instrument or a production notification setting.
+The [workflow matrix](flows.md) and [operation inventory](coverage.md) describe local evidence for methods outside the two tables above. The [Checkout readback](verification.md#optional-checkout-readback) can check known test resources independently. Checkout Pro via Preferences, Checkout API, subscriptions, Point, OAuth, customer records, disputes, partner flows and terminal operations require their own appropriate test prerequisites. Never substitute a live credential, a personal payment instrument or a production notification setting.

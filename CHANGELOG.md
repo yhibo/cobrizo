@@ -2,6 +2,8 @@
 
 ## 0.1.0 · Unreleased
 
+- Verified [Checkout Pro via Orders in Argentina](docs/argentina-tests.md#checkout-pro-via-orders) through the guest card form. Preserved unreported paid totals in the example and added local checks for search summaries, contradictory payment activity and cancellation after an uncertain response.
+
 - Added a runnable [Checkout Pro Orders example](examples/checkout_pro_orders.rs) and verified the separate Preferences redirect field `init_point` locally. Extended the optional readback to include expired orders, processing, failures, disputes and chargebacks.
 - Added [multi-request tests](docs/flows.md) for hosted and API checkout, cash vouchers, subscriptions, customer cards, OAuth, Point, partners and chargebacks, plus an [opt-in readback](docs/verification.md#optional-checkout-readback) for existing test sales.
 - Added checked `to_minor_units` conversions for Orders and Payments and scoped `X-Caller-Id` to chargeback reads through `for_seller`.

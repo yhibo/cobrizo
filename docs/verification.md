@@ -8,9 +8,9 @@ The local fixtures exercise outgoing requests, response decoding, typed errors a
 
 The Go package ran 132 top-level tests. Its 22 integration cases were inventoried only. The secondary [Node package](upstream.md) ran 190 unit tests with 59 external cases excluded. Source case counts and Rust regression counts have different units. Aliases and helpers can exercise the same endpoint. See [Go mappings](go.json) and [Node mappings](node-coverage.json).
 
-The [CI workflow](../.github/workflows/ci.yml) is configured for Linux on 1.90.0 and stable, and macOS on stable. The [hosted run at f5d4a96](https://github.com/yhibo/cobrizo/actions/runs/49045869264) passed on all three targets with the expanded workflow tests. Check [Actions](https://github.com/yhibo/cobrizo/actions/workflows/ci.yml) for each subsequent revision. CI needs public dependencies, uses read-only repository permissions and skips the opt-in external readbacks even with all features enabled.
+The [CI workflow](../.github/workflows/ci.yml) is configured for Linux on 1.90.0 and stable, and macOS on stable. The [hosted run at 546cf64](https://github.com/yhibo/cobrizo/actions/runs/49049209405) passed on all three targets with the previous Checkout and QR tests. Check [Actions](https://github.com/yhibo/cobrizo/actions/workflows/ci.yml) for each subsequent revision. CI needs public dependencies, uses read-only repository permissions and skips the opt-in external readbacks even with all features enabled.
 
-At [`1b0fcb5`](https://github.com/yhibo/cobrizo/commit/1b0fcb5916a5ca3aebed998e90e8694155292d33) on macOS, the default suite passed 260 tests. The all-features suite passed 268 including eight local sandbox safeguards and skipped two external reads. Both counts include six doctests and overlap. Formatting, strict Clippy, rustdoc with warnings denied and all seven examples passed. See [workflow evidence](flows.md) and the separate [provider record](argentina-tests.md).
+At [`d433bcf`](https://github.com/yhibo/cobrizo/commit/d433bcffbdb59895706f88dd12b056ebfa253d5e) on macOS, the default suite passed 268 tests. The all-features suite passed 276 including eight local sandbox safeguards and skipped two external reads. Both counts include six doctests and overlap. Formatting, strict Clippy, rustdoc with warnings denied and all seven examples passed. See [workflow evidence](flows.md) and the separate [provider record](argentina-tests.md).
 
 ### Earlier baseline
 
@@ -54,7 +54,9 @@ cargo build --locked --release --examples
 cargo bench --locked --bench offline
 ```
 
-The [lost reply](../examples/qr_recovery.rs) and [partial refund](../examples/qr_refund.rs) examples are test targets in the [manifest](../Cargo.toml). The default suite exercises both main functions and their negative cases. Run just these checks with `cargo test --locked --example qr_recovery --example qr_refund`. The historical totals above predate these additions. With the eight example checks included, Rust 1.100.1 on aarch64-apple-darwin passed 213 tests by default and 218 with all features, with the external readback ignored. Both optimized binaries ran with only a system path in the environment. A clean checkout of the staged sources also passed both examples and their eight checks on Rust 1.90.0.
+The [lost reply](../examples/qr_recovery.rs), [partial refund](../examples/qr_refund.rs) and [Checkout Pro Orders](../examples/checkout_pro_orders.rs) examples are test targets in the [manifest](../Cargo.toml). The default suite exercises all three main functions and their negative cases. Run them with `cargo test --locked --example qr_recovery --example qr_refund --example checkout_pro_orders`.
+
+At an earlier checkpoint with only the eight QR example checks included, Rust 1.100.1 on aarch64-apple-darwin passed 213 tests by default and 218 with all features, with the external readback ignored. Both optimized binaries ran with only a system path in the environment. A clean checkout of the staged sources also passed both examples and their eight checks on Rust 1.90.0.
 
 The [bench](../benches/offline.rs) measures order construction and encoding, response parsing and HMAC verification in separate loops. It uses a counting system allocator and 10,000 iterations per fixture. Results include allocation counter overhead and exclude networking and provider latency. The [parser checks](fuzzing.md) completed 40,000 libFuzzer executions across amounts, identifiers and webhook handling.
 
@@ -109,7 +111,7 @@ A readback cannot prove QR signature delivery or the write lifecycle. Those requ
 
 ## Optional Checkout readback
 
-The [Checkout readback](../tests/sandbox/checkout.rs) is a separate, ignored test. It issues only GET requests and requires a pre-existing synthetic sale. Its [loopback checks](flows.md) run with the sandbox feature in CI. An ignored test is never evidence of a remote pass.
+The [Checkout readback](../tests/sandbox/checkout.rs) is a separate, ignored test. It issues only GET requests and requires a pre-existing synthetic sale. Its [loopback checks](flows.md) run with the sandbox feature in CI. The [Argentine Checkout Pro Orders run](argentina-tests.md#checkout-pro-via-orders) separately executed this test twice against the same created order. An ordinary run that skips it provides no external evidence.
 
 1. Build the executable without secrets as in the [QR instructions](#optional-sandbox-readback). Check the exact application, product, API, seller and **Prueba** environment in [Mercado Pago Developers](https://www.mercadopago.com.ar/developers/es/docs/your-integrations/application-details) independently. Never substitute another product's application or a production credential.
 2. Use private process injection for the variables below, only on the compiled test executable. Do not pass credentials through Cargo, command arguments, logs, URLs or shared files.

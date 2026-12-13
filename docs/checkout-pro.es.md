@@ -65,9 +65,13 @@ Probá el [ejemplo de Orders](../examples/checkout_pro_orders.rs) en el simulado
 cargo run --locked --example checkout_pro_orders
 ```
 
-Vas a ver `Verified a local Checkout Pro order in ARS. Order created. No payment received.` El ejemplo comprueba la suma en centavos, la identidad del vendedor y la aplicación. Si enviás `payer`, incluí el correo del comprador en `payer.email`. Configurá las [URLs de retorno](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/web-integration/configure-back-urls) en `config.online`. Para `auto_return` incluí también `success_url`. El GET simulado omite el enlace y el token para comprobar que la conciliación funciona con el ID guardado.
+Vas a ver `Verified a local Checkout Pro order in ARS. Status created. Paid total not reported.` El ejemplo comprueba la suma en centavos, la identidad del vendedor y la aplicación. Si enviás `payer`, incluí el correo del comprador en `payer.email`. Configurá las [URLs de retorno](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/web-integration/configure-back-urls) en `config.online`. Para `auto_return` incluí también `success_url`. El GET simulado omite el enlace y el token para comprobar que la conciliación funciona con el ID guardado.
 
-Guardá el ID de la orden con la venta original. Para abrir el checkout, usá la `checkout_url` que devuelve Mercado Pago. Mantené tanto la URL como el `client_token` fuera de los registros. En este ejemplo, al crear la orden el importe pagado todavía es cero. Cuando recibas un aviso, vinculá el ID verificado con la venta y consultá `client.order().get(&id).await?`. Contrastá la aplicación, el vendedor, la moneda, los totales, el pago y las posibles reversiones con los datos guardados.
+Guardá el ID de la orden con la venta original. Para abrir el checkout, usá la `checkout_url` que devuelve Mercado Pago. Mantené tanto la URL como el `client_token` fuera de los registros. Conservá todos los parámetros del enlace original. En la [prueba argentina](argentina-tests.md#checkout-pro-via-orders) la orden figuraba en `created`, sin pagos asociados. El SDK leyó `total_paid_amount` como `None`. Distinguí ese caso de un cero explícito. La búsqueda puede omitir el país y el enlace. Consultá la orden completa por ID antes de avanzar. Cuando recibas un aviso, vinculá el ID verificado con la venta y consultá `client.order().get(&id).await?`. Contrastá la aplicación, el vendedor, la moneda, los totales, el pago y las posibles reversiones con los datos guardados.
+
+### Cancelá una orden impaga
+
+Antes de [cancelar](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro/cancel-order/post), consultá la orden y compará la referencia de venta, el vendedor, la aplicación, los importes exactos y los movimientos de pago. Avanzá sólo si la orden está impaga y admite cancelación en `created` o `action_required`. Guardá una clave propia para esta operación y llamá a `client.order().cancel(&id, &cancel_key).await?`. Si perdés la respuesta, recuperá la orden original y conciliá cada pago. Las [pruebas locales de cancelación](../tests/hosted_cancel.rs) cubren un cupón pendiente, una respuesta 503 y datos contradictorios.
 
 ## Prepará una compra de prueba en Argentina
 
@@ -76,7 +80,7 @@ Verificá primero la aplicación y las credenciales en **Prueba**. Separá el na
 ## Probá el servidor en ambos recorridos
 
 ```sh
-cargo test --locked --test hosted_checkout
+cargo test --locked --test hosted_checkout --test hosted_cancel
 ```
 
 Las [pruebas](../tests/hosted_checkout.rs) usan un servidor local y notificaciones ficticias firmadas de forma independiente. El caso de Preferencias espera la aprobación del pago completo y consulta la orden comercial asociada. El de Orders vuelve a consultar la orden en línea original después de recibir un aviso firmado. Estas pruebas cubren el servidor. El recorrido en el navegador, la habilitación para operar y la entrega de avisos del proveedor requieren evidencia propia. Consultá la [matriz de verificación](flows.md).

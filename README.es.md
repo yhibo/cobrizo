@@ -27,7 +27,7 @@ Desde la carpeta del repositorio, ejecutá `cargo run --locked --example NOMBRE`
 | Nombre | Qué podés verificar |
 |---|---|
 | [`checkout_pro`](examples/checkout_pro.rs) | [Crear y consultar una preferencia de Checkout Pro](docs/checkout-pro.es.md) con un precio numérico exacto. |
-| [`checkout_pro_orders`](examples/checkout_pro_orders.rs) | Crear una orden para Checkout Pro, verificar el enlace de pago y consultar el importe pendiente. |
+| [`checkout_pro_orders`](examples/checkout_pro_orders.rs) | Crear una orden para Checkout Pro, verificar el enlace de pago y comprobar si se informó el total pagado. |
 | [`payment`](examples/payment.rs) | Serializar una solicitud de pago y una devolución parcial. |
 | [`webhook`](examples/webhook.rs) | [Verificar un webhook v1](docs/notifications.md) y rechazar un ID de recurso alterado. |
 | [`qr`](examples/qr.rs) | Crear una orden QR argentina y consultar el estado del pago. |
@@ -53,7 +53,7 @@ Cobrizo todavía no está publicado en crates.io. Para usar una revisión fija d
 ```toml
 [dependencies.cobrizo]
 git = "https://github.com/yhibo/cobrizo"
-rev = "1b0fcb5916a5ca3aebed998e90e8694155292d33"
+rev = "d433bcffbdb59895706f88dd12b056ebfa253d5e"
 ```
 
 Para trabajar con una copia local al lado de tu aplicación, usá **en su lugar** el siguiente bloque. Incluye Tokio para el simulador. Si elegiste Git, agregá sólo la sección de Tokio para ejecutar el ejemplo asíncrono.
@@ -134,7 +134,8 @@ El [mapa de la API](docs/coverage.md) cubre los 81 métodos de 19 recursos del [
 
 | Flujo | Qué se comprobó |
 |---|---|
-| [Checkout Pro](docs/checkout-pro.es.md) | Por HTTP local, apertura con Preferencias y Orders, aviso firmado de prueba, consulta del pago y conciliación con la orden comercial. Una notificación repetida no duplica la entrega del ejemplo. |
+| [Checkout Pro con Orders](docs/checkout-pro.es.md) | En el [entorno de prueba de Mercado Pago Argentina](docs/argentina-tests.md#checkout-pro-via-orders) se verificaron la creación, la búsqueda, la consulta y la apertura del formulario de tarjeta como invitado. La última consulta devolvió `created`. |
+| [Conciliación de Checkout Pro](tests/hosted_checkout.rs) | Las pruebas locales cubren Preferencias y Orders, un aviso firmado, la consulta del pago, la conciliación de la orden comercial, avisos duplicados y [cancelación con respuesta incierta](tests/hosted_cancel.rs). |
 | [Checkout API y Payments](tests/checkout_flows.rs) | Por HTTP local, creación, captura, recuperación de respuestas inciertas, reservas, rechazos, cupones pendientes y devoluciones parciales. |
 | [Clientes y suscripciones](tests/recurring_flows.rs) | Por HTTP local, tarjetas tokenizadas, planes, pausa, reactivación, cancelación y consulta del pago asociado a una cuota. |
 | [Point, OAuth, socios y contracargos](tests/platform_flows.rs) | Por HTTP local, terminales, eventos, renovación de acceso, pagos avanzados y consultas por vendedor. |
@@ -143,10 +144,10 @@ El [mapa de la API](docs/coverage.md) cubre los 81 métodos de 19 recursos del [
 Podés repetir los casos de Checkout sin credenciales.
 
 ```sh
-cargo test --locked --test hosted_checkout --test checkout_flows --test checkout_compat
+cargo test --locked --test hosted_checkout --test hosted_cancel --test checkout_flows --test checkout_compat
 ```
 
-Las compras en el checkout alojado, el pago QR desde el celular, la entrega de webhooks y las devoluciones del proveedor siguen pendientes de verificación externa. La [consulta opcional](docs/verification.md#optional-checkout-readback) comprueba una venta de prueba existente sin emitir otro cobro.
+Queda por verificar con el proveedor la aprobación de pagos en Checkout Pro y QR, la entrega de webhooks y las devoluciones. La [consulta opcional](docs/verification.md#optional-checkout-readback) comprueba una venta de prueba existente sin emitir otro cobro.
 
 ## Verificá el código y colaborá
 

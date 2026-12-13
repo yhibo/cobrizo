@@ -1,6 +1,6 @@
 # Cobrizo · Mercado Pago SDK for Rust
 
-> Cobrizo is an independent, unofficial async Rust server SDK. The crate is a source preview available from Git. Offline examples use synthetic data. Argentine QR tests cover a limited set of provider operations.
+> Cobrizo is an independent, unofficial async Rust server SDK. The crate is a source preview available from Git. Offline examples use synthetic data. Argentine provider checks cover the QR order lifecycle and Checkout Pro via Orders through the hosted guest card form. Buyer approval remains unverified.
 
 ## Get started
 

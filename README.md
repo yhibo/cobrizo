@@ -27,7 +27,7 @@ From the checkout, run any of these examples with `cargo run --locked --example 
 | Name | What you can verify |
 |---|---|
 | [`checkout_pro`](examples/checkout_pro.rs) | [Create and retrieve a Checkout Pro preference](docs/checkout-pro.md) with an exact numeric price. |
-| [`checkout_pro_orders`](examples/checkout_pro_orders.rs) | Open a Checkout Pro order, verify the checkout link and read the unpaid order back. |
+| [`checkout_pro_orders`](examples/checkout_pro_orders.rs) | Open a Checkout Pro order, verify the checkout link and check how the order reports the paid total. |
 | [`payment`](examples/payment.rs) | Serialize a Payments API request and a partial refund. |
 | [`webhook`](examples/webhook.rs) | [Verify a v1 webhook](docs/notifications.md) and reject a changed resource ID. |
 | [`qr`](examples/qr.rs) | Create an Argentine QR order and read its payment status. |
@@ -53,7 +53,7 @@ Cobrizo is not published on crates.io. To use a pinned Git revision, add this bl
 ```toml
 [dependencies.cobrizo]
 git = "https://github.com/yhibo/cobrizo"
-rev = "1b0fcb5916a5ca3aebed998e90e8694155292d33"
+rev = "d433bcffbdb59895706f88dd12b056ebfa253d5e"
 ```
 
 To use a local checkout next to your application, use the following block **instead**. It includes Tokio for the simulator. If you chose Git, add only the Tokio section to run the async example.
@@ -134,7 +134,8 @@ The [API map](docs/coverage.md) covers 81 methods across 19 resources from the [
 
 | Workflow | Evidence |
 |---|---|
-| [Checkout Pro](docs/checkout-pro.md) | Local HTTP checks for Preferences and Orders, a signed test event, a fresh payment lookup and Merchant Order reconciliation. A duplicate event fulfills the example sale once. |
+| [Checkout Pro via Orders](docs/checkout-pro.md) | [Mercado Pago Argentina test environment](docs/argentina-tests.md#checkout-pro-via-orders) confirmed creation, search, retrieval and the hosted guest card form. The order was still in `created` on the last read. |
+| [Checkout Pro reconciliation](tests/hosted_checkout.rs) | Local tests cover Preferences and Orders, a signed test event, a fresh payment lookup, Merchant Order reconciliation, duplicate delivery and [uncertain cancellation](tests/hosted_cancel.rs). |
 | [Checkout API and Payments](tests/checkout_flows.rs) | Local HTTP checks for creation, capture, uncertain responses, holds, rejection, pending cash vouchers and partial refunds. |
 | [Customers and subscriptions](tests/recurring_flows.rs) | Local HTTP checks for tokenized cards, plans, pause, resume, cancellation and the payment behind an installment. |
 | [Point, OAuth, partners and chargebacks](tests/platform_flows.rs) | Local HTTP checks for terminals, events, token refresh, advanced payments and seller-scoped reads. |
@@ -143,10 +144,10 @@ The [API map](docs/coverage.md) covers 81 methods across 19 resources from the [
 Repeat the Checkout cases without credentials.
 
 ```sh
-cargo test --locked --test hosted_checkout --test checkout_flows --test checkout_compat
+cargo test --locked --test hosted_checkout --test hosted_cancel --test checkout_flows --test checkout_compat
 ```
 
-Hosted buyer purchases, mobile QR payments, webhook delivery and provider refunds still need external verification. The [optional readback](docs/verification.md#optional-checkout-readback) checks an existing test sale without creating another charge.
+Buyer payment approval in Checkout Pro and QR, webhook delivery and provider refunds still need external verification. The [optional readback](docs/verification.md#optional-checkout-readback) checks an existing test sale without creating another charge.
 
 ## Verify and contribute
 
