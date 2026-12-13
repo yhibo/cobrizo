@@ -2,6 +2,8 @@
 
 ## 0.1.0 · Unreleased
 
+- Reproduced the [Checkout API mode conflict](docs/argentina-tests.md#checkout-environment-diagnostics) with a matching test public key. Added a [local replay](examples/checkout_mode.rs) for Fields, Preferences and Payments search that retains conflicts per sale. The opt-in Preferences check now distinguishes a missing mode from an explicit disagreement between GET and search.
+
 - Reconciled an [Argentine Point QR simulation](docs/argentina-tests.md#point-qr-method-and-refund-receipt) that reported `account_money`. Added a regression for the refund entry's distinct ID, status and link to the original payment.
 - Verified [two Point simulations](docs/argentina-tests.md#point-qr-decline-and-terminal-check) through the original order and payment. Added local tests for a returned method that differs from the requested QR simulation and for `at_terminal` followed by `action_required` with `check_on_terminal`.
 

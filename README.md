@@ -52,7 +52,7 @@ Cobrizo is not published on crates.io. To use a pinned Git revision, add this bl
 ```toml
 [dependencies.cobrizo]
 git = "https://github.com/yhibo/cobrizo"
-rev = "b759eeac6a61a1efd28fc8d43645e073f9b4b0de"
+rev = "afb9eed410d33752b1af3e0d1129e7b84ce46be2"
 ```
 
 To use a local checkout next to your application, use the following block **instead**. It includes Tokio for the simulator. If you chose Git, add only the Tokio section to run the async example.
@@ -135,7 +135,7 @@ The [API map](docs/coverage.md) covers 81 methods across 19 resources from the [
 |---|---|
 | [Checkout Pro via Orders](docs/checkout-pro.md) | The [Argentine test panel and Orders](docs/argentina-tests.md#guest-card-approval) showed one guest Visa payment of ARS 3,153.75 in one installment. The order and payment returned `processed/accredited`. A separate [Payments search](docs/argentina-tests.md#payments-search-environment-conflict) returned a candidate with `live_mode: true`. **Environment conflict unresolved.** |
 | [Checkout Pro via Preferences](docs/argentina-tests.md#checkout-pro-via-preferences) | Creation, GET and search matched the test seller and preference. Search reported `live_mode: true`. The sandbox check rejected it and we stopped before opening checkout. |
-| [Checkout API via Orders](docs/argentina-tests.md#checkout-api-via-orders-with-rapipago) | We verified unpaid Rapipago and [Pago Fácil](docs/argentina-tests.md#checkout-api-via-orders-with-pago-fácil) vouchers. After cancellation, the Pago Fácil payment still included a link and barcode. [Card tokenization](docs/argentina-tests.md#checkout-api-card-tokenization) reported `live_mode: true`. We discarded the result before submitting a card order. |
+| [Checkout API via Orders](docs/argentina-tests.md#checkout-api-via-orders-with-rapipago) | We verified unpaid Rapipago and [Pago Fácil](docs/argentina-tests.md#checkout-api-via-orders-with-pago-fácil) vouchers. After cancellation, the Pago Fácil payment still included a link and barcode. [Fields returned `live_mode: true` twice](docs/argentina-tests.md#checkout-environment-diagnostics). In the second check the returned public key exactly matched the test panel. No card order was submitted. |
 | [Point in Argentina](docs/argentina-tests.md#point-with-a-virtual-terminal) | GETs confirmed all six simulated statuses on a virtual terminal, including [a full refund after a QR simulation](docs/argentina-tests.md#point-qr-method-and-refund-receipt) and [a delayed transition to `action_required`](docs/argentina-tests.md#point-qr-decline-and-terminal-check). We also queried the terminal list and verified [API cancellation](docs/argentina-tests.md#point-api-cancellation) from `created`. Hardware, `cancel_at_terminal` and `/refund` remain unverified. |
 | [Checkout Pro reconciliation](tests/hosted_checkout.rs) | Local tests cover Preferences and Orders, a signed test event, a fresh payment lookup, Merchant Order reconciliation, duplicate delivery and [uncertain cancellation](tests/hosted_cancel.rs). |
 | [Checkout API and Payments](tests/checkout_flows.rs) | Local HTTP checks for creation, capture, uncertain responses, holds, rejection, pending cash vouchers and partial refunds. |

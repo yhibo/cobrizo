@@ -15,6 +15,8 @@ Cobrizo tests multi-request business flows against a local HTTP server. It exerc
 | [Payments API and refunds](../tests/checkout_flows.rs) | Check a [pending payment voucher](https://www.mercadopago.com.ar/developers/es/docs/checkout-api-payments/integration-configuration/other-payment-methods). Resolve a creation conflict by sale reference and ID, cancel a hold, capture part of an authorization, reconcile an incomplete refund receipt and handle a rejected payment in HTTP 201. | [Search by reference and date](argentina-tests.md#payments-search-environment-conflict) returned one approved candidate with `live_mode: true`. No ID lookup, capture or refund followed. |
 | [Response compatibility](../tests/checkout_compat.rs) | Preserve numeric IDs, read empty optional values and current Merchant Order fields, reject malformed totals and invalid root IDs, and check dated searches. | Synthetic variants based on [preference](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/get-preference/get) and [payment](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/get-payment/get) reference examples. |
 
+The [environment example](../examples/checkout_mode.rs) replays [three independent Checkout conflicts](argentina-tests.md#checkout-environment-diagnostics) in memory. Run `cargo run --locked --example checkout_mode` without credentials. A later GET cannot erase an earlier conflict for the same sale.
+
 Run the four suites without credentials from the repository root.
 
 ```sh

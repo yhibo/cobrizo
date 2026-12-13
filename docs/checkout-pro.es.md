@@ -13,6 +13,8 @@ Para redirigir con Preferencias, [Mercado Pago indica usar `init_point` incluso 
 
 **Verificá el entorno antes de abrir el checkout de prueba.** En [la prueba argentina](argentina-tests.md#checkout-pro-via-preferences), el vendedor de prueba devolvió la preferencia esperada y un enlace HTTPS cuyo `pref_id` coincidía con la preferencia. La búsqueda informó `live_mode: true`. Frenamos ahí. Si el campo falta o vale `true`, mantené el enlace en privado y aclará la discrepancia con Mercado Pago antes de seguir.
 
+Ejecutá `cargo run --locked --example checkout_mode` para [reproducir las tres discrepancias sin credenciales](argentina-tests.md#checkout-environment-diagnostics). El Access Token de prueba puede empezar con `APP_USR`. Mantené la venta en revisión aunque una respuesta posterior omita el campo.
+
 ## Probá Preferencias en local
 
 Con los [requisitos de compilación](../README.es.md) instalados, ejecutá el [ejemplo completo en Rust](../examples/checkout_pro.rs) desde la raíz del repositorio.
@@ -90,6 +92,8 @@ Verificá primero la aplicación y las credenciales en **Prueba**. Separá el na
 3. **Conciliá en el servidor.** El [control opcional `pro_accredited`](verification.md#optional-checkout-readback) exige que la orden y su único pago figuren en `processed` con detalle `accredited`. Compara el subtotal del carrito y los importes abonados en centavos. Pasó para esta compra como invitado y rechazó el [carrito sin pagos informados](argentina-tests.md#guest-card-form).
 
 **Frená si hay señales de entorno contradictorias.** Una [búsqueda en Payments](argentina-tests.md#payments-search-environment-conflict) devolvió un posible pago con `live_mode: true` para la misma referencia. Frenamos antes de consultar ese pago por ID. El resultado de Orders por sí solo no confirma el entorno de otra API.
+
+La [URL de retorno de Orders](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/web-integration/configure-back-urls) puede traer `payment_id` y, si está disponible, `order_id`. Tomalos solo como pistas y conciliá contra la orden guardada en el servidor. El retorno no permite dar la venta por cobrada, equiparar el ID de Payments con el de una transacción de Orders ni despejar una duda sobre el entorno.
 
 ## Probá el servidor en ambos recorridos
 

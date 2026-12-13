@@ -1,6 +1,6 @@
 # Mercado Pago Argentina · QR, Point, Checkout Pro and Checkout API results
 
-[QR](#observed-results) · [Point](#point-with-a-virtual-terminal) · [Checkout Pro via Orders](#checkout-pro-via-orders) · [Preferences](#checkout-pro-via-preferences) · [Rapipago](#checkout-api-via-orders-with-rapipago) · [Pago Fácil](#checkout-api-via-orders-with-pago-fácil) · [Manual order](#manual-order-in-the-checkout-api-application) · [Cards](#checkout-api-card-tokenization) · [Private readback](verification.md#optional-sandbox-readback) · [API coverage](coverage.md)
+[QR](#observed-results) · [Point](#point-with-a-virtual-terminal) · [Checkout Pro via Orders](#checkout-pro-via-orders) · [Preferences](#checkout-pro-via-preferences) · [Rapipago](#checkout-api-via-orders-with-rapipago) · [Pago Fácil](#checkout-api-via-orders-with-pago-fácil) · [Manual order](#manual-order-in-the-checkout-api-application) · [Cards](#checkout-api-card-tokenization) · [Environment](#checkout-environment-diagnostics) · [Private readback](verification.md#optional-sandbox-readback) · [API coverage](coverage.md)
 
 On 2026-12-12 an isolated Argentine **Código QR** test application exercised the shared Mercado Pago API. The seller was independently identified in the **Prueba** panel. The API returned the expected ID, site `MLA` and tag `test_user` from `GET /users/me`. The application ID on the test credential panel differed from the parent application's number. The **test** application ID matched the one on the retrieved orders.
 
@@ -267,6 +267,26 @@ On December 13, 2026, we used the public key from the same **Prueba** panel as t
 **The browser tokenization result reported `live_mode: true`.** Our test required an explicit `false`. We discarded the result in the browser before sending a token to the backend. No card order was submitted. The cause remains unresolved. This test establishes neither a charge nor a card rejection.
 
 Keep the [Fields response](https://github.com/mercadopago/sdk-js/blob/main/docs/fields.md) separate from the [server token API](../src/card_token.rs). The browser check never called Cobrizo's token endpoints. A [local regression](../tests/checkout_flows.rs) verifies that the Rust server model preserves an explicit boolean and treats missing or null mode as unknown. Never infer test mode from an active token, a prefix or the seller tag alone.
+
+## Checkout environment diagnostics
+
+**Can `live_mode: true` appear during a test?** We observed it in three different places in Argentina. The cause is unconfirmed. Keep the affected test on hold. A flag alone cannot establish that money moved.
+
+| Source | What we could establish on December 13, 2026 | Where we stopped |
+|---|---|---|
+| [Preferences search](#checkout-pro-via-preferences) | One result for the exact preference reported `true` before checkout. We did not record the mode on the original direct GET. | No redirect or buyer payment. |
+| [Checkout API Fields](#checkout-api-card-tokenization) | Two browser results reported `true`. The first check stopped before comparing keys. The second verified exact key equality. | Both results discarded in the browser. No token sent to our backend or card order created. |
+| [Payments search after Checkout Pro via Orders](#payments-search-environment-conflict) | One candidate reported `true` after a guest Visa approval in **Pagos de prueba**. Its identity remains unconfirmed. | No direct lookup of that candidate. |
+
+**What the key check rules out.** In a new local page, we initialized MercadoPago.js v2 once with the public key from **Prueba** for the dedicated Checkout API Orders application. The local listener had already shut down when we used the official fictional Visa scenario. In the same [Fields response](https://github.com/mercadopago/sdk-js/blob/main/docs/fields.md), `public_key` exactly matched the selected key and `live_mode` was the boolean `true`. That rules out a different returned key in this attempt. Rust never handled the token. Discarding a result locally makes no claim about provider-side revocation.
+
+**What the panel adds.** We checked the product and **Prueba** selector independently for Checkout Pro Orders and Checkout API Orders. One existing HTTP 201 creation log in each panel showed an Argentine ARS order with a test-format ID. Neither creation response displayed in those two test panels included `live_mode`. These logs do not identify the Payments candidate or establish the mode of a separate preference or token.
+
+**Why the prefix cannot decide it.** Mercado Pago [changed test credentials in 2025](https://www.mercadopago.com.ar/developers/es/news/2025/11/19/Streamlined-integration-testing-with-automatic-credentials). The [Checkout Pro test seller guide](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/test-accounts) and [Checkout API Orders credential guide](https://www.mercadopago.com.ar/developers/es/docs/checkout-api-orders/resources/credentials) allow an `APP_USR` access token in **Prueba**. A possible explanation is that seller isolation and the mode flag describe different things. The [Preferences search reference](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/search-preferences/get) describes the flag in terms of payments and chargebacks. It does not explain an unpaid preference. The Fields response type lists the flag without documenting a test-seller exception.
+
+**Safe next step.** Ask Mercado Pago which signal independently proves isolation for each of those endpoints with an automatically assigned test seller. Keep the original reference private. Avoid retries, production credentials, alternate URLs or custom headers to force a different result. The [direct redirect contract](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/get-preference/get) still specifies `init_point` for testing.
+
+Run the [offline replay](../examples/checkout_mode.rs) with `cargo run --locked --example checkout_mode`. It uses synthetic data and keeps the first conflict for each sale even after a later response omits the flag. Payments search in this example applies only after a reported payment. Identity checks, durable storage and the decision to fulfill a sale remain the caller's responsibility.
 
 ## Checkout Pro via Preferences
 

@@ -14,6 +14,7 @@
 
 - [API map](https://github.com/yhibo/cobrizo/blob/main/docs/coverage.md): Rust modules, methods, routes and matching contract tests.
 - [Checkout Pro](https://github.com/yhibo/cobrizo/blob/main/docs/checkout-pro.md): open hosted checkout through Preferences or Orders and reconcile an ARS sale.
+- [Checkout live_mode diagnostics](https://github.com/yhibo/cobrizo/blob/main/docs/argentina-tests.md#checkout-environment-diagnostics) covers test credentials, key comparison, conflicting results and offline reproduction.
 - [Argentine QR](https://github.com/yhibo/cobrizo/blob/main/docs/qr.md): registers, orders, recovery and partial refunds.
 - [Webhooks](https://github.com/yhibo/cobrizo/blob/main/docs/notifications.md): signature coverage and resource reconciliation.
 - [Migration](https://github.com/yhibo/cobrizo/blob/main/docs/migration.md): moving from other Rust, Go and Node.js clients.

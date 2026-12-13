@@ -13,6 +13,8 @@ For direct redirects with Preferences, [Mercado Pago specifies `init_point` even
 
 **Verify test mode before opening a test checkout.** In [our Argentine run](argentina-tests.md#checkout-pro-via-preferences), a test seller returned a matching preference and an HTTPS link whose `pref_id` matched the preference. Search reported `live_mode: true`. We stopped. If that field is missing or true, keep the link private and resolve the conflict with Mercado Pago first.
 
+Run `cargo run --locked --example checkout_mode` to [replay the three conflicts locally](argentina-tests.md#checkout-environment-diagnostics). A test access token can start with `APP_USR`. Keep the original sale on hold even if a later response omits the flag.
+
 ## Try Preferences locally
 
 From the repository root, with the [build requirements](../README.md) installed, run the [complete Rust example](../examples/checkout_pro.rs).
@@ -90,6 +92,8 @@ First confirm the application and credentials in **Prueba**. Isolate the buyer's
 3. **Reconcile on the server.** The [optional `pro_accredited` check](verification.md#optional-checkout-readback) requires `processed` with detail `accredited` on the order and its only payment. It compares the cart subtotal and paid amounts in centavos. It passed for this guest payment and rejected the [cart with no reported payments](argentina-tests.md#guest-card-form).
 
 **Stop on conflicting environment signals.** A separate [Payments search](argentina-tests.md#payments-search-environment-conflict) returned a candidate with `live_mode: true` for the same reference. We stopped before looking up that payment by ID. The Orders result alone cannot establish the environment of another API.
+
+The [Orders return URL](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/web-integration/configure-back-urls) can carry `payment_id` and, when available, `order_id`. Treat them as untrusted hints. Reconcile against the saved order on the server. Never use the redirect to settle a sale, equate a Payments ID with an Orders transaction ID or override an environment conflict.
 
 ## Test the merchant side of both flows
 
