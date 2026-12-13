@@ -2,6 +2,10 @@
 
 ## 0.1.0 · Unreleased
 
+- Added [`reports_live_mode()`](docs/verification.md#order-environment-checks) to both order views. The QR and Checkout Pro examples stop if an order or any payment reports live mode.
+- Preserved the optional environment flag in [direct preference responses](docs/migration.md#preference-response-fields). The sandbox reader stops before search on an explicit production signal.
+- Added a separate [dynamic QR accreditation check](docs/verification.md#qr-payment-accreditation) for a known payment and exact full-price sale. Its positive cases use local receipts.
+- Recorded an unresolved [Payments environment conflict](docs/argentina-tests.md#payments-search-environment-conflict) and added a regression for an approved search result that reports live mode.
 - Added [`pro_accredited`](docs/verification.md#optional-checkout-readback) for a single simulated Visa payment. The check rejected the [Argentine order still in `created`](docs/argentina-tests.md#guest-card-form) with no payments listed. It passed twice on a [separate Argentine guest purchase](docs/argentina-tests.md#guest-card-approval). A new regression distinguishes retry permission from additional reported attempts.
 - Added optional `live_mode` fields to Orders and QR responses. The sandbox readers reject explicit production signals in the order or any payment. See [migration notes](docs/migration.md#order-response-fields) for exhaustive structs and invalid wire values.
 

@@ -89,6 +89,8 @@ First confirm the application and credentials in **Prueba**. Isolate the buyer's
 2. **Check the original order before acting on an error.** Confirm the seller, application, reference, total, time window and payments. If the result is uncertain, space out reads of the same order and set a time limit. Leave the sale pending if it remains unresolved. Never repeat a purchase based on a missing paid total or a retained checkout URL.
 3. **Reconcile on the server.** The [optional `pro_accredited` check](verification.md#optional-checkout-readback) requires `processed` with detail `accredited` on the order and its only payment. It compares the cart subtotal and paid amounts in centavos. It passed for this guest payment and rejected the [cart with no reported payments](argentina-tests.md#guest-card-form).
 
+**Stop on conflicting environment signals.** A separate [Payments search](argentina-tests.md#payments-search-environment-conflict) returned a candidate with `live_mode: true` for the same reference. We stopped before looking up that payment by ID. The Orders result alone cannot establish the environment of another API.
+
 ## Test the merchant side of both flows
 
 ```sh

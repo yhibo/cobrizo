@@ -36,6 +36,10 @@ The pre-release `order::OrderResponse` and `order::PaymentResponse` structs gain
 
 The [Go baseline](go.md) and [Orders reference](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro/get-order/get) do not require this flag. A missing key yields `None`. Cobrizo preserves either boolean and rejects a present null, wrong type or duplicate key in a wire response. If decoding fails after a write, reconcile the original sale before considering another attempt. The [opt-in test readers](verification.md#order-environment-checks) stop on a production signal in the order or any payment.
 
+## Preference response fields
+
+`preference::PreferenceResponse` also exposes an optional `live_mode` on direct responses. For exhaustive literals, add `live_mode: None` when the flag is absent. Use `..` in patterns to ignore extra fields. Both booleans are preserved. A supplied null, wrong type or duplicate key fails decoding. After a failed decode on a write, reconcile before retrying. The [direct GET reference](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/get-preference/get) does not guarantee the field. The sandbox reader still requires an explicit false on the unique matching search result.
+
 ## Guard against accidental capture
 
 When importing JSON, use snake_case API field names. Payment, advanced payment and order creation reject unknown top-level keys. Patch structs using `Field` also reject unknown top-level fields. Omitting `capture` leaves the provider default in effect. Send `false` explicitly when reserving funds without capture. Null capture flags are invalid.

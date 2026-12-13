@@ -34,7 +34,7 @@ The temporary setup used to check updates and removal was separate from the regi
 
 ## Reproduce safely
 
-Run the [QR lifecycle and recovery checks](../tests/qr_lifecycle.rs), Point simulations and Checkout cases locally without credentials. The two external readbacks remain ignored.
+Run the [QR lifecycle and recovery checks](../tests/qr_lifecycle.rs), Point simulations and Checkout cases locally without credentials. The three external readbacks remain ignored.
 
 ```sh
 cargo test --locked --test qr_lifecycle
@@ -53,7 +53,7 @@ External writes were performed in a separately controlled test run. The reposito
 
 For an [expiry check](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/get-order/get), use a separate unpaid dynamic order with a short lifetime. After the deadline, search within the creation window and read the order again. Match the original cart and identifiers. Check the order and its payment independently. Elapsed time alone cannot prove either state.
 
-Use a separate order and a different Argentine test buyer for a mobile purchase. A successful scan alone cannot establish a payment. Verify the payment, any refunds and [notifications](notifications.md) independently. Point event simulation only applies to Point orders.
+For a [mobile purchase](https://www.mercadopago.com.ar/developers/es/docs/qr-code/test-integration/test-purchase), use the app on a phone, a separate order and a different Argentine test buyer. The [full-price QR check](verification.md#qr-payment-accreditation) has passed only on synthetic receipts. A successful scan alone cannot establish a payment. Verify the payment, any refunds and [notifications](notifications.md) independently. Point event simulation only applies to Point orders.
 
 ## Point with a virtual terminal
 
@@ -85,7 +85,7 @@ The [Point status table](https://www.mercadopago.com.ar/developers/es/docs/mp-po
 
 ## Checkout Pro via Orders
 
-On December 12–13, 2026 (Argentina), a separate **Checkout Pro** application configured for **Orders** was checked in **Prueba**. The Rust client verified the expected seller, `MLA` and `test_user` before the requests. We used three separate carts with distinct references and idempotency keys. A [guest Visa purchase](#guest-card-approval) reached accreditation. The other two carts tested a form without payment and cancellation before payment, each for ARS 2,501.00. The first contained two fictional notebooks at ARS 1,250.50 each.
+On December 12–13, 2026 (Argentina), a separate **Checkout Pro** application configured for **Orders** was checked in **Prueba**. The Rust client verified the expected seller, `MLA` and `test_user` before the requests. We used three separate carts with distinct references and idempotency keys. Orders reported accreditation for a [guest Visa purchase](#guest-card-approval). A later [Payments search](#payments-search-environment-conflict) raised an unresolved environment conflict. The other two carts tested a form without payment and cancellation before payment, each for ARS 2,501.00. The first contained two fictional notebooks at ARS 1,250.50 each.
 
 ### Guest card form
 
@@ -120,7 +120,7 @@ On December 13, the seller and application were matched again. The notebook orde
 
 ### Guest card approval
 
-**On December 13, 2026, Mercado Pago Argentina credited one simulated Visa payment for ARS 3,153.75 in Prueba.** Both the order and its only payment reported `processed` with detail `accredited`. This third cart contained one fictional backpack. We used the same order throughout checkout.
+**On December 13, 2026, Checkout Pro via Orders showed one Visa credit payment for ARS 3,153.75 in the Argentine test panel.** See the [conflicting environment signal in Payments](#payments-search-environment-conflict) before interpreting this result. Both the order and its only payment reported `processed` with detail `accredited`. This third cart contained one fictional backpack. We used the same order throughout checkout.
 
 | Step | Observed result |
 |---|---|
@@ -134,7 +134,17 @@ On December 13, the seller and application were matched again. The notebook orde
 
 **Retry permission and payment attempts.** The [order response](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro/get-order/get) reported `config.online.retries.allowed = true` after approval. An initial check flagged the changed configuration. The final read showed `attempt_number = 1` on the only payment and omitted the attempt history. The [regression test](../tests/sandbox/checkout.rs) accepts this combination and rejects conflicting attempt data. The two form submissions yielded one reported payment. A creation key alone cannot protect repeated clicks in hosted checkout.
 
-The order and payment omitted `live_mode`. Test context came from the dedicated application, authenticated Argentine test seller, matching test order and **Pagos de prueba** panel. This scenario covers a simulated guest approval only. It leaves signed webhook delivery, refund calls, other checkout products and production eligibility open.
+The order and payment omitted `live_mode`. Test context came from the dedicated application, authenticated Argentine test seller, matching test order and **Pagos de prueba** panel. The Orders check covers the reported state of this sale. It cannot certify the environment across APIs, signed webhook delivery, refund calls or production eligibility.
+
+### Payments search environment conflict
+
+**Unresolved.** In a separate read-only check, [Payments search](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/search-payments/get) returned one candidate with `live_mode: true`. We stopped before requesting the payment by ID or listing refunds. This check made no writes.
+
+1. The order ID in the **Pagos de prueba** panel matched the saved fingerprint from the original cart. The seller lookup returned HTTP 200, `MLA` and `test_user`. A fresh GET by that order ID again matched the guest cart and its accredited payment. This follow-up relied on the previously verified sale for application identity.
+2. A single `GET /v1/payments/search` used the original external reference and a 40-minute creation window, offset zero and limit two. It returned HTTP 200, one result and a total of one. The seller, reference and numeric amount matched. The result showed `approved` and an explicit `live_mode: true`.
+3. The environment check stopped there. We did not establish that the numeric Payments ID corresponded to the Orders transaction. Creation date, currency, payment method, approval detail and refund state of that search result remain unconfirmed. The flag alone cannot establish that real funds moved.
+
+Keep the two observations separate. The [Orders reference](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro/get-order/get) describes a transaction reference without guaranteeing that it is a Payments ID. Avoid another checkout, capture or refund while the conflict is unresolved. The [local regression](../tests/checkout_flows.rs) preserves the flag for an approved search result and distinguishes it from a missing value.
 
 ## Checkout API via Orders with Rapipago
 
@@ -190,4 +200,4 @@ When reproducing the check, verify the product and credentials independently. St
 
 ## Products without external results
 
-The [workflow matrix](flows.md) and [operation inventory](coverage.md) describe local evidence for methods outside the checks above. Direct Payments, subscriptions, physical Point terminals, OAuth, customer records, disputes and partner flows require their own test prerequisites. Never substitute a live credential, a personal payment instrument or a production notification setting.
+The [workflow matrix](flows.md) and [operation inventory](coverage.md) describe local evidence for methods outside the checks above. Beyond the [Payments search](#payments-search-environment-conflict), direct payment operations, subscriptions, physical Point terminals, OAuth, customer records, disputes and partner flows require their own test prerequisites. Never substitute a live credential, a personal payment instrument or a production notification setting.

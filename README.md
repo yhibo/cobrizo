@@ -51,7 +51,7 @@ Cobrizo is not published on crates.io. To use a pinned Git revision, add this bl
 ```toml
 [dependencies.cobrizo]
 git = "https://github.com/yhibo/cobrizo"
-rev = "85cab09202611ee1beb09cd3bfa0a748433c3b68"
+rev = "c679c6726a10241d02b37eb7b6247d058dd836f8"
 ```
 
 To use a local checkout next to your application, use the following block **instead**. It includes Tokio for the simulator. If you chose Git, add only the Tokio section to run the async example.
@@ -132,7 +132,7 @@ The [API map](docs/coverage.md) covers 81 methods across 19 resources from the [
 
 | Workflow | Evidence |
 |---|---|
-| [Checkout Pro via Orders](docs/checkout-pro.md) | [Mercado Pago Argentina credited a simulated guest purchase](docs/argentina-tests.md#guest-card-approval) for ARS 3,153.75 on a Visa credit card in one installment. The order and its only payment both returned `processed/accredited`. We also checked an [order with no reported payments](docs/argentina-tests.md#guest-card-form) and [cancellation before payment](docs/argentina-tests.md#cancellation-before-payment). |
+| [Checkout Pro via Orders](docs/checkout-pro.md) | The [Argentine test panel and Orders](docs/argentina-tests.md#guest-card-approval) showed one guest Visa payment of ARS 3,153.75 in one installment. The order and payment returned `processed/accredited`. A separate [Payments search](docs/argentina-tests.md#payments-search-environment-conflict) returned a candidate with `live_mode: true`. **Environment conflict unresolved.** |
 | [Checkout Pro via Preferences](docs/argentina-tests.md#checkout-pro-via-preferences) | Creation, GET and search matched the test seller and preference. Search reported `live_mode: true`. The sandbox check rejected it and we stopped before opening checkout. |
 | [Checkout API via Orders](docs/argentina-tests.md#checkout-api-via-orders-with-rapipago) | We verified unpaid Rapipago and [Pago Fácil](docs/argentina-tests.md#checkout-api-via-orders-with-pago-fácil) vouchers. After cancellation, the Pago Fácil payment still included a link and barcode. [Card tokenization](docs/argentina-tests.md#checkout-api-card-tokenization) reported `live_mode: true`. We discarded the result before submitting a card order. |
 | [Point in Argentina](docs/argentina-tests.md#point-with-a-virtual-terminal) | We verified five simulated events on four virtual orders by reading each order and payment. One was credited and fully refunded. The others were declined for insufficient funds, canceled or expired. Hardware and Point's cancel and refund endpoints remain unverified. |

@@ -89,6 +89,8 @@ Verificá primero la aplicación y las credenciales en **Prueba**. Separá el na
 2. **Consultá la orden original ante un error.** Verificá el vendedor, la aplicación, la referencia, el importe, la vigencia y los pagos. Si el resultado es incierto, hacé consultas espaciadas de la misma orden con un límite de tiempo. Si la duda persiste, dejá la venta pendiente. Que falte el total abonado o que la API siga devolviendo el enlace no justifica repetir la compra.
 3. **Conciliá en el servidor.** El [control opcional `pro_accredited`](verification.md#optional-checkout-readback) exige que la orden y su único pago figuren en `processed` con detalle `accredited`. Compara el subtotal del carrito y los importes abonados en centavos. Pasó para esta compra como invitado y rechazó el [carrito sin pagos informados](argentina-tests.md#guest-card-form).
 
+**Frená si hay señales de entorno contradictorias.** Una [búsqueda en Payments](argentina-tests.md#payments-search-environment-conflict) devolvió un posible pago con `live_mode: true` para la misma referencia. Frenamos antes de consultar ese pago por ID. El resultado de Orders por sí solo no confirma el entorno de otra API.
+
 ## Probá el servidor en ambos recorridos
 
 ```sh

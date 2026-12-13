@@ -51,7 +51,7 @@ Cobrizo todavía no está publicado en crates.io. Para usar una revisión fija d
 ```toml
 [dependencies.cobrizo]
 git = "https://github.com/yhibo/cobrizo"
-rev = "85cab09202611ee1beb09cd3bfa0a748433c3b68"
+rev = "c679c6726a10241d02b37eb7b6247d058dd836f8"
 ```
 
 Para trabajar con una copia local al lado de tu aplicación, usá **en su lugar** el siguiente bloque. Incluye Tokio para el simulador. Si elegiste Git, agregá sólo la sección de Tokio para ejecutar el ejemplo asíncrono.
@@ -132,7 +132,7 @@ El [mapa de la API](docs/coverage.md) cubre los 81 métodos de 19 recursos del [
 
 | Flujo | Qué se comprobó |
 |---|---|
-| [Checkout Pro con Orders](docs/checkout-pro.es.md) | [Mercado Pago Argentina acreditó una compra simulada como invitado](docs/argentina-tests.md#guest-card-approval) por ARS 3.153,75 con Visa de crédito en una cuota. Tanto la orden como su único pago devolvieron `processed/accredited`. También verificamos una [orden sin pagos informados](docs/argentina-tests.md#guest-card-form) y una [cancelación antes del pago](docs/argentina-tests.md#cancellation-before-payment). |
+| [Checkout Pro con Orders](docs/checkout-pro.es.md) | El [panel de Prueba de Argentina y Orders](docs/argentina-tests.md#guest-card-approval) mostraron una compra como invitado con Visa en una cuota por ARS 3.153,75. La orden y el pago devolvieron `processed/accredited`. Una [búsqueda en Payments](docs/argentina-tests.md#payments-search-environment-conflict) devolvió un posible pago con `live_mode: true`. **La discrepancia de entorno sigue abierta.** |
 | [Checkout Pro con Preferencias](docs/argentina-tests.md#checkout-pro-via-preferences) | El alta, la consulta y la búsqueda coincidieron en vendedor y preferencia. La búsqueda informó `live_mode: true`. El control de prueba rechazó el resultado y frenamos antes de abrir el checkout. |
 | [Checkout API con Orders](docs/argentina-tests.md#checkout-api-via-orders-with-rapipago) | Verificamos cupones impagos de Rapipago y [Pago Fácil](docs/argentina-tests.md#checkout-api-via-orders-with-pago-fácil). Tras cancelar el de Pago Fácil, la API seguía mostrando un enlace y un código de barras. La [tokenización de tarjeta](docs/argentina-tests.md#checkout-api-card-tokenization) informó `live_mode: true`. Descartamos el resultado antes de enviar una orden con tarjeta. |
 | [Point en Argentina](docs/argentina-tests.md#point-with-a-virtual-terminal) | Verificamos cinco eventos simulados en cuatro órdenes con terminal virtual. Consultamos cada orden y su pago. Una se acreditó y se devolvió por completo. En las demás comprobamos el rechazo por fondos insuficientes, la cancelación y el vencimiento. Quedan por probar la terminal física y las API de cancelación y devolución de Point. |
