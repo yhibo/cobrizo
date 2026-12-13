@@ -145,6 +145,9 @@ impl<'a> Api<'a> {
     ///
     /// HTTP 204 acknowledges the event. Use [`Self::get`] to check the same order
     /// and payment. Early reads can still show `created` or `at_terminal`.
+    /// For `action_required`, inspect both status details for `check_on_terminal`.
+    /// Read the payment method and provider from the payment response. The
+    /// simulated `payment_method_type` need not match the returned method type.
     /// The client sends an idempotency key, but the event endpoint documents
     /// no deduplication guarantee. Wait for the transition without replaying it.
     /// # Errors

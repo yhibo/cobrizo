@@ -498,9 +498,31 @@ async fn point_terminal_setup_drives_order_and_simulated_processing_then_refund(
     read(last, "/v1/orders/ORD01");
 }
 
-// Replay observed GET snapshots in order. A stale or intermediate snapshot must
-// not cause the client to post the event again.
-async fn unpaid_point_event(payload: Value, snapshots: &[(&str, Option<&str>)]) {
+// The GET response describes the payment independently of the event request.
+struct PointDecline {
+    method: Value,
+    provider: Option<&'static str>,
+}
+
+impl PointDecline {
+    fn check(&self, payment: &order::PaymentResponse) {
+        let method = payment.payment_method.as_ref().unwrap();
+        assert_eq!(method.kind.as_deref(), self.method["type"].as_str());
+        assert_eq!(
+            method.id.as_ref().map(cobrizo::Id::as_str),
+            self.method["id"].as_str()
+        );
+        assert_eq!(method.installments, self.method["installments"].as_u64());
+        assert_eq!(payment.provider.as_deref(), self.provider);
+    }
+}
+
+// A stale or intermediate GET must not cause the client to post the event again.
+async fn unpaid_point_event(
+    payload: Value,
+    snapshots: &[(&str, &str, Option<&str>)],
+    decline: Option<PointDecline>,
+) {
     let (client, listener) = common::listener();
     let orders = client.order();
     let event: order::Events = serde_json::from_value(payload.clone()).unwrap();
@@ -510,18 +532,20 @@ async fn unpaid_point_event(payload: Value, snapshots: &[(&str, Option<&str>)]) 
     );
     let id = format!("ORD-{}", event.status);
     let payment_id = format!("PAY-{}", event.status);
-    let body = json!({
+    let mut body = json!({
         "type":"point","external_reference":format!("point-{}", event.status),
-        "expiration_time":"PT10M",
         "config":{"point":{"terminal_id":"TEST__03","print_on_terminal":"no_ticket"}},
         "transactions":{"payments":[{"amount":"2782.75"}]}
     });
-    let snapshot = |status: &str, detail: Option<&str>| {
+    if event.status != "action_required" {
+        body["expiration_time"] = json!("PT10M");
+    }
+    let snapshot = |status: &str, order_detail: &str, detail: Option<&str>| {
         let mut order = body.clone();
         order["id"] = json!(id);
         order["currency"] = json!("ARS");
         order["status"] = json!(status);
-        order["status_detail"] = json!(status);
+        order["status_detail"] = json!(order_detail);
         let payment = &mut order["transactions"]["payments"][0];
         payment["id"] = json!(payment_id);
         payment["status"] = json!(status);
@@ -529,16 +553,20 @@ async fn unpaid_point_event(payload: Value, snapshots: &[(&str, Option<&str>)]) 
             payment["status_detail"] = json!(detail);
         }
         if status == "failed" {
-            payment["payment_method"] = json!({"type":"credit_card","id":"visa","installments":1});
+            let declined = decline.as_ref().unwrap();
+            payment["payment_method"] = declined.method.clone();
+            if let Some(provider) = declined.provider {
+                payment["provider"] = json!(provider);
+            }
         }
         order.to_string()
     };
-    let open = snapshot("created", None);
+    let open = snapshot("created", "created", None);
     let mut replies = vec![(201, open.clone()), (200, open), (204, String::new())];
     replies.extend(
         snapshots
             .iter()
-            .map(|&(status, detail)| (200, snapshot(status, detail))),
+            .map(|&(status, order_detail, detail)| (200, snapshot(status, order_detail, detail))),
     );
     let server = tokio::spawn(sequence::serve(listener, replies));
 
@@ -552,39 +580,44 @@ async fn unpaid_point_event(payload: Value, snapshots: &[(&str, Option<&str>)]) 
         point_payment(&created).id.as_ref().unwrap().as_str(),
         payment_id
     );
-    let check_snapshot = |order: &order::OrderResponse, status: &str, detail: Option<&str>| {
-        check_point_order(order, &created, 278_275);
-        let point = order.config.as_ref().unwrap().point.as_ref().unwrap();
-        assert_eq!(point.terminal_id.as_deref(), Some("TEST__03"));
-        assert_eq!(point.print_on_terminal.as_deref(), Some("no_ticket"));
-        assert_eq!(order.currency.as_ref().unwrap().as_str(), "ARS");
-        assert_eq!(order.status.as_deref(), Some(status));
-        assert_eq!(order.status_detail.as_deref(), Some(status));
-        assert!(order.total_paid_amount.is_none());
-        assert!(order.transactions.as_ref().unwrap().refunds.is_none());
-        let payment = point_payment(order);
-        assert_eq!(payment.status.as_deref(), Some(status));
-        assert_eq!(payment.status_detail.as_deref(), detail);
-        assert!(payment.paid_amount.is_none());
-        assert!(payment.refunded_amount.is_none());
-        if status == "failed" {
-            let method = payment.payment_method.as_ref().unwrap();
-            assert_eq!(method.kind, event.payment_method_type);
-            assert_eq!(method.id.as_ref().unwrap().as_str(), "visa");
-            assert_eq!(method.installments, event.installments);
-        } else {
-            assert!(payment.payment_method.is_none());
-        }
-    };
-    check_snapshot(&created, "created", None);
-    check_snapshot(&orders.get(&created.id).await.unwrap(), "created", None);
+    let check_snapshot =
+        |order: &order::OrderResponse, status: &str, order_detail: &str, detail: Option<&str>| {
+            check_point_order(order, &created, 278_275);
+            let point = order.config.as_ref().unwrap().point.as_ref().unwrap();
+            assert_eq!(point.terminal_id.as_deref(), Some("TEST__03"));
+            assert_eq!(point.print_on_terminal.as_deref(), Some("no_ticket"));
+            assert_eq!(order.currency.as_ref().unwrap().as_str(), "ARS");
+            assert_eq!(order.status.as_deref(), Some(status));
+            assert_eq!(order.status_detail.as_deref(), Some(order_detail));
+            assert_eq!(order.expiration_time, draft.expiration_time);
+            assert!(order.total_paid_amount.is_none());
+            assert!(order.transactions.as_ref().unwrap().refunds.is_none());
+            let payment = point_payment(order);
+            assert_eq!(payment.status.as_deref(), Some(status));
+            assert_eq!(payment.status_detail.as_deref(), detail);
+            assert!(payment.paid_amount.is_none());
+            assert!(payment.refunded_amount.is_none());
+            if status == "failed" {
+                decline.as_ref().unwrap().check(payment);
+            } else {
+                assert!(payment.payment_method.is_none());
+                assert!(payment.provider.is_none());
+            }
+        };
+    check_snapshot(&created, "created", "created", None);
+    check_snapshot(
+        &orders.get(&created.id).await.unwrap(),
+        "created",
+        "created",
+        None,
+    );
     orders
         .events(&created.id, &event, &key(&event_key))
         .await
         .unwrap();
-    for &(status, detail) in snapshots {
+    for &(status, order_detail, detail) in snapshots {
         let current = orders.get(&created.id).await.unwrap();
-        check_snapshot(&current, status, detail);
+        check_snapshot(&current, status, order_detail, detail);
     }
 
     let requests = server.await.unwrap();
@@ -609,9 +642,45 @@ async fn point_failed_event_preserves_the_card_and_decline_after_terminal_pickup
             "payment_method_type":"credit_card","payment_method_id":"visa","installments":1
         }),
         &[
-            ("at_terminal", None),
-            ("failed", Some("insufficient_amount")),
+            ("at_terminal", "at_terminal", None),
+            ("failed", "failed", Some("insufficient_amount")),
         ],
+        Some(PointDecline {
+            method: json!({"type":"credit_card","id":"visa","installments":1}),
+            provider: None,
+        }),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn point_qr_event_preserves_a_distinct_reported_method_and_provider() {
+    // Synthetic response values exercise decoding without assuming a QR-to-method mapping.
+    unpaid_point_event(
+        json!({"status":"failed","payment_method_type":"qr","status_detail":"high_risk"}),
+        &[("failed", "failed", Some("high_risk"))],
+        Some(PointDecline {
+            method: json!({"type":"synthetic_method"}),
+            provider: Some("external"),
+        }),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn point_action_required_reconciles_the_same_payment_after_terminal_pickup() {
+    // A GET still showed at_terminal after 45 seconds. The later read had both details.
+    unpaid_point_event(
+        json!({"status":"action_required"}),
+        &[
+            ("at_terminal", "at_terminal", None),
+            (
+                "action_required",
+                "check_on_terminal",
+                Some("check_on_terminal"),
+            ),
+        ],
+        None,
     )
     .await;
 }
@@ -621,7 +690,8 @@ async fn point_canceled_event_preserves_the_observed_terminal_detail() {
     // The virtual terminal returned this spelling across repeated reads.
     unpaid_point_event(
         json!({"status":"canceled"}),
-        &[("canceled", Some("cancel_by_terminal")); 2],
+        &[("canceled", "canceled", Some("cancel_by_terminal")); 2],
+        None,
     )
     .await;
 }
@@ -630,7 +700,11 @@ async fn point_canceled_event_preserves_the_observed_terminal_detail() {
 async fn point_expired_event_allows_a_stale_created_snapshot() {
     unpaid_point_event(
         json!({"status":"expired"}),
-        &[("created", None), ("expired", Some("expired"))],
+        &[
+            ("created", "created", None),
+            ("expired", "expired", Some("expired")),
+        ],
+        None,
     )
     .await;
 }
