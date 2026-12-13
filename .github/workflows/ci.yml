@@ -41,6 +41,8 @@ jobs:
           cargo test --frozen
           cargo test --frozen --all-features
           cargo run --frozen --example qr
+          cargo run --frozen --example qr_recovery
+          cargo run --frozen --example qr_refund
           cargo run --frozen --example payment
           cargo run --frozen --example checkout_pro
           cargo run --frozen --example checkout_pro_orders

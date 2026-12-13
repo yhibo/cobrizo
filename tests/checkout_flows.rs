@@ -867,6 +867,26 @@ async fn pagofacil_cancel_withholds_the_retained_unpaid_voucher() {
     read(last, "/v1/orders/ORDTST12");
 }
 
+#[test]
+fn retained_ticket_requires_both_waiting_states_and_zero_paid() {
+    let receipt = pagofacil_receipt("before", false);
+    for (path, value) in [
+        ("/status", "canceled"),
+        ("/status_detail", "waiting_capture"),
+        ("/transactions/payments/0/status", "canceled"),
+        (
+            "/transactions/payments/0/status_detail",
+            "canceled_transaction",
+        ),
+        ("/total_paid_amount", "0.01"),
+    ] {
+        let mut fixture: Value = serde_json::from_str(&receipt).unwrap();
+        *fixture.pointer_mut(path).unwrap() = json!(value);
+        let order = serde_json::from_value(fixture).unwrap();
+        assert!(ticket_for_display(&order).is_none(), "check {path}");
+    }
+}
+
 #[tokio::test]
 async fn payments_api_ticket_uses_a_numeric_price_and_a_pending_receipt() {
     let draft = json!({"payment_method_id":"rapipago","transaction_amount":500,

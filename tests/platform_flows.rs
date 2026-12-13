@@ -341,7 +341,7 @@ async fn point_terminal_setup_drives_order_and_simulated_processing_then_refund(
                 "id":"PAY01","status":"refunded","status_detail":"refunded",
                 "amount":"2501.00","paid_amount":"2501.00","refunded_amount":"2501.00"
             }],
-            "refunds":[{"transaction_id":"PAY01","amount":"2501.00","status":"processed"}]
+            "refunds":[{"transaction_id":"PAY01","amount":"2501","status":"processed"}]
         }
     });
     let server = tokio::spawn(sequence::serve(listener, vec![
@@ -417,8 +417,12 @@ async fn point_terminal_setup_drives_order_and_simulated_processing_then_refund(
     let tx = point_payment(&current);
     assert_eq!(tx.status.as_deref(), Some("processed"));
     assert_eq!(tx.status_detail.as_deref(), Some("accredited"));
-    assert_eq!(tx.paid_amount, tx.amount);
-    assert_eq!(tx.paid_amount, current.total_paid_amount);
+    let cents = |amount: &Option<cobrizo::Amount>| {
+        amount.as_ref().and_then(|value| value.to_minor_units(2))
+    };
+    let credited = cents(&tx.paid_amount);
+    assert_eq!(credited, Some(250_100));
+    assert_eq!(credited, cents(&current.total_paid_amount));
     let method = tx.payment_method.as_ref().unwrap();
     assert_eq!(method.kind, event.payment_method_type);
     assert_eq!(method.id.as_ref().unwrap().as_str(), "visa");
@@ -433,15 +437,15 @@ async fn point_terminal_setup_drives_order_and_simulated_processing_then_refund(
     check_point_order(&returned, &created);
     assert_eq!(returned.status.as_deref(), Some("refunded"));
     assert_eq!(returned.status_detail.as_deref(), Some("refunded"));
-    assert_eq!(returned.total_paid_amount, current.total_paid_amount);
+    assert_eq!(cents(&returned.total_paid_amount), credited);
     let payment = point_payment(&returned);
     assert_eq!(payment.status.as_deref(), Some("refunded"));
     assert_eq!(payment.status_detail.as_deref(), Some("refunded"));
-    assert_eq!(payment.paid_amount, tx.paid_amount);
-    assert_eq!(payment.refunded_amount, tx.paid_amount);
+    assert_eq!(cents(&payment.paid_amount), credited);
+    assert_eq!(cents(&payment.refunded_amount), credited);
     let row = single(returned.transactions.as_ref().unwrap().refunds.as_deref());
     assert_eq!(row.transaction_id.as_deref(), Some(payment_id.as_str()));
-    assert_eq!(row.amount, payment.refunded_amount);
+    assert_eq!(cents(&row.amount), credited);
     assert_eq!(row.status.as_deref(), Some("processed"));
     assert!(row.id.is_none());
 
