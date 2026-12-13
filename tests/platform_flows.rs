@@ -299,7 +299,23 @@ fn point_payment(order: &order::OrderResponse) -> &order::PaymentResponse {
 }
 
 #[track_caller]
-fn check_point_order(order: &order::OrderResponse, created: &order::OrderResponse) {
+fn check_point_event(req: &Request, id: &str, intent: &str, body: Value) {
+    check(
+        req,
+        "POST",
+        &format!("/v1/orders/{id}/events"),
+        Some(intent),
+        Some(body),
+    );
+    assert_eq!(
+        req.headers["content-type"],
+        "application/json; charset=UTF-8"
+    );
+    assert!(!req.headers.contains_key("x-allow-cancelable-status"));
+}
+
+#[track_caller]
+fn check_point_order(order: &order::OrderResponse, created: &order::OrderResponse, cents: u64) {
     assert_eq!(order.id, created.id);
     assert_eq!(order.kind.as_deref(), Some("point"));
     assert_eq!(order.external_reference, created.external_reference);
@@ -308,7 +324,7 @@ fn check_point_order(order: &order::OrderResponse, created: &order::OrderRespons
     assert_eq!(payment.id, point_payment(created).id);
     assert_eq!(
         payment.amount.as_ref().unwrap().to_minor_units(2),
-        Some(250_100)
+        Some(cents)
     );
 }
 
@@ -387,7 +403,7 @@ async fn point_terminal_setup_drives_order_and_simulated_processing_then_refund(
     assert_eq!(payment_id.as_str(), "PAY01");
     let initial = orders.get(&created.id).await.unwrap();
     for receipt in [&created, &initial] {
-        check_point_order(receipt, &created);
+        check_point_order(receipt, &created, 250_100);
         assert_eq!(receipt.status.as_deref(), Some("created"));
         assert_eq!(receipt.status_detail.as_deref(), Some("created"));
         assert!(receipt.total_paid_amount.is_none());
@@ -409,7 +425,7 @@ async fn point_terminal_setup_drives_order_and_simulated_processing_then_refund(
         .await
         .unwrap();
     let current = orders.get(&created.id).await.unwrap();
-    check_point_order(&current, &created);
+    check_point_order(&current, &created, 250_100);
     assert_eq!(current.status.as_deref(), Some("processed"));
     assert_eq!(current.status_detail, event.status_detail);
     let config = current.config.as_ref().unwrap().point.as_ref().unwrap();
@@ -434,7 +450,7 @@ async fn point_terminal_setup_drives_order_and_simulated_processing_then_refund(
         .await
         .unwrap();
     let returned = orders.get(&current.id).await.unwrap();
-    check_point_order(&returned, &created);
+    check_point_order(&returned, &created, 250_100);
     assert_eq!(returned.status.as_deref(), Some("refunded"));
     assert_eq!(returned.status_detail.as_deref(), Some("refunded"));
     assert_eq!(cents(&returned.total_paid_amount), credited);
@@ -463,42 +479,188 @@ async fn point_terminal_setup_drives_order_and_simulated_processing_then_refund(
     );
     check(create, "POST", "/v1/orders", Some("new-point"), Some(body));
     read(first, "/v1/orders/ORD01");
-    check(
+    check_point_event(
         simulate,
-        "POST",
-        "/v1/orders/ORD01/events",
-        Some("simulate-paid"),
-        Some(json!({
+        "ORD01",
+        "simulate-paid",
+        json!({
             "status":"processed","status_detail":"accredited","payment_method_type":"credit_card",
             "payment_method_id":"visa","installments":1
-        })),
+        }),
     );
     read(get, "/v1/orders/ORD01");
-    check(
+    check_point_event(
         refund,
-        "POST",
-        "/v1/orders/ORD01/events",
-        Some("simulate-refund"),
-        Some(json!({"status":"refunded"})),
+        "ORD01",
+        "simulate-refund",
+        json!({"status":"refunded"}),
     );
     read(last, "/v1/orders/ORD01");
+}
+
+// Replay observed GET snapshots in order. A stale or intermediate snapshot must
+// not cause the client to post the event again.
+async fn unpaid_point_event(payload: Value, snapshots: &[(&str, Option<&str>)]) {
+    let (client, listener) = common::listener();
+    let orders = client.order();
+    let event: order::Events = serde_json::from_value(payload.clone()).unwrap();
+    assert_eq!(
+        snapshots.last().map(|snapshot| snapshot.0),
+        Some(event.status.as_str())
+    );
+    let id = format!("ORD-{}", event.status);
+    let payment_id = format!("PAY-{}", event.status);
+    let body = json!({
+        "type":"point","external_reference":format!("point-{}", event.status),
+        "expiration_time":"PT10M",
+        "config":{"point":{"terminal_id":"TEST__03","print_on_terminal":"no_ticket"}},
+        "transactions":{"payments":[{"amount":"2782.75"}]}
+    });
+    let snapshot = |status: &str, detail: Option<&str>| {
+        let mut order = body.clone();
+        order["id"] = json!(id);
+        order["currency"] = json!("ARS");
+        order["status"] = json!(status);
+        order["status_detail"] = json!(status);
+        let payment = &mut order["transactions"]["payments"][0];
+        payment["id"] = json!(payment_id);
+        payment["status"] = json!(status);
+        if let Some(detail) = detail {
+            payment["status_detail"] = json!(detail);
+        }
+        if status == "failed" {
+            payment["payment_method"] = json!({"type":"credit_card","id":"visa","installments":1});
+        }
+        order.to_string()
+    };
+    let open = snapshot("created", None);
+    let mut replies = vec![(201, open.clone()), (200, open), (204, String::new())];
+    replies.extend(
+        snapshots
+            .iter()
+            .map(|&(status, detail)| (200, snapshot(status, detail))),
+    );
+    let server = tokio::spawn(sequence::serve(listener, replies));
+
+    let draft: order::Create = serde_json::from_value(body.clone()).unwrap();
+    let create_key = format!("create-{}", event.status);
+    let event_key = format!("simulate-{}", event.status);
+    let created = orders.create(&draft, &key(&create_key)).await.unwrap();
+    assert_eq!(created.id.as_str(), id);
+    assert_eq!(created.external_reference, draft.external_reference);
+    assert_eq!(
+        point_payment(&created).id.as_ref().unwrap().as_str(),
+        payment_id
+    );
+    let check_snapshot = |order: &order::OrderResponse, status: &str, detail: Option<&str>| {
+        check_point_order(order, &created, 278_275);
+        let point = order.config.as_ref().unwrap().point.as_ref().unwrap();
+        assert_eq!(point.terminal_id.as_deref(), Some("TEST__03"));
+        assert_eq!(point.print_on_terminal.as_deref(), Some("no_ticket"));
+        assert_eq!(order.currency.as_ref().unwrap().as_str(), "ARS");
+        assert_eq!(order.status.as_deref(), Some(status));
+        assert_eq!(order.status_detail.as_deref(), Some(status));
+        assert!(order.total_paid_amount.is_none());
+        assert!(order.transactions.as_ref().unwrap().refunds.is_none());
+        let payment = point_payment(order);
+        assert_eq!(payment.status.as_deref(), Some(status));
+        assert_eq!(payment.status_detail.as_deref(), detail);
+        assert!(payment.paid_amount.is_none());
+        assert!(payment.refunded_amount.is_none());
+        if status == "failed" {
+            let method = payment.payment_method.as_ref().unwrap();
+            assert_eq!(method.kind, event.payment_method_type);
+            assert_eq!(method.id.as_ref().unwrap().as_str(), "visa");
+            assert_eq!(method.installments, event.installments);
+        } else {
+            assert!(payment.payment_method.is_none());
+        }
+    };
+    check_snapshot(&created, "created", None);
+    check_snapshot(&orders.get(&created.id).await.unwrap(), "created", None);
+    orders
+        .events(&created.id, &event, &key(&event_key))
+        .await
+        .unwrap();
+    for &(status, detail) in snapshots {
+        let current = orders.get(&created.id).await.unwrap();
+        check_snapshot(&current, status, detail);
+    }
+
+    let requests = server.await.unwrap();
+    let [create, initial, simulate, reads @ ..] = requests.as_slice() else {
+        panic!("missing point request");
+    };
+    let path = format!("/v1/orders/{id}");
+    check(create, "POST", "/v1/orders", Some(&create_key), Some(body));
+    read(initial, &path);
+    check_point_event(simulate, &id, &event_key, payload);
+    assert_eq!(reads.len(), snapshots.len());
+    for request in reads {
+        read(request, &path);
+    }
+}
+
+#[tokio::test]
+async fn point_failed_event_preserves_the_card_and_decline_after_terminal_pickup() {
+    unpaid_point_event(
+        json!({
+            "status":"failed","status_detail":"insufficient_amount",
+            "payment_method_type":"credit_card","payment_method_id":"visa","installments":1
+        }),
+        &[
+            ("at_terminal", None),
+            ("failed", Some("insufficient_amount")),
+        ],
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn point_canceled_event_preserves_the_observed_terminal_detail() {
+    // The virtual terminal returned this spelling across repeated reads.
+    unpaid_point_event(
+        json!({"status":"canceled"}),
+        &[("canceled", Some("cancel_by_terminal")); 2],
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn point_expired_event_allows_a_stale_created_snapshot() {
+    unpaid_point_event(
+        json!({"status":"expired"}),
+        &[("created", None), ("expired", Some("expired"))],
+    )
+    .await;
 }
 
 #[tokio::test]
 async fn point_cancel_conflict_is_reconciled_before_explicit_terminal_cancellation() {
     let (client, listener) = common::listener();
-    let canceled =
-        r#"{"id":"ORD02","type":"point","status":"canceled","status_detail":"canceled_by_api"}"#;
+    let current = json!({
+        "id":"ORD02","type":"point","status":"at_terminal","status_detail":"at_terminal",
+        "transactions":{"payments":[{"id":"PAY02","status":"at_terminal","amount":"31.75"}]}
+    });
+    let pending = json!({
+        "id":"ORD02","status":"at_terminal","status_detail":"at_terminal",
+        "transactions":{"payments":[{
+            "id":"PAY02","status":"at_terminal","status_detail":"cancellation_requested"
+        }]}
+    });
+    let canceled = json!({
+        "id":"ORD02","type":"point","status":"canceled","status_detail":"canceled",
+        "transactions":{"payments":[{
+            "id":"PAY02","status":"canceled","status_detail":"canceled_by_api","amount":"31.75"
+        }]}
+    });
     let server = tokio::spawn(sequence::serve(
         listener,
         vec![
             (409, r#"{"error":"cannot_cancel_order"}"#.into()),
-            (
-                200,
-                r#"{"id":"ORD02","type":"point","status":"at_terminal"}"#.into(),
-            ),
-            (200, canceled.into()),
-            (200, canceled.into()),
+            (200, current.to_string()),
+            (202, pending.to_string()),
+            (200, canceled.to_string()),
         ],
     ));
     let id = "ORD02".parse().unwrap();
@@ -519,16 +681,35 @@ async fn point_cancel_conflict_is_reconciled_before_explicit_terminal_cancellati
     assert_eq!(current.id, id);
     assert_eq!(current.kind.as_deref(), Some("point"));
     assert_eq!(current.status.as_deref(), Some("at_terminal"));
+    let payment = point_payment(&current);
+    assert_eq!(payment.id.as_ref().unwrap().as_str(), "PAY02");
+    assert_eq!(payment.status.as_deref(), Some("at_terminal"));
     let receipt = orders
         .cancel_at_terminal(&current.id, &key("cancel-terminal"))
         .await
         .unwrap();
     assert_eq!(receipt.id, id);
-    assert_eq!(receipt.status.as_deref(), Some("canceled"));
+    assert_eq!(receipt.status.as_deref(), Some("at_terminal"));
+    assert_eq!(receipt.status_detail.as_deref(), Some("at_terminal"));
+    let requested = point_payment(&receipt);
+    assert_eq!(requested.id, payment.id);
+    assert_eq!(requested.status, payment.status);
+    assert_eq!(
+        requested.status_detail.as_deref(),
+        Some("cancellation_requested")
+    );
+    assert!(requested.amount.is_none());
+
+    // Synthetic read after a cancellation notification. HTTP 202 alone is inconclusive.
     let confirmed = orders.get(&receipt.id).await.unwrap();
     assert_eq!(confirmed.id, id);
-    assert_eq!(confirmed.status, receipt.status);
-    assert_eq!(confirmed.status_detail.as_deref(), Some("canceled_by_api"));
+    assert_eq!(confirmed.status.as_deref(), Some("canceled"));
+    assert_eq!(confirmed.status_detail.as_deref(), Some("canceled"));
+    let result = point_payment(&confirmed);
+    assert_eq!(result.id, payment.id);
+    assert_eq!(result.amount, payment.amount);
+    assert_eq!(result.status.as_deref(), Some("canceled"));
+    assert_eq!(result.status_detail.as_deref(), Some("canceled_by_api"));
 
     let requests = server.await.unwrap();
     let [initial, get, override_request, last] = requests.as_slice() else {

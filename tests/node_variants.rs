@@ -288,16 +288,18 @@ async fn point_terminal_and_channel_specific_card_details() {
 
 #[tokio::test]
 async fn terminal_cancel_distinguishes_a_request_from_a_final_status() {
-    for (opt_in, status, detail) in [
-        (false, "canceled", "canceled_by_api"),
-        (true, "at_terminal", "cancellation_requested"),
+    for (opt_in, http_status, status, payment_detail) in [
+        (false, 200, "canceled", "canceled_by_api"),
+        // The header is ignored if the terminal hasn't picked up the order yet.
+        (true, 200, "canceled", "canceled_by_api"),
+        (true, 202, "at_terminal", "cancellation_requested"),
     ] {
         let response = json!({
-            "id":"order-local","status": status,
+            "id":"order-local","status":status,"status_detail":status,
             "config":{"point":{"terminal_id":"local"}},
-            "transactions":{"payments":[{"status_detail":detail}]}
+            "transactions":{"payments":[{"status":status,"status_detail":payment_detail}]}
         });
-        let (client, rx) = common::mock(200, &response.to_string());
+        let (client, rx) = common::mock(http_status, &response.to_string());
         let result = if opt_in {
             client
                 .order()
@@ -321,17 +323,36 @@ async fn terminal_cancel_distinguishes_a_request_from_a_final_status() {
                 .map(String::as_str),
             opt_in.then_some("at_terminal")
         );
+        assert_eq!(result.id, id());
         assert_eq!(result.status.as_deref(), Some(status));
+        assert_eq!(result.status_detail.as_deref(), Some(status));
         assert_eq!(
             result.config.unwrap().point.unwrap().terminal_id.as_deref(),
             Some("local")
         );
-        assert_eq!(
-            result.transactions.unwrap().payments.unwrap()[0]
-                .status_detail
-                .as_deref(),
-            Some(detail)
-        );
+        let payments = result.transactions.unwrap().payments.unwrap();
+        assert_eq!(payments.len(), 1);
+        assert_eq!(payments[0].status.as_deref(), Some(status));
+        assert_eq!(payments[0].status_detail.as_deref(), Some(payment_detail));
+    }
+}
+
+#[tokio::test]
+async fn terminal_cancel_details_stay_distinct_from_api_cancellation() {
+    // Point documents the first spelling, while the virtual terminal returned the second.
+    for detail in [
+        "canceled_on_terminal",
+        "cancel_by_terminal",
+        "canceled_by_api",
+    ] {
+        let order = get(&json!({
+            "id":"order-local","type":"point","status":"canceled","status_detail":"canceled",
+            "transactions":{"payments":[{"status":"canceled","status_detail":detail}]}
+        }))
+        .await;
+        assert_eq!(order.status_detail.as_deref(), Some("canceled"));
+        let payments = order.transactions.unwrap().payments.unwrap();
+        assert_eq!(payments[0].status_detail.as_deref(), Some(detail));
     }
 }
 
@@ -339,7 +360,7 @@ async fn terminal_cancel_distinguishes_a_request_from_a_final_status() {
 async fn failed_debit_event_preserves_default_options_and_requires_no_content() {
     let payload = json!({"status":"failed","status_detail":"insufficient_amount","payment_method_id":"debvisa","payment_method_type":"debit_card"});
     let event = serde_json::from_value(payload.clone()).unwrap();
-    for status in [204, 200] {
+    for status in [204, 200, 202] {
         let (client, rx) = common::mock(status, "");
         let view = client
             .with_options(Options {

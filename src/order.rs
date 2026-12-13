@@ -124,6 +124,10 @@ impl<'a> Api<'a> {
     }
 
     /// `POST /v1/orders/{id}/events`. Only for Point test orders. Never use this for QR.
+    ///
+    /// HTTP 204 acknowledges the event. Use [`Self::get`] to check the same order
+    /// and payment. Early reads can still show `created` or `at_terminal`.
+    /// Allow time for the transition instead of sending the event again.
     /// # Errors
     /// Returns a local validation failure or a redacted request error.
     pub async fn events(
@@ -277,6 +281,11 @@ impl<'a> Api<'a> {
 
 impl Api<'_> {
     /// Request cancellation even when a Point order is already at the terminal.
+    ///
+    /// A successful request can leave the order and payment `at_terminal` with
+    /// payment detail `cancellation_requested` (HTTP 202). Wait for the cancellation
+    /// notification and reconcile both states with [`Self::get`] before treating
+    /// the sale as canceled.
     /// # Errors
     /// Returns an API failure, including when the order is no longer cancelable.
     pub async fn cancel_at_terminal(
