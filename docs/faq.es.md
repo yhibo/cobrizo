@@ -46,7 +46,7 @@ Los [ejemplos](../README.es.md#ejemplos) y las pruebas predeterminadas usan dato
 ## ¿Qué se verificó con Mercado Pago en Argentina?
 
 - [QR](argentina-tests.md#observed-results) cubre alta, consulta, cancelación y vencimiento. Una compra desde el celular sigue pendiente.
-- [Point](argentina-tests.md#point-with-a-virtual-terminal) confirmó por API la acreditación y la devolución simuladas del mismo pago en una terminal virtual.
+- [Point](argentina-tests.md#point-with-a-virtual-terminal) confirmó por API la acreditación y la devolución simuladas del mismo pago en una terminal virtual. También [cancelamos otra orden por API](argentina-tests.md#point-api-cancellation) y verificamos el detalle `canceled_by_api` en el pago.
 - [Checkout Pro con Orders](argentina-tests.md#guest-card-approval) informó una acreditación con Visa como invitado. Una [búsqueda en Payments](argentina-tests.md#payments-search-environment-conflict) devolvió un posible pago con `live_mode: true`. Queda por confirmar si corresponde a la misma transacción.
 - [Rapipago](argentina-tests.md#checkout-api-via-orders-with-rapipago) y [Pago Fácil](argentina-tests.md#checkout-api-via-orders-with-pago-fácil) emitieron cupones impagos. Tras cancelar el cupón de Pago Fácil, la API seguía devolviendo un enlace y un código de barras.
 

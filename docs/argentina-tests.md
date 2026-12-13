@@ -37,7 +37,7 @@ The temporary setup used to check updates and removal was separate from the regi
 Run the [QR lifecycle and recovery checks](../tests/qr_lifecycle.rs), Point simulations and Checkout cases locally without credentials. The three external readbacks remain ignored.
 
 ```sh
-cargo test --locked --test qr_lifecycle
+cargo test --locked --test qr_lifecycle --example qr_recovery
 cargo test --locked --test platform_flows --test point_response --test node_variants
 cargo test --locked --features sandbox --test checkout_flows --test sandbox
 ```
@@ -51,13 +51,50 @@ External writes were performed in a separately controlled test run. The reposito
 5. Cancel only an independently matched test order still in `created` with its payment open. Use the cancellation key and retrieve the order again to check both states. If an assertion fails, reconcile the known order first. Never cancel an unrelated order. Use separate intents for static and hybrid runs.
 6. Check recovery by searching only the expected reference within a narrow [RFC 3339 date range](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-api/search-order/get). Verify the full identity again before acting. Run the [private readback](verification.md#optional-sandbox-readback) while the register still exists. Remove only temporary fixtures whose ownership and lack of outstanding orders are established.
 
-For an [expiry check](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/get-order/get), use a separate unpaid dynamic order with a short lifetime. After the deadline, search within the creation window and read the order again. Match the original cart and identifiers. Check the order and its payment independently. Elapsed time alone cannot prove either state.
+For an [expiry check](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/get-order/get), use a separate unpaid dynamic order with a short lifetime. After the deadline, retrieve the order by its original ID. If you also search within the creation window, keep the direct read independent of the search result. Match the original cart and identifiers. Check the order and its payment independently. Elapsed time alone cannot prove either state.
 
 For a [mobile purchase](https://www.mercadopago.com.ar/developers/es/docs/qr-code/test-integration/test-purchase), use the app on a phone, a separate order and a different Argentine test buyer. The [full-price QR check](verification.md#qr-payment-accreditation) has passed only on synthetic receipts. A successful scan alone cannot establish a payment. Verify the payment, any refunds and [notifications](notifications.md) independently. Point event simulation only applies to Point orders.
 
+## Dynamic QR expiry and accreditation
+
+On December 13, 2026, two lookups for the previous day's cart returned HTTP 200 with empty `data`. Both used the original creation window, one with the external reference and one without. This tells us only that those searches returned no matches. Keep the original order and payment IDs for direct reads. An empty page cannot establish deletion or justify another POST.
+
+We used a **separate** dynamic order in the Argentine QR test application to check how the [accreditation test](verification.md#qr-payment-accreditation) handles an expired payment. We verified the seller, application and register, used a fresh reference and idempotency key, and requested a 60-second lifetime. Three fictional lines totaled ARS 5,500.00.
+
+| Step | Observation |
+|---|---|
+| Create once and retrieve by ID | HTTP 201, then 200. The order and its only payment were both `created`. |
+| Check the QR image locally | We encoded the returned payload with Segno. ZXing-C++ recovered the original bytes at native size and at widths of 216, 256 and 300 pixels. |
+| Retrieve after the requested lifetime | HTTP 200. The same order and payment both had status and detail `expired`. The register, reference, description, line titles, quantities, unit prices and totals matched. No positive paid or refunded amount was reported. |
+| Run the separate accreditation test | Three authenticated GETs ended in `QR accreditation not established`, the expected refusal. This message does not identify which individual condition failed. |
+
+We did not present this short-lived QR to a buyer. The image check verifies the bytes only. The mobile display, scan, buyer approval and successful accreditation still require a separate purchase. The [local regression](../tests/sandbox/qr_accredited.rs) demonstrates why an order can pass identity checks and still fail accreditation.
+
+## QR pricing and item categories
+
+On December 13, 2026, we used the same dedicated Argentine test register in `pdv` mode. The [QR order reference](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/create-order/post) excludes combining item categories with explicit payment method discounts. We kept the two cases separate. Each requested two units at ARS 1,250.50 each, one payment of ARS 2,501.00 and a 30-second duration. We used distinct references and idempotency keys. We did not display the codes or initiate payment.
+
+**Static QR with one external item category.** The POST returned 201 and the first GET returned 200. Both matched the category, quantity, unit price, original amount and duration, with the order and payment in `created`. A GET after a 39-second wait returned 200 but failed the combined expiry check. That response did not isolate which state or detail differed.
+
+A later, bounded search matched the original reference, order and payment by their stored fingerprints. Another GET by ID returned 200. It confirmed `expired/expired` on both the order and payment and retained the category. We never repeated creation. The later result cannot establish the exact transition time.
+
+**Hybrid QR with an offer for account money.** The order total and the only payment amount remained ARS 2,501.00. The offer for `account_money` specified a new total of ARS 2,250.90. All four responses retained both prices and the requested duration.
+
+| Request | Order status and detail | Payment status and detail |
+|---|---|---|
+| POST 201 and first GET 200 | `created/created` | `created/ready_to_process` |
+| GET 200 after a 39-second wait | `created/created` | `created/ready_to_process` |
+| GET 200 after another 40-second wait | `expired/expired` | `expired/expired` |
+
+The waits between reads do not measure the exact transition time. The reads matched the original application, seller, register, reference, order and payment IDs, line and amounts. They confirm an **offered price**. They cannot establish that a buyer saw it or received the discount. The [local regression](../tests/qr_lifecycle.rs) reproduces the delayed transition without a timer or a second write.
+
 ## Point with a virtual terminal
 
-On December 13, 2026, a dedicated **Point** application used the [standard virtual terminal](https://www.mercadopago.com.ar/developers/es/docs/mp-point/integration-test) in **Prueba**. The seller from `GET /users/me` matched the panel, site `MLA` and tag `test_user`. The order requested `no_ticket`, a ten-minute lifetime (`PT10M`) and one payment of ARS 2,501.00.
+On December 13, 2026, a dedicated **Point** application used the [standard virtual terminal](https://www.mercadopago.com.ar/developers/es/docs/mp-point/integration-test) in **Prueba**. The seller from `GET /users/me` matched the panel, site `MLA` and tag `test_user`. Four orders covered five simulated events. A [fifth order](#point-api-cancellation) tested cancellation through the API.
+
+### Simulated processing and refund
+
+The first order requested `no_ticket`, a ten-minute lifetime (`PT10M`) and one payment of ARS 2,501.00.
 
 Each [GET by ID](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/point/orders/get-order/get) matched the order, payment ID, application, seller, reference, country and currency. The SDK reported the amount on the payment and no order `total_amount` in any of the three states.
 
@@ -81,7 +118,24 @@ Three more virtual orders used **one payment of ARS 2,782.75 each**. Each had it
 
 The [Point status table](https://www.mercadopago.com.ar/developers/es/docs/mp-point/resources/status-order-transaction) lists `canceled_on_terminal`. The virtual terminal returned **`cancel_by_terminal`** on repeated reads. Cobrizo [preserves both strings](../tests/node_variants.rs). These three orders omitted `total_amount` and `total_paid_amount`. The payments omitted `paid_amount` and no refund entries appeared. Missing fields do not establish a zero balance.
 
-**All five events were simulations.** The expiry case exercised an event, without waiting for the ten-minute deadline. The checks did not call Point's cancel or refund endpoints, use hardware, process a QR purchase or verify webhook delivery. Use a distinct idempotency key for each operation. A 204 alone cannot establish a transition. Reconcile by ID before taking another action. Only request a simulated refund after confirming processing. See [Point timing and limits](compatibility.md#point-status-simulation).
+**All five events were simulations.** The expiry case exercised an event, without waiting for the ten-minute deadline. Cobrizo sent a distinct key for each operation. The event endpoint gives no documented guarantee of deduplication. A 204 alone cannot establish a transition. Reconcile by ID before taking another action. Only request a simulated refund after confirming processing. See [Point timing and limits](compatibility.md#point-status-simulation).
+
+### Point API cancellation
+
+In the same **Prueba** application, `GET /users/me` returned HTTP 200 for the expected seller with site `MLA` and tag `test_user`. The SDK decoded the HTTP 200 response from [`GET /terminals/v1/list?limit=1&offset=0`](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/point/terminals/get-terminals/get). We recorded no device count or IDs and did not select a terminal from the list.
+
+After checking the seller again, we created a fifth order on the standard virtual terminal with `PT10M`, `no_ticket` and one payment of ARS 2,782.75. The [cancellation request](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/point/orders/cancel-order/post) used its own idempotency key and omitted `x-allow-cancelable-status`. We sent no `/events` request for this order.
+
+| Request | HTTP | Order status and detail | Same payment |
+|---|---|---|---|
+| `POST /v1/orders` | 201 | `created` / `created` | `created` |
+| `GET /v1/orders/{id}` | 200 | `created` / `created` | `created` |
+| `POST /v1/orders/{id}/cancel` | 200 | `canceled` / `canceled` | `canceled` / `canceled_by_api` |
+| `GET /v1/orders/{id}` | 200 | `canceled` / `canceled` | `canceled` / `canceled_by_api` |
+
+All four responses matched the expected application, seller, reference, terminal, order type, currency and payment amount. None reported a positive amount paid or refunded. We saw no `live_mode` flag set to `true`.
+
+This verifies [synchronous cancellation](https://www.mercadopago.com.ar/developers/es/docs/mp-point/payment-processing) from `created`. The Point checks did not exercise `cancel_at_terminal` or `/refund`, use hardware, process a buyer payment or verify webhook delivery.
 
 ## Checkout Pro via Orders
 

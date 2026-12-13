@@ -51,7 +51,7 @@ Cobrizo todavía no está publicado en crates.io. Para usar una revisión fija d
 ```toml
 [dependencies.cobrizo]
 git = "https://github.com/yhibo/cobrizo"
-rev = "c679c6726a10241d02b37eb7b6247d058dd836f8"
+rev = "c6cc6a4e3f73cb8a01a90cc2eb463bf00a4dc975"
 ```
 
 Para trabajar con una copia local al lado de tu aplicación, usá **en su lugar** el siguiente bloque. Incluye Tokio para el simulador. Si elegiste Git, agregá sólo la sección de Tokio para ejecutar el ejemplo asíncrono.
@@ -135,12 +135,12 @@ El [mapa de la API](docs/coverage.md) cubre los 81 métodos de 19 recursos del [
 | [Checkout Pro con Orders](docs/checkout-pro.es.md) | El [panel de Prueba de Argentina y Orders](docs/argentina-tests.md#guest-card-approval) mostraron una compra como invitado con Visa en una cuota por ARS 3.153,75. La orden y el pago devolvieron `processed/accredited`. Una [búsqueda en Payments](docs/argentina-tests.md#payments-search-environment-conflict) devolvió un posible pago con `live_mode: true`. **La discrepancia de entorno sigue abierta.** |
 | [Checkout Pro con Preferencias](docs/argentina-tests.md#checkout-pro-via-preferences) | El alta, la consulta y la búsqueda coincidieron en vendedor y preferencia. La búsqueda informó `live_mode: true`. El control de prueba rechazó el resultado y frenamos antes de abrir el checkout. |
 | [Checkout API con Orders](docs/argentina-tests.md#checkout-api-via-orders-with-rapipago) | Verificamos cupones impagos de Rapipago y [Pago Fácil](docs/argentina-tests.md#checkout-api-via-orders-with-pago-fácil). Tras cancelar el de Pago Fácil, la API seguía mostrando un enlace y un código de barras. La [tokenización de tarjeta](docs/argentina-tests.md#checkout-api-card-tokenization) informó `live_mode: true`. Descartamos el resultado antes de enviar una orden con tarjeta. |
-| [Point en Argentina](docs/argentina-tests.md#point-with-a-virtual-terminal) | Verificamos cinco eventos simulados en cuatro órdenes con terminal virtual. Consultamos cada orden y su pago. Una se acreditó y se devolvió por completo. En las demás comprobamos el rechazo por fondos insuficientes, la cancelación y el vencimiento. Quedan por probar la terminal física y las API de cancelación y devolución de Point. |
+| [Point en Argentina](docs/argentina-tests.md#point-with-a-virtual-terminal) | Simulamos cinco eventos en cuatro órdenes con terminal virtual. Verificamos la acreditación, la devolución total, el rechazo por fondos insuficientes, la cancelación y el vencimiento. También consultamos la lista de terminales y [cancelamos una quinta orden por API](docs/argentina-tests.md#point-api-cancellation) desde `created`. Una nueva consulta confirmó `canceled_by_api` en el mismo pago. Quedan por probar la terminal física, `cancel_at_terminal` y `/refund`. |
 | [Conciliación de Checkout Pro](tests/hosted_checkout.rs) | Las pruebas locales cubren Preferencias y Orders, un aviso firmado, la consulta del pago, la conciliación de la orden comercial, avisos duplicados y [cancelación con respuesta incierta](tests/hosted_cancel.rs). |
 | [Checkout API y Payments](tests/checkout_flows.rs) | Por HTTP local, creación, captura, recuperación de respuestas inciertas, reservas, rechazos, cupones pendientes y devoluciones parciales. |
 | [Clientes y suscripciones](tests/recurring_flows.rs) | Por HTTP local, tarjetas tokenizadas, planes, pausa, reactivación, cancelación y consulta del pago asociado a una cuota. |
 | [Point, OAuth, socios y contracargos](tests/platform_flows.rs) | Por HTTP local, terminales, eventos, renovación de acceso, pagos avanzados y consultas por vendedor. |
-| [QR argentino y catálogos](docs/argentina-tests.md) | Con Mercado Pago en prueba, sucursales, cajas, órdenes estáticas, dinámicas e híbridas hasta la cancelación, vencimiento de una orden dinámica con tres productos, consultas de medios de pago y cotización de cuotas. |
+| [QR argentino y catálogos](docs/argentina-tests.md) | Verificamos sucursales, cajas, medios de pago y cuotas. Confirmamos la cancelación y el vencimiento en los tres modos de QR. Órdenes separadas conservaron la [categoría del producto y la oferta de descuento con dinero en cuenta](docs/argentina-tests.md#qr-pricing-and-item-categories). El [control de acreditación rechazó un QR vencido](docs/argentina-tests.md#dynamic-qr-expiry-and-accreditation). Falta comprobar la compra desde el celular. |
 
 Podés repetir los casos locales de Checkout y Point sin credenciales.
 

@@ -51,7 +51,7 @@ Cobrizo is not published on crates.io. To use a pinned Git revision, add this bl
 ```toml
 [dependencies.cobrizo]
 git = "https://github.com/yhibo/cobrizo"
-rev = "c679c6726a10241d02b37eb7b6247d058dd836f8"
+rev = "c6cc6a4e3f73cb8a01a90cc2eb463bf00a4dc975"
 ```
 
 To use a local checkout next to your application, use the following block **instead**. It includes Tokio for the simulator. If you chose Git, add only the Tokio section to run the async example.
@@ -135,12 +135,12 @@ The [API map](docs/coverage.md) covers 81 methods across 19 resources from the [
 | [Checkout Pro via Orders](docs/checkout-pro.md) | The [Argentine test panel and Orders](docs/argentina-tests.md#guest-card-approval) showed one guest Visa payment of ARS 3,153.75 in one installment. The order and payment returned `processed/accredited`. A separate [Payments search](docs/argentina-tests.md#payments-search-environment-conflict) returned a candidate with `live_mode: true`. **Environment conflict unresolved.** |
 | [Checkout Pro via Preferences](docs/argentina-tests.md#checkout-pro-via-preferences) | Creation, GET and search matched the test seller and preference. Search reported `live_mode: true`. The sandbox check rejected it and we stopped before opening checkout. |
 | [Checkout API via Orders](docs/argentina-tests.md#checkout-api-via-orders-with-rapipago) | We verified unpaid Rapipago and [Pago Fácil](docs/argentina-tests.md#checkout-api-via-orders-with-pago-fácil) vouchers. After cancellation, the Pago Fácil payment still included a link and barcode. [Card tokenization](docs/argentina-tests.md#checkout-api-card-tokenization) reported `live_mode: true`. We discarded the result before submitting a card order. |
-| [Point in Argentina](docs/argentina-tests.md#point-with-a-virtual-terminal) | We verified five simulated events on four virtual orders by reading each order and payment. One was credited and fully refunded. The others were declined for insufficient funds, canceled or expired. Hardware and Point's cancel and refund endpoints remain unverified. |
+| [Point in Argentina](docs/argentina-tests.md#point-with-a-virtual-terminal) | Five simulated events on four virtual orders covered a credited payment, full refund, decline for insufficient funds, cancellation and expiry. We also queried the terminal list and [canceled a fifth order via the API](docs/argentina-tests.md#point-api-cancellation) from `created`. A fresh read confirmed `canceled_by_api` on the same payment. Hardware, `cancel_at_terminal` and `/refund` remain unverified. |
 | [Checkout Pro reconciliation](tests/hosted_checkout.rs) | Local tests cover Preferences and Orders, a signed test event, a fresh payment lookup, Merchant Order reconciliation, duplicate delivery and [uncertain cancellation](tests/hosted_cancel.rs). |
 | [Checkout API and Payments](tests/checkout_flows.rs) | Local HTTP checks for creation, capture, uncertain responses, holds, rejection, pending cash vouchers and partial refunds. |
 | [Customers and subscriptions](tests/recurring_flows.rs) | Local HTTP checks for tokenized cards, plans, pause, resume, cancellation and the payment behind an installment. |
 | [Point, OAuth, partners and chargebacks](tests/platform_flows.rs) | Local HTTP checks for terminals, events, token refresh, advanced payments and seller-scoped reads. |
-| [Argentine QR and catalogs](docs/argentina-tests.md) | Mercado Pago test seller checks for stores, registers, static, dynamic and hybrid orders through cancellation, dynamic cart expiry, payment methods and an installment quote. |
+| [Argentine QR and catalogs](docs/argentina-tests.md) | We checked stores, registers, payment methods and an installment quote. We confirmed cancellation and expiry in all three QR modes. Separate orders retained an [item category and a wallet discount offer](docs/argentina-tests.md#qr-pricing-and-item-categories). The [accreditation check rejected an expired QR](docs/argentina-tests.md#dynamic-qr-expiry-and-accreditation). A mobile purchase remains unverified. |
 
 Repeat the local Checkout and Point cases without credentials.
 

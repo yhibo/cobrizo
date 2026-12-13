@@ -1,6 +1,6 @@
 # Cobrizo · Mercado Pago SDK for Rust
 
-> Cobrizo is an unofficial async Rust server SDK for Mercado Pago, available as a source preview from Git. Argentine tests cover QR order setup, cancellation and expiry, a guest Visa approval reported by Checkout Pro via Orders, unpaid Rapipago and Pago Fácil vouchers, and five Point simulations on virtual orders. A Preferences search and a separate browser card tokenization returned live_mode true in test workflows. Both checks stopped before payment. A separate Payments search after the guest checkout reported live_mode true on one candidate. The environment conflict remains unresolved. QR buyer payments, buyer approval via Preferences or Checkout API, external webhook delivery and the refund endpoint remain unverified.
+> Cobrizo is an unofficial async Rust server SDK for Mercado Pago, available as a source preview from Git. Argentine tests cover QR order setup, cancellation and expiry, a guest Visa approval reported by Checkout Pro via Orders, unpaid Rapipago and Pago Fácil vouchers, and five Point event simulations plus a separate API cancellation on a virtual terminal. A Preferences search and a separate browser card tokenization returned live_mode true in test workflows. Both checks stopped before payment. A separate Payments search after the guest checkout reported live_mode true on one candidate. The environment conflict remains unresolved. QR buyer payments, buyer approval via Preferences or Checkout API, external webhook delivery and the refund endpoint remain unverified.
 
 ## Get started
 
@@ -20,8 +20,10 @@
 
 ## Evidence and boundaries
 
+- [QR pricing and item categories](https://github.com/yhibo/cobrizo/blob/main/docs/argentina-tests.md#qr-pricing-and-item-categories) records a separate wallet offer and a delayed expiry on a hybrid order.
+- [Dynamic QR expiry](https://github.com/yhibo/cobrizo/blob/main/docs/argentina-tests.md#dynamic-qr-expiry-and-accreditation) shows an expired order rejected by the accreditation check. Only local fixtures exercise successful QR accreditation.
 - [Checkout Pro guest approval](https://github.com/yhibo/cobrizo/blob/main/docs/argentina-tests.md#guest-card-approval) records the state returned by Orders. A [Payments search](https://github.com/yhibo/cobrizo/blob/main/docs/argentina-tests.md#payments-search-environment-conflict) produced a conflicting environment signal.
-- [Point simulator](https://github.com/yhibo/cobrizo/blob/main/docs/argentina-tests.md#point-with-a-virtual-terminal) covers processing, full refund, insufficient funds, cancellation and expiry with order and payment reads. The Point cancel and refund endpoints remain unverified externally.
+- [Point simulations](https://github.com/yhibo/cobrizo/blob/main/docs/argentina-tests.md#point-with-a-virtual-terminal) covered processing, full refund, insufficient funds, cancellation and expiry on four virtual orders. The SDK also decoded a terminal list response. [API cancellation](https://github.com/yhibo/cobrizo/blob/main/docs/argentina-tests.md#point-api-cancellation) from `created` on a fifth order returned HTTP 200. A GET confirmed `canceled_by_api` on the same payment. Hardware, `cancel_at_terminal` and `/refund` remain unverified externally.
 - [Checkout API voucher check](https://github.com/yhibo/cobrizo/blob/main/docs/argentina-tests.md#checkout-api-via-orders-with-pago-fácil) covers the unpaid Pago Fácil ticket and retained instructions after cancellation.
 
 - [Workflow checks](https://github.com/yhibo/cobrizo/blob/main/docs/flows.md) separate local simulations from provider evidence for each product.

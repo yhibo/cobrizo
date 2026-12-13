@@ -2,6 +2,9 @@
 
 ## 0.1.0 · Unreleased
 
+- Verified [QR item categories and an account money offer](docs/argentina-tests.md#qr-pricing-and-item-categories) on separate Argentine test orders. Added a regression for a hybrid payment still in `created` after its requested lifetime.
+- Confirmed that the [QR accreditation test](docs/argentina-tests.md#dynamic-qr-expiry-and-accreditation) rejected an expired Argentine test order. Added local regressions for this case and empty order searches after a lost create reply.
+- Verified [Point API cancellation from `created`](docs/argentina-tests.md#point-api-cancellation) on a fifth Argentine virtual order. The cancellation and follow-up GET both returned HTTP 200 with payment detail `canceled_by_api`. The SDK also decoded a terminal list response.
 - Added [`reports_live_mode()`](docs/verification.md#order-environment-checks) to both order views. The QR and Checkout Pro examples stop if an order or any payment reports live mode.
 - Preserved the optional environment flag in [direct preference responses](docs/migration.md#preference-response-fields). The sandbox reader stops before search on an explicit production signal.
 - Added a separate [dynamic QR accreditation check](docs/verification.md#qr-payment-accreditation) for a known payment and exact full-price sale. Its positive cases use local receipts.
