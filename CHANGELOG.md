@@ -2,6 +2,7 @@
 
 ## 0.1.0 · Unreleased
 
+- Verified [the original Checkout Pro test cart](docs/argentina-tests.md#guest-card-form) with `pro_created`. A late read still returned a link. The [Orders example](examples/checkout_pro_orders.rs) now withholds it after a fixed window measured from the first attempt.
 - Added [`pro_created`](docs/verification.md#optional-checkout-readback) to the optional Checkout readback. It checks a manual cart's subtotal and rejects conflicting payment activity while preserving the generic `order` check.
 - Verified [three additional virtual Point orders](docs/argentina-tests.md#decline-cancellation-and-expiry) through reads after each event. Added regressions for insufficient funds, cancellation and expiry, including the observed `cancel_by_terminal` detail. Corrected local API cancellation scenarios to distinguish a pending HTTP 202 from final cancellation.
 - Reconciled [simulated Point processing and refund](docs/argentina-tests.md#point-with-a-virtual-terminal) with the original payment through authenticated reads. Added regressions for a missing total, an unrelated refund and a one-cent mismatch.

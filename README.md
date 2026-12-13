@@ -51,7 +51,7 @@ Cobrizo is not published on crates.io. To use a pinned Git revision, add this bl
 ```toml
 [dependencies.cobrizo]
 git = "https://github.com/yhibo/cobrizo"
-rev = "ddfee1075c79789a2c678f3b6f28b41b6d86e5b3"
+rev = "3941be3b176642d215c2ab8e2e7215a2396157ed"
 ```
 
 To use a local checkout next to your application, use the following block **instead**. It includes Tokio for the simulator. If you chose Git, add only the Tokio section to run the async example.
@@ -132,7 +132,7 @@ The [API map](docs/coverage.md) covers 81 methods across 19 resources from the [
 
 | Workflow | Evidence |
 |---|---|
-| [Checkout Pro via Orders](docs/checkout-pro.md) | In [Mercado Pago Argentina’s test environment](docs/argentina-tests.md#checkout-pro-via-orders), we created, found and retrieved two orders. The first opened the guest card form. We canceled the second and verified `canceled` by ID. It still returned a checkout link. |
+| [Checkout Pro via Orders](docs/checkout-pro.md) | In [Mercado Pago Argentina’s test environment](docs/argentina-tests.md#checkout-pro-via-orders), we created, found and retrieved two orders. The first opened the guest card form and still returned a link past the default test window. The second still returned a link after we confirmed cancellation by ID. |
 | [Checkout Pro via Preferences](docs/argentina-tests.md#checkout-pro-via-preferences) | Creation, GET and search matched the test seller and preference. Search reported `live_mode: true`. The sandbox check rejected it and we stopped before opening checkout. |
 | [Checkout API via Orders](docs/argentina-tests.md#checkout-api-via-orders-with-rapipago) | We verified unpaid Rapipago and [Pago Fácil](docs/argentina-tests.md#checkout-api-via-orders-with-pago-fácil) vouchers. After cancellation, the Pago Fácil payment still included a link and barcode. [Card tokenization](docs/argentina-tests.md#checkout-api-card-tokenization) reported `live_mode: true`. We discarded the result before submitting a card order. |
 | [Point in Argentina](docs/argentina-tests.md#point-with-a-virtual-terminal) | We verified five simulated events on four virtual orders by reading each order and payment. One was credited and fully refunded. The others were declined for insufficient funds, canceled or expired. Hardware and Point's cancel and refund endpoints remain unverified. |

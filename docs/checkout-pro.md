@@ -71,7 +71,11 @@ Expect `Verified a local Checkout Pro order in ARS. Status created. Paid total n
 
 Save the returned order ID and associate it with the original sale. Use the provider's `checkout_url` for the buyer. Keep the URL and `client_token` out of logs. Preserve all query parameters in the returned link. In our [Argentine test](argentina-tests.md#checkout-pro-via-orders), the order was `created` with no payment listed. The SDK read `total_paid_amount` as `None`. Keep that distinct from an explicit zero. A search result can omit both the country and the link. Check the full order by ID before proceeding. On an event, bind the verified resource ID to the sale and call `client.order().get(&id).await?`. Check the application, seller, currency, totals, payment and reversals against the stored sale.
 
-**Check the state before showing the payment link again.** In the [two-line cancellation test](argentina-tests.md#cancellation-before-payment), a GET returned `checkout_url` even after the order reached `canceled`. Stop offering the link on cancellation. If the current state or identity is uncertain, keep the sale pending for reconciliation.
+**Check the time window as well as the state.** Our [test order](argentina-tests.md#guest-card-form) still returned `created` and a link after four hours. For a Checkout Pro order in `created` without an explicit duration, the [API reference](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro/create-order/post) gives one hour in sandbox and 24 hours in production. A GET does not restart that clock.
+
+The local example sends `expiration_time: "PT1H"` at the order level. It keeps the first attempt time and idempotency key in memory. On your server, persist the original body, key and timestamp before the first POST. The example stops offering the link one hour after that attempt, even when GET omits the duration. This conservative shop cutoff can precede the provider's [deadline measured from creation](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/additional-settings/define-order-validity). The example assumes immediate availability and stops on a scheduled start or a different duration. A payment's own expiry is separate.
+
+In the [two-line cancellation test](argentina-tests.md#cancellation-before-payment), a GET returned `checkout_url` even after the order reached `canceled`. Stop offering the link on cancellation. If the current state, timing or identity is uncertain, keep the sale pending for reconciliation.
 
 ### Cancel an unpaid order
 
