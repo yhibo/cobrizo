@@ -90,7 +90,7 @@ The waits between reads do not measure the exact transition time. The reads matc
 
 ## Point with a virtual terminal
 
-On December 13, 2026, a dedicated **Point** application used the [standard virtual terminal](https://www.mercadopago.com.ar/developers/es/docs/mp-point/integration-test) in **Prueba**. The seller from `GET /users/me` matched the panel, site `MLA` and tag `test_user`. Four orders covered five simulated events. A [fifth order](#point-api-cancellation) tested cancellation through the API.
+On December 13, 2026, a dedicated **Point** application used the [standard virtual terminal](https://www.mercadopago.com.ar/developers/es/docs/mp-point/integration-test) in **Prueba**. The seller from `GET /users/me` matched the panel, site `MLA` and tag `test_user`. The first four orders covered five simulated events. A [fifth order](#point-api-cancellation) tested cancellation through the API. [Two more orders](#point-qr-decline-and-terminal-check) covered a decline requested with `payment_method_type=qr` and the remaining simulation status, `action_required`. An [eighth virtual order](#point-qr-method-and-refund-receipt) checked how a successful QR simulation represents the payment and refund.
 
 ### Simulated processing and refund
 
@@ -118,7 +118,7 @@ Three more virtual orders used **one payment of ARS 2,782.75 each**. Each had it
 
 The [Point status table](https://www.mercadopago.com.ar/developers/es/docs/mp-point/resources/status-order-transaction) lists `canceled_on_terminal`. The virtual terminal returned **`cancel_by_terminal`** on repeated reads. Cobrizo [preserves both strings](../tests/node_variants.rs). These three orders omitted `total_amount` and `total_paid_amount`. The payments omitted `paid_amount` and no refund entries appeared. Missing fields do not establish a zero balance.
 
-**All five events were simulations.** The expiry case exercised an event, without waiting for the ten-minute deadline. Cobrizo sent a distinct key for each operation. The event endpoint gives no documented guarantee of deduplication. A 204 alone cannot establish a transition. Reconcile by ID before taking another action. Only request a simulated refund after confirming processing. See [Point timing and limits](compatibility.md#point-status-simulation).
+**These first five events were simulations.** The expiry case exercised an event, without waiting for the ten-minute deadline. Cobrizo sent a distinct key for each operation. The event endpoint gives no documented guarantee of deduplication. A 204 alone cannot establish a transition. Reconcile by ID before taking another action. Only request a simulated refund after confirming processing. See [Point timing and limits](compatibility.md#point-status-simulation).
 
 ### Point API cancellation
 
@@ -136,6 +136,32 @@ After checking the seller again, we created a fifth order on the standard virtua
 All four responses matched the expected application, seller, reference, terminal, order type, currency and payment amount. None reported a positive amount paid or refunded. We saw no `live_mode` flag set to `true`.
 
 This verifies [synchronous cancellation](https://www.mercadopago.com.ar/developers/es/docs/mp-point/payment-processing) from `created`. The Point checks did not exercise `cancel_at_terminal` or `/refund`, use hardware, process a buyer payment or verify webhook delivery.
+
+### Point QR decline and terminal check
+
+Two new orders on the same standard virtual terminal each requested one payment of ARS 2,782.75 and `no_ticket`. Both creations returned HTTP 201. The first GET of each order returned HTTP 200 with `created` on the order and payment. We sent each event once with a separate key. Both returned HTTP 204. Direct GETs by the original order IDs matched the application, test seller, terminal, reference, currency, amount and original payment IDs.
+
+| Event | GET after the event | What the result establishes |
+|---|---|---|
+| `failed`, method type `qr`, detail `high_risk` | After a 15-second wait, the order and payment showed `failed`. The payment detail was `high_risk`. | The decline matched. The returned payment method type was present and differed from `qr`. The check did not retain its exact value or inspect `provider`. |
+| `action_required` | After a 45-second wait, both statuses were `at_terminal`. The order detail was `at_terminal` and the payment had no detail. A later GET showed `action_required` with detail `check_on_terminal` on both. | The requested status appeared without resending the event. It establishes neither approval nor rejection. |
+
+For the decline, we requested `PT10M` and omitted the brand and installments. A [Point event](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/point/orders/simulate-order/post) with method type `qr` does not exercise [mobile QR checkout](#dynamic-qr-expiry-and-accreditation). Read the payment's method and optional provider independently. A [local regression](../tests/platform_flows.rs) supplies synthetic values for both fields.
+
+For the terminal check, we omitted `expiration_time` and `screen_time`. The responses did not report either field. The [testing guide](https://www.mercadopago.com.ar/developers/es/docs/mp-point/integration-test) describes up to 40 seconds for this PDV scenario. We did not independently verify the simulator's mode or measure the exact transition time. To resume the check, we matched a narrow order search against saved digests of the reference, order ID and payment ID, then read the original order by ID. The search omitted the country. The direct GET confirmed Argentina. Neither case reported a positive paid or refunded amount.
+
+### Point QR method and refund receipt
+
+We created a separate Point test order with one payment of ARS 2,794.25, `PT10M` and `no_ticket`. We left the default payment method unset. The POST returned 201 and a GET by ID returned 200 with `created` on the order and payment. We rechecked the Argentine test seller before each GET. Each write used a distinct key and ran once.
+
+| Request to the Point simulator | Direct GET of the same order after a 16-second wait |
+|---|---|
+| `processed`, detail `accredited`, method type `qr`, without brand or installments. HTTP 204. | HTTP 200. Both the order and payment reported `processed/accredited`. The payment's `paid_amount` and order's `total_paid_amount` matched the full amount. |
+| `refunded` only, after confirming processing. HTTP 204. | HTTP 200. Both reported `refunded/refunded`. Both paid amounts persisted. The payment's `refunded_amount` and the only refund entry matched the full amount. |
+
+**The requested method and reported method differed.** Both post-event GETs returned `account_money` as the payment method's `type` and `id` and omitted the payment's `provider`. The refund entry had status `processed` and its own ID, distinct from the order and payment IDs. Its `transaction_id` matched the original payment. The [receipt regression](../tests/point_response.rs) uses synthetic identifiers.
+
+The test compared selected JSON fields in memory with the Rust model, including IDs, statuses, method, provider and amounts in centavos. These observations apply to this order only. They do not identify the method on the earlier decline or establish a general mapping. Both simulations used `/events`. We did not call `/refund`, use a buyer app or move real funds.
 
 ## Checkout Pro via Orders
 

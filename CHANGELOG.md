@@ -2,6 +2,9 @@
 
 ## 0.1.0 · Unreleased
 
+- Reconciled an [Argentine Point QR simulation](docs/argentina-tests.md#point-qr-method-and-refund-receipt) that reported `account_money`. Added a regression for the refund entry's distinct ID, status and link to the original payment.
+- Verified [two Point simulations](docs/argentina-tests.md#point-qr-decline-and-terminal-check) through the original order and payment. Added local tests for a returned method that differs from the requested QR simulation and for `at_terminal` followed by `action_required` with `check_on_terminal`.
+
 - Verified [QR item categories and an account money offer](docs/argentina-tests.md#qr-pricing-and-item-categories) on separate Argentine test orders. Added a regression for a hybrid payment still in `created` after its requested lifetime.
 - Confirmed that the [QR accreditation test](docs/argentina-tests.md#dynamic-qr-expiry-and-accreditation) rejected an expired Argentine test order. Added local regressions for this case and empty order searches after a lost create reply.
 - Verified [Point API cancellation from `created`](docs/argentina-tests.md#point-api-cancellation) on a fifth Argentine virtual order. The cancellation and follow-up GET both returned HTTP 200 with payment detail `canceled_by_api`. The SDK also decoded a terminal list response.
