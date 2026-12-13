@@ -393,6 +393,7 @@ crate::model! {
         #[serde(rename = "type")]
         kind: String,
         token: String,
+        #[serde(default, deserialize_with = "selected_installments")]
         installments: u64,
         statement_descriptor: String,
         ticket_url: String,
@@ -409,6 +410,18 @@ crate::model! {
         redirect_url: String,
         transaction_security: TransactionSecurityResponse,
     }
+}
+
+// The Point GET schema specifies an integer, but its response example quotes the count.
+// https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/point/orders/get-order/get
+fn selected_installments<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<u64>, D::Error> {
+    let Some(count) = crate::response_fields::integer_or_text(d)? else {
+        return Ok(None);
+    };
+    if !count.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(serde::de::Error::custom("invalid installment count"));
+    }
+    count.parse().map(Some).map_err(serde::de::Error::custom)
 }
 
 crate::model! {
