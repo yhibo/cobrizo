@@ -6,6 +6,32 @@ use cobrizo::{Amount, IdempotencyKey, order};
 use serde_json::{Value, json};
 use server::Step;
 
+// This example expects a fresh order, before any payment attempt.
+// Keep an unreported total distinct from an explicit zero.
+fn created_total(receipt: &order::OrderResponse) -> Result<Option<u64>, &'static str> {
+    let no_activity = receipt.transactions.as_ref().is_none_or(|tx| {
+        tx.payments.as_ref().is_none_or(Vec::is_empty)
+            && tx.cash_outs.as_ref().is_none_or(Vec::is_empty)
+            && tx.refunds.as_ref().is_none_or(Vec::is_empty)
+            && tx.chargebacks.as_ref().is_none_or(Vec::is_empty)
+    });
+    if receipt.status.as_deref() != Some("created")
+        || receipt
+            .status_detail
+            .as_deref()
+            .is_some_and(|d| d != "created")
+        || receipt.splits.as_ref().is_some_and(|v| !v.is_empty())
+        || !no_activity
+    {
+        return Err("reconcile the order before proceeding");
+    }
+    match &receipt.total_paid_amount {
+        None => Ok(None),
+        Some(v) if v.to_minor_units(2) == Some(0) => Ok(Some(0)),
+        Some(_) => Err("unexpected paid amount on a fresh order"),
+    }
+}
+
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // One ARS line. In a cart, also use checked_add across all lines.
@@ -62,7 +88,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         "id":"ORDTST42","type":"online","processing_mode":"manual",
         "external_reference":"sale-42","country_code":"ARG","currency":"ARS",
         "user_id":"901","integration_data":{"application_id":"902"},
-        "status":"created","total_amount":"2501","total_paid_amount":"0"
+        "status":"created","total_amount":"2501"
     });
     let mut opened = pending.clone();
     opened["checkout_url"] = json!("https://checkout.example.invalid/start?order_id=ORDTST42");
@@ -96,22 +122,74 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .as_ref()
                 .and_then(|v| v.to_minor_units(2))
                 != Some(cents)
-            || receipt.status.as_deref() != Some("created")
-            || receipt
-                .total_paid_amount
-                .as_ref()
-                .and_then(|v| v.to_minor_units(2))
-                != Some(0)
+            || receipt.country_code.as_deref() != Some("ARG")
         {
             return Err("reconcile the order before proceeding".into());
         }
     }
+    created_total(&created)?;
+    let paid = created_total(&current)?;
     // This comparison is specific to the loopback fixture. Never log a real URL.
     if created.checkout_url.as_deref()
         != Some("https://checkout.example.invalid/start?order_id=ORDTST42")
     {
         return Err("missing or unexpected checkout URL".into());
     }
-    println!("Verified a local Checkout Pro order in ARS. Order created. No payment received.");
+    if paid.is_none() {
+        println!(
+            "Verified a local Checkout Pro order in ARS. Status created. Paid total not reported."
+        );
+    } else {
+        println!(
+            "Verified a local Checkout Pro order in ARS. Status created. Paid total ARS 0.00."
+        );
+    }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missing_and_zero_are_distinct_and_conflicts_need_review() {
+        let mut order: order::OrderResponse = serde_json::from_value(json!({
+            "id":"ORDTST42","status":"created"
+        }))
+        .unwrap();
+        assert_eq!(created_total(&order), Ok(None));
+        order.total_paid_amount = Some("0.00".parse().unwrap());
+        assert_eq!(created_total(&order), Ok(Some(0)));
+        for value in ["1", "0.001"] {
+            order.total_paid_amount = Some(value.parse().unwrap());
+            assert!(created_total(&order).is_err());
+        }
+        order.total_paid_amount = None;
+        order.transactions =
+            Some(serde_json::from_value(json!({"payments":[{"id":"TX1"}]})).unwrap());
+        assert!(created_total(&order).is_err());
+    }
+
+    #[test]
+    fn unexpected_money_movements_require_review() {
+        for activity in [
+            json!({"splits":[{"receiver_id":"4","receiver_type":"user","amount":"1.00"}]}),
+            json!({"transactions":{"cash_outs":[{"id":"OUT1","amount":"1.00","status":"processed"}]}}),
+            json!({"transactions":{"refunds":[{"id":"REF1"}]}}),
+            json!({"transactions":{"chargebacks":[{"id":"CB1"}]}}),
+        ] {
+            let mut receipt = json!({"id":"ORDTST42","status":"created","total_paid_amount":"0"});
+            receipt
+                .as_object_mut()
+                .unwrap()
+                .extend(activity.as_object().unwrap().clone());
+            let receipt = serde_json::from_value(receipt).unwrap();
+            assert!(created_total(&receipt).is_err(), "{activity}");
+        }
+    }
+
+    #[test]
+    fn exercise_both_http_calls() {
+        main().unwrap();
+    }
 }

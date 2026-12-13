@@ -47,3 +47,7 @@ test = true
 [[example]]
 name = "qr_refund"
 test = true
+
+[[example]]
+name = "checkout_pro_orders"
+test = true

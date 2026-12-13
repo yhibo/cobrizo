@@ -223,17 +223,48 @@ fn approved_status_alone_does_not_release_an_order() {
     }
 }
 
-#[tokio::test]
-async fn hosted_order_exposes_the_redirect_then_reads_back_the_bound_sale() {
-    let checkout = "https://checkout.example.invalid/start?order_id=ORDTST42";
-    let created = json!({
-        "id":"ORDTST42","type":"online","processing_mode":"manual",
-        "status":"created","status_detail":"created","country_code":"ARG","currency":"ARS",
-        "total_amount":"2501.00","total_paid_amount":"0.00","external_reference":REFERENCE,
-        "checkout_url":checkout,"client_token":"private-fixture","user_id":SELLER,
-        "integration_data":{"application_id":APP}
-    });
-    let mut settled = created.clone();
+// One fully paid, unsplit sale. Missing settlement evidence requires review.
+fn accredited_order(o: &order::OrderResponse, expected: &Id) -> bool {
+    let Some(tx) = o.transactions.as_ref() else {
+        return false;
+    };
+    let Some([p]) = tx.payments.as_deref() else {
+        return false;
+    };
+    let cents = |v: &Option<Amount>| v.as_ref().and_then(|v| v.to_minor_units(2));
+    &o.id == expected
+        && o.kind.as_deref() == Some("online")
+        && o.processing_mode.as_deref() == Some("manual")
+        && o.country_code.as_deref() == Some("ARG")
+        && o.currency.as_ref().is_some_and(|v| v.as_str() == "ARS")
+        && o.external_reference.as_deref() == Some(REFERENCE)
+        && o.user_id
+            .as_ref()
+            .is_some_and(|id| id.as_str() == SELLER.to_string())
+        && o.integration_data
+            .as_ref()
+            .and_then(|x| x.application_id.as_ref())
+            .is_some_and(|id| id.as_str() == APP)
+        && o.status.as_deref() == Some("processed")
+        && o.status_detail.as_deref() == Some("accredited")
+        && cents(&o.total_amount) == Some(CENTS)
+        && cents(&o.total_paid_amount) == Some(CENTS)
+        && o.splits.as_ref().is_none_or(Vec::is_empty)
+        && tx.cash_outs.as_ref().is_none_or(Vec::is_empty)
+        && tx.refunds.as_ref().is_some_and(Vec::is_empty)
+        && tx.chargebacks.as_ref().is_some_and(Vec::is_empty)
+        && p.id.is_some()
+        && p.status.as_deref() == Some("processed")
+        && p.status_detail.as_deref() == Some("accredited")
+        && cents(&p.amount) == Some(CENTS)
+        && cents(&p.paid_amount) == Some(CENTS)
+        && p.confirmed_amount
+            .as_ref()
+            .is_none_or(|a| a.to_minor_units(2) == Some(CENTS))
+        && cents(&p.refunded_amount) == Some(0)
+}
+
+fn settled_order(mut settled: Value) -> Value {
     let fields = settled.as_object_mut().unwrap();
     fields.remove("checkout_url");
     fields.remove("client_token");
@@ -241,9 +272,68 @@ async fn hosted_order_exposes_the_redirect_then_reads_back_the_bound_sale() {
     settled["status_detail"] = json!("accredited");
     settled["total_paid_amount"] = json!("2501.0");
     settled["transactions"] = json!({"payments":[{
-        "id":"PAY42","amount":"2501.00","paid_amount":"2501.00","refunded_amount":"0",
+        "id":"PAY42","amount":"2501.00","confirmed_amount":"2501","paid_amount":"2501.00","refunded_amount":"0",
         "status":"processed","status_detail":"accredited"
     }],"refunds":[],"chargebacks":[]});
+    settled
+}
+
+fn order_receipt() -> Value {
+    let checkout = "https://checkout.example.invalid/start?order_id=ORDTST42";
+    json!({
+        "id":"ORDTST42","type":"online","processing_mode":"manual",
+        "status":"created","status_detail":"created","country_code":"ARG","currency":"ARS",
+        "total_amount":"2501.00","total_paid_amount":"0.00","external_reference":REFERENCE,
+        "checkout_url":checkout,"client_token":"private-fixture","user_id":SELLER,
+        "integration_data":{"application_id":APP}
+    })
+}
+
+#[test]
+fn processed_alone_or_missing_payment_evidence_never_confirms_a_sale() {
+    let receipt = settled_order(order_receipt());
+    let id = "ORDTST42".parse().unwrap();
+    let check = |v: Value| accredited_order(&serde_json::from_value(v).unwrap(), &id);
+    assert!(check(receipt.clone()));
+    let mut no_capture_field = receipt.clone();
+    no_capture_field["transactions"]["payments"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("confirmed_amount");
+    assert!(check(no_capture_field));
+    let mut split = receipt.clone();
+    split["splits"] = json!([{"receiver_id":"4","receiver_type":"user","amount":"100.00"}]);
+    assert!(!check(split));
+    let mut cash = receipt.clone();
+    cash["transactions"]["cash_outs"] = json!([{"id":"OUT1","amount":"1.00","status":"processed"}]);
+    assert!(!check(cash));
+    for (path, value) in [
+        ("/id", json!("ORDTST43")),
+        ("/processing_mode", json!("automatic")),
+        ("/country_code", json!("BRA")),
+        ("/status", json!("processing")),
+        ("/status_detail", json!("partially_refunded")),
+        ("/total_paid_amount", Value::Null),
+        ("/transactions/refunds", Value::Null),
+        ("/transactions/payments/0/id", Value::Null),
+        ("/transactions/payments/0/amount", json!("1")),
+        ("/transactions/payments/0/paid_amount", json!("2500.99")),
+        ("/transactions/payments/0/confirmed_amount", json!("1.00")),
+        ("/transactions/payments/0/status", json!("failed")),
+        ("/transactions/payments/0/status_detail", json!("rejected")),
+        ("/transactions/payments/0/refunded_amount", json!("0.01")),
+    ] {
+        let mut changed = receipt.clone();
+        *changed.pointer_mut(path).unwrap() = value;
+        assert!(!check(changed), "{path}");
+    }
+}
+
+#[tokio::test]
+async fn hosted_order_exposes_the_redirect_then_reads_back_the_bound_sale() {
+    let checkout = "https://checkout.example.invalid/start?order_id=ORDTST42";
+    let created = order_receipt();
+    let settled = settled_order(created.clone());
     let (client, listener) = common::listener();
     let task = tokio::spawn(sequence::serve(
         listener,
@@ -283,41 +373,7 @@ async fn hosted_order_exposes_the_redirect_then_reads_back_the_bound_sale() {
     let current = client.order().get(&opened.id).await.unwrap();
     assert_eq!(current.id, opened.id);
     assert!(current.checkout_url.is_none() && current.client_token.is_none());
-    assert_eq!(current.kind.as_deref(), Some("online"));
-    assert_eq!(current.external_reference, request.external_reference);
-    assert_eq!(current.currency.unwrap().as_str(), "ARS");
-    assert_eq!(current.user_id.unwrap().as_str(), SELLER.to_string());
-    assert_eq!(
-        current
-            .integration_data
-            .unwrap()
-            .application_id
-            .unwrap()
-            .as_str(),
-        APP
-    );
-    assert_eq!(current.status.as_deref(), Some("processed"));
-    assert_eq!(current.status_detail.as_deref(), Some("accredited"));
-    assert_eq!(current.total_amount.unwrap().to_minor_units(2), Some(CENTS));
-    assert_eq!(
-        current.total_paid_amount.unwrap().to_minor_units(2),
-        Some(CENTS)
-    );
-    let tx = current.transactions.unwrap();
-    assert!(tx.refunds.unwrap().is_empty());
-    assert!(tx.chargebacks.unwrap().is_empty());
-    let [payment] = tx.payments.as_deref().unwrap() else {
-        panic!("expected a single payment")
-    };
-    assert_eq!(payment.status.as_deref(), Some("processed"));
-    assert_eq!(
-        payment.paid_amount.as_ref().unwrap().to_minor_units(2),
-        Some(CENTS)
-    );
-    assert_eq!(
-        payment.refunded_amount.as_ref().unwrap().to_minor_units(2),
-        Some(0)
-    );
+    assert!(accredited_order(&current, &id));
     let requests = task.await.unwrap();
     assert_eq!(requests[0].method, "POST");
     assert_eq!(requests[0].target, "/v1/orders");
@@ -353,4 +409,91 @@ async fn malformed_order_receipt_needs_reconciliation() {
         request.await.unwrap().headers["x-idempotency-key"],
         "local-once"
     );
+}
+
+#[tokio::test]
+async fn hosted_search_summary_is_not_the_full_checkout_receipt() {
+    let mut full = order_receipt();
+    let fields = full.as_object_mut().unwrap();
+    for field in ["total_paid_amount", "status_detail", "client_token"] {
+        fields.remove(field);
+    }
+    full["items"] = json!([{"title":"Notebook","quantity":2,"unit_price":"1250.50"}]);
+    let mut hit = full.clone();
+    let summary = hit.as_object_mut().unwrap();
+    summary.remove("country_code");
+    summary.remove("checkout_url");
+    let (client, listener) = common::listener();
+    let task = tokio::spawn(sequence::serve(
+        listener,
+        vec![
+            (200, json!({"data":[hit]}).to_string()),
+            (200, full.to_string()),
+        ],
+    ));
+    let api = client.order();
+    let page = api
+        .search(&order::Search {
+            begin_date: Some("2026-01-01T01:00:00Z".into()),
+            end_date: Some("2026-01-01T01:05:00Z".into()),
+            external_reference: Some(REFERENCE.into()),
+            limit: Some(2),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    let Some([candidate]) = page.data.as_deref() else {
+        panic!("expected one search hit")
+    };
+    assert!(candidate.country_code.is_none() && candidate.checkout_url.is_none());
+    assert_eq!(candidate.external_reference.as_deref(), Some(REFERENCE));
+    let receipt = api.get(&candidate.id).await.unwrap();
+    assert_eq!(candidate.id, receipt.id);
+    for o in [candidate, &receipt] {
+        assert_eq!(o.kind.as_deref(), Some("online"));
+        assert_eq!(o.processing_mode.as_deref(), Some("manual"));
+        assert_eq!(o.external_reference.as_deref(), Some(REFERENCE));
+        assert_eq!(o.status.as_deref(), Some("created"));
+        assert!(o.total_paid_amount.is_none() && o.status_detail.is_none());
+        assert_eq!(
+            o.total_amount.as_ref().unwrap().to_minor_units(2),
+            Some(CENTS)
+        );
+        assert_eq!(o.currency.as_ref().unwrap().as_str(), "ARS");
+        assert_eq!(o.user_id.as_ref().unwrap().as_str(), SELLER.to_string());
+        assert_eq!(
+            o.integration_data
+                .as_ref()
+                .unwrap()
+                .application_id
+                .as_ref()
+                .unwrap()
+                .as_str(),
+            APP
+        );
+        assert!(!accredited_order(o, &candidate.id));
+    }
+    let Some([line]) = receipt.items.as_deref() else {
+        panic!("expected one line")
+    };
+    assert_eq!(line.quantity, Some(2));
+    assert_eq!(
+        line.unit_price.as_ref().unwrap().to_minor_units(2),
+        Some(125050)
+    );
+    assert_eq!(receipt.country_code.as_deref(), Some("ARG"));
+    assert_eq!(
+        receipt.checkout_url.as_deref(),
+        Some("https://checkout.example.invalid/start?order_id=ORDTST42")
+    );
+    let reqs = task.await.unwrap();
+    assert_eq!(reqs.len(), 2);
+    assert_eq!(reqs[0].method, "GET");
+    assert!(reqs[0].target.starts_with("/v1/orders?begin_date="));
+    assert!(
+        reqs[0]
+            .target
+            .contains(&format!("external_reference={REFERENCE}"))
+    );
+    assert_read(&reqs[1], "/v1/orders/ORDTST42");
 }
