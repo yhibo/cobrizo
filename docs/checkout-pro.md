@@ -85,6 +85,8 @@ For a [cancellation](https://www.mercadopago.com.ar/developers/es/reference/onli
 
 First confirm the application and credentials in **Prueba**. Isolate the buyer's browser from the seller session. For [Preferences](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/integration-test/test-purchases), use the separate test buyer account in a private window. For [Orders with a card](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/integration-test/test-purchase-with-card), start in a private window signed out and continue as a guest. Use only the fictional data from the relevant product guide.
 
+For a Visa credit simulation in one installment, use the approval scenario in the Orders guide. Read the original ID on the server. The [optional `pro_accredited` check](verification.md#optional-checkout-readback) requires both the order and its only payment to report `processed` with detail `accredited`. It compares the cart subtotal and amounts in centavos. If the result is delayed, read the same order again without repeating the purchase. In the [Argentine run](argentina-tests.md#guest-card-form), the check rejected the cart still in `created`. The positive result has only been exercised locally.
+
 ## Test the merchant side of both flows
 
 ```sh

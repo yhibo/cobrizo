@@ -85,6 +85,8 @@ Antes de [cancelar](https://www.mercadopago.com.ar/developers/es/reference/onlin
 
 Verificá primero la aplicación y las credenciales en **Prueba**. Separá el navegador del comprador de la sesión del vendedor. Para [Preferencias](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/integration-test/test-purchases), usá la cuenta de comprador de prueba en una ventana privada. Para [Orders con tarjeta](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/integration-test/test-purchase-with-card), empezá en una ventana privada sin sesión iniciada y seguí como invitado. Usá únicamente los datos ficticios de la guía del producto.
 
+Para la simulación de una Visa de crédito en una cuota, usá el escenario de aprobación de la guía de Orders. Consultá el ID original desde el servidor. El [control opcional `pro_accredited`](verification.md#optional-checkout-readback) exige que tanto la orden como su único pago figuren en `processed` con detalle `accredited`. Compara el subtotal del carrito y los importes en centavos. Si la respuesta tarda, volvé a consultar la misma orden sin repetir la compra. En la [prueba argentina](argentina-tests.md#guest-card-form), el control rechazó el carrito que seguía en `created`. La acreditación positiva se comprobó solo con el simulador local.
+
 ## Probá el servidor en ambos recorridos
 
 ```sh

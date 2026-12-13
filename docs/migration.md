@@ -30,6 +30,12 @@ The [mercadopago-sdk-rust 0.1.1 documentation](https://docs.rs/mercadopago-sdk-r
 | SDK-generated key or automatic write retries | Create the key in the application and save it before sending. Reconcile the original attempt before any retry. |
 | Go typed errors or Node exceptions | Match `Error::Request` and `Failure`. Check `is_indeterminate()`. An observer can receive sanitized response metadata. |
 
+## Order response fields
+
+The pre-release `order::OrderResponse` and `order::PaymentResponse` structs gained `live_mode: Option<bool>`. Add `live_mode: None` to exhaustive fixture literals that omit the flag. In a destructuring pattern, bind the new field or use `..`. The dedicated QR response structs already use `#[non_exhaustive]`. There is no new request field.
+
+The [Go baseline](go.md) and [Orders reference](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro/get-order/get) do not require this flag. A missing key yields `None`. Cobrizo preserves either boolean and rejects a present null, wrong type or duplicate key in a wire response. If decoding fails after a write, reconcile the original sale before considering another attempt. The [opt-in test readers](verification.md#order-environment-checks) stop on a production signal in the order or any payment.
+
 ## Guard against accidental capture
 
 When importing JSON, use snake_case API field names. Payment, advanced payment and order creation reject unknown top-level keys. Patch structs using `Field` also reject unknown top-level fields. Omitting `capture` leaves the provider default in effect. Send `false` explicitly when reserving funds without capture. Null capture flags are invalid.

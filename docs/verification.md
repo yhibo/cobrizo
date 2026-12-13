@@ -8,7 +8,9 @@ The local fixtures exercise outgoing requests, response decoding, typed errors a
 
 The Go package ran 132 top-level tests. Its 22 integration cases were inventoried only. The secondary [Node package](upstream.md) ran 190 unit tests with 59 external cases excluded. Source case counts and Rust regression counts have different units. Aliases and helpers can exercise the same endpoint. See [Go mappings](go.json) and [Node mappings](node-coverage.json).
 
-The [CI workflow](../.github/workflows/ci.yml) is configured for Linux on 1.90.0 and stable, and macOS on stable. The [hosted run at f56e35c](https://github.com/yhibo/cobrizo/actions/runs/49080274955) passed on all three targets before the time window checks in the Checkout Pro example. Check [Actions](https://github.com/yhibo/cobrizo/actions/workflows/ci.yml) for each subsequent revision. CI needs public dependencies, uses read-only repository permissions and skips the opt-in external readbacks even with all features enabled.
+The [CI workflow](../.github/workflows/ci.yml) is configured for Linux on 1.90.0 and stable, and macOS on stable. The [hosted run at a697523](https://github.com/yhibo/cobrizo/actions/runs/49084595137) passed on all three targets including the Checkout Pro time window checks, before the new accreditation and environment checks. Check [Actions](https://github.com/yhibo/cobrizo/actions/workflows/ci.yml) for each subsequent revision. CI needs public dependencies, uses read-only repository permissions and skips the opt-in external readbacks even with all features enabled.
+
+At [`85cab09`](https://github.com/yhibo/cobrizo/commit/85cab09202611ee1beb09cd3bfa0a748433c3b68) on macOS, the all-features suite passed 304 tests including nineteen local sandbox checks and six doctests. It skipped two opt-in external reads. [Separate queries of the original cart](argentina-tests.md#guest-card-form) checked that an order in `created` could not pass the accreditation test. The positive approval scenario has only been exercised locally.
 
 At [`3941be3`](https://github.com/yhibo/cobrizo/commit/3941be3b176642d215c2ab8e2e7215a2396157ed) on macOS, the default suite passed 285 tests. The all-features suite passed 299 including fourteen local sandbox safeguards and skipped two external reads. Both counts include six doctests and overlap. Formatting, strict Clippy, rustdoc with warnings denied and all seven examples passed. See [workflow evidence](flows.md) and the separate [provider record](argentina-tests.md).
 
@@ -85,6 +87,10 @@ cargo deny --config deny.toml --manifest-path fuzz/Cargo.toml --locked check
 
 On 2026-12-12 cargo-audit scanned 169 primary and 163 fuzz lockfile dependencies against 1,641 advisories with no reported vulnerability. The two cargo-deny checks passed for advisories, bans, licenses and sources. The all-target graph includes two major versions of the procedural macro parser syn. The LLVM fuzz exception is unused in the main graph. These warnings remain visible. The native host duplicate check was empty. Feature inspection found AWS-LC and no active OpenSSL or ring dependency in the native graph. [Design](../PORTING.md) and [rights](licenses.md) describe the provider and license decisions.
 
+## Order environment checks
+
+The Checkout and QR test readers require the expected seller, site `MLA` and tag `test_user`. A reported seller country must agree with Argentina. The [Orders GET reference](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro/get-order/get) does not promise a `live_mode` field. The SDK preserves a boolean when supplied on an order or a payment. Both test readers reject an explicit `true` anywhere in those positions. Missing fields and `false` cannot replace independent verification in the test panel. The [model compatibility notes](migration.md#order-response-fields) explain how malformed fields are handled.
+
 ## Optional sandbox readback
 
 **Passed separately on 2026-12-12.** The [operation record](argentina-tests.md) distinguishes the readback from separately authorized writes and untested buyer actions. No production operation belongs in this test suite.
@@ -120,18 +126,31 @@ The [Checkout readback](../tests/sandbox/checkout.rs) is a separate, ignored tes
 | Variable | Expected input |
 |---|---|
 | `COBRIZO_TEST_CONTEXT` | `confirmed-dedicated-mla-checkout-test` |
-| `COBRIZO_TEST_PRODUCT` | `preference`, `order`, `pro_created`, `rapipago`, `pagofacil` or `payment` |
+| `COBRIZO_TEST_PRODUCT` | `preference`, `order`, `pro_created`, `pro_accredited`, `rapipago`, `pagofacil` or `payment` |
 | `COBRIZO_TEST_ACCESS_TOKEN`, `COBRIZO_TEST_SELLER` | Test access token and independently established test seller ID |
 | `COBRIZO_TEST_RESOURCE` | The preference ID, an online test order ID starting with `ORDTST`, or a numeric payment ID |
 | `COBRIZO_TEST_EXTERNAL_REFERENCE`, `COBRIZO_TEST_CENTS` | Unique sale reference and positive integer ARS centavos for the full sale |
 | `COBRIZO_TEST_APPLICATION` | Expected test application ID for all products except `payment` |
-| `COBRIZO_TEST_STATUS` | Independently expected status for `order` or `payment`. Use `created` for `pro_created` and `action_required` for `rapipago` or `pagofacil` |
+| `COBRIZO_TEST_STATUS` | Independently expected status for `order` or `payment`. Use `created` for `pro_created`, `processed` for `pro_accredited` and `action_required` for `rapipago` or `pagofacil` |
 
 Order and payment statuses use different vocabularies. The check accepts the [Orders states](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro/get-order/get), including `processing`, `expired` and `canceled`, and the [Payments states](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/get-payment/get), including `in_process`, `in_mediation` and `cancelled`, only for the corresponding resource. Both allow `charged_back`. A match only confirms the expected state. An online GET cannot establish which checkout product created a sale, whether the creation response contained a link or whether anyone opened it.
 
 For a [Checkout Pro cart](argentina-tests.md#guest-card-form) with no reported payment activity, `pro_created` checks more than `order`. It requires `manual` processing, `created` status and a matching subtotal from positive quantities and unit prices. Any reported item currency must be ARS. The check excludes listed payments, refunds, chargebacks, cash-outs, splits, taxes and payment method discounts. Reported shipping costs and marketplace fees must be zero. The check compares the subtotal only. Verify individual lines against the original cart separately.
 
 If reported, the status detail must be `created` and the paid total must equal zero. An absent or null paid total cannot establish a zero balance. This mode does not open a link, check its validity period or authorize a purchase. On December 13, 2026, `pro_created` passed against the [original Argentine test cart](argentina-tests.md#guest-card-form) while neither value was reported. Local tests also cover an explicit zero and reject conflicting payment activity.
+
+For a [simulated card approval](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/integration-test/test-purchase-with-card), use `pro_accredited` only for the single-attempt Visa credit scenario in one installment. The same manual cart checks apply. Require a single payment with an ID and [`processed` with detail `accredited`](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/payment-management/status/order-status) on both the order and payment. The order's paid total, payment amount and paid amount must all equal the expected sale in centavos.
+
+- Any reported confirmation or installment amounts must match the sale. Refunded amounts, tips and payment taxes must be zero when present. A partial refund, extra attempt or discount fails this check.
+- If reported, the attempt number must be one and the capture mode must be `automatic_async`. Other valid checkout configurations can fall outside this narrow test.
+- Missing reversal fields cannot establish a zero refund balance. The read cannot identify how the buyer signed in or which test cardholder name was entered. Record those observations separately without storing the customer's details. See the [negative control](argentina-tests.md#guest-card-form).
+
+Run the approval and environment checks with synthetic data and no credentials.
+
+```sh
+cargo test --locked --features sandbox --test sandbox pro_accredited
+cargo test --locked --features sandbox --test sandbox contradictory_mode
+```
 
 For an [unpaid Argentine voucher](https://www.mercadopago.com.ar/developers/es/docs/checkout-api-orders/integration-test/rapipago-pagofacil), select the exact network. The [Rapipago check](argentina-tests.md#checkout-api-via-orders-with-rapipago) passed with `rapipago` after processing. The [Pago Fácil check](argentina-tests.md#checkout-api-via-orders-with-pago-fácil) passed with `pagofacil` before cancellation. Generic `order` only checks the order-level identity, amount and expected state. A card challenge can also produce `action_required`.
 

@@ -2,6 +2,9 @@
 
 ## 0.1.0 · Unreleased
 
+- Added [`pro_accredited`](docs/verification.md#optional-checkout-readback) for a single simulated Visa payment. The check rejected the [Argentine order still in `created`](docs/argentina-tests.md#guest-card-form) with no payments listed. The positive case uses local data.
+- Added optional `live_mode` fields to Orders and QR responses. The sandbox readers reject explicit production signals in the order or any payment. See [migration notes](docs/migration.md#order-response-fields) for exhaustive structs and invalid wire values.
+
 - Verified [the original Checkout Pro test cart](docs/argentina-tests.md#guest-card-form) with `pro_created`. A late read still returned a link. The [Orders example](examples/checkout_pro_orders.rs) now withholds it after a fixed window measured from the first attempt.
 - Added [`pro_created`](docs/verification.md#optional-checkout-readback) to the optional Checkout readback. It checks a manual cart's subtotal and rejects conflicting payment activity while preserving the generic `order` check.
 - Verified [three additional virtual Point orders](docs/argentina-tests.md#decline-cancellation-and-expiry) through reads after each event. Added regressions for insufficient funds, cancellation and expiry, including the observed `cancel_by_terminal` detail. Corrected local API cancellation scenarios to distinguish a pending HTTP 202 from final cancellation.
