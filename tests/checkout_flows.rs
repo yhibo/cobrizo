@@ -543,15 +543,28 @@ async fn ticket_orders_return_instructions_while_the_sale_is_unpaid() {
     let receipt = json!({
         "id":"ORDTST9","type":"online","external_reference":"ticket-9","country_code":"ARG",
         "status":"action_required","status_detail":"waiting_payment","total_amount":"500.00",
+        "total_paid_amount":"0.00",
         "transactions":{"payments":[{"id":"PAY9","amount":"500.00",
             "status":"action_required","status_detail":"waiting_payment",
             "payment_method":{"id":"rapipago","type":"ticket","barcode_content":"fixture-code",
                 "ticket_url":"https://ticket.example.invalid/9","reference":"fixture-ref"}}]}
     });
+    // Rapipago can return the payment before the voucher is ready. Even
+    // the first GET may have no instructions. Only poll the existing ID.
+    let processing = json!({
+        "id":"ORDTST9","type":"online","external_reference":"ticket-9","country_code":"ARG",
+        "status":"processing","total_amount":"500.00","total_paid_amount":"0",
+        "transactions":{"payments":[{"id":"PAY9","amount":"500.00",
+            "payment_method":{"id":"rapipago","type":"ticket"}}]}
+    });
     let (client, listener) = common::listener();
     let server = tokio::spawn(sequence::serve(
         listener,
-        vec![(201, receipt.to_string()), (200, receipt.to_string())],
+        vec![
+            (201, processing.to_string()),
+            (200, processing.to_string()),
+            (200, receipt.to_string()),
+        ],
     ));
     let draft: order::Create = serde_json::from_value(input.clone()).unwrap();
     let opened = client
@@ -559,16 +572,35 @@ async fn ticket_orders_return_instructions_while_the_sale_is_unpaid() {
         .create(&draft, &key("ticket-order"))
         .await
         .unwrap();
+    let early = client.order().get(&opened.id).await.unwrap();
+    for pending in [&opened, &early] {
+        assert_eq!(pending.id, opened.id);
+        assert_eq!(pending.status.as_deref(), Some("processing"));
+        let method = order_payment(pending).payment_method.as_ref().unwrap();
+        assert!(method.ticket_url.is_none());
+        assert!(method.barcode_content.is_none());
+    }
     let readback = client.order().get(&opened.id).await.unwrap();
     assert_eq!(opened.id, readback.id);
     assert_eq!(readback.external_reference, draft.external_reference);
     assert_eq!(readback.status.as_deref(), Some("action_required"));
     assert_eq!(readback.status_detail.as_deref(), Some("waiting_payment"));
+    assert_eq!(
+        readback
+            .total_paid_amount
+            .as_ref()
+            .unwrap()
+            .to_minor_units(2),
+        Some(0)
+    );
     let leg = order_payment(&readback);
     assert_eq!(leg.id, order_payment(&opened).id);
     assert_eq!(leg.amount, draft.total_amount);
+    assert_eq!(leg.status, readback.status);
     assert_eq!(leg.status_detail.as_deref(), Some("waiting_payment"));
     let method = leg.payment_method.as_ref().unwrap();
+    assert_eq!(method.kind.as_deref(), Some("ticket"));
+    assert_eq!(method.id.as_ref().unwrap().as_str(), "rapipago");
     assert_eq!(
         method.ticket_url.as_deref(),
         Some("https://ticket.example.invalid/9")
@@ -584,6 +616,7 @@ async fn ticket_orders_return_instructions_while_the_sale_is_unpaid() {
         Some(input),
     );
     read(&requests[1], "/v1/orders/ORDTST9");
+    read(&requests[2], "/v1/orders/ORDTST9");
 }
 
 #[tokio::test]
