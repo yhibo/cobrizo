@@ -51,7 +51,7 @@ Cobrizo todavía no está publicado en crates.io. Para usar una revisión fija d
 ```toml
 [dependencies.cobrizo]
 git = "https://github.com/yhibo/cobrizo"
-rev = "b93b510f5c7976fd91c81759509aee2ffc79c340"
+rev = "ddfee1075c79789a2c678f3b6f28b41b6d86e5b3"
 ```
 
 Para trabajar con una copia local al lado de tu aplicación, usá **en su lugar** el siguiente bloque. Incluye Tokio para el simulador. Si elegiste Git, agregá sólo la sección de Tokio para ejecutar el ejemplo asíncrono.
@@ -135,7 +135,7 @@ El [mapa de la API](docs/coverage.md) cubre los 81 métodos de 19 recursos del [
 | [Checkout Pro con Orders](docs/checkout-pro.es.md) | En el [entorno de prueba de Mercado Pago Argentina](docs/argentina-tests.md#checkout-pro-via-orders) creamos, buscamos y consultamos dos órdenes. La primera abrió el formulario de tarjeta como invitado. Cancelamos la segunda y confirmamos `canceled` por ID. Todavía devolvía un enlace de pago. |
 | [Checkout Pro con Preferencias](docs/argentina-tests.md#checkout-pro-via-preferences) | El alta, la consulta y la búsqueda coincidieron en vendedor y preferencia. La búsqueda informó `live_mode: true`. El control de prueba rechazó el resultado y frenamos antes de abrir el checkout. |
 | [Checkout API con Orders](docs/argentina-tests.md#checkout-api-via-orders-with-rapipago) | Verificamos cupones impagos de Rapipago y [Pago Fácil](docs/argentina-tests.md#checkout-api-via-orders-with-pago-fácil). Tras cancelar el de Pago Fácil, la API seguía mostrando un enlace y un código de barras. La [tokenización de tarjeta](docs/argentina-tests.md#checkout-api-card-tokenization) informó `live_mode: true`. Descartamos el resultado antes de enviar una orden con tarjeta. |
-| [Point en Argentina](docs/argentina-tests.md#point-with-a-virtual-terminal) | Simulamos la acreditación y la devolución total de ARS 2.501,00 en una orden con terminal virtual. La API confirmó la misma orden, el mismo pago y el importe. Quedan por probar la terminal física y la API de devoluciones. |
+| [Point en Argentina](docs/argentina-tests.md#point-with-a-virtual-terminal) | Verificamos cinco eventos simulados en cuatro órdenes con terminal virtual. Consultamos cada orden y su pago. Una se acreditó y se devolvió por completo. En las demás comprobamos el rechazo por fondos insuficientes, la cancelación y el vencimiento. Quedan por probar la terminal física y las API de cancelación y devolución de Point. |
 | [Conciliación de Checkout Pro](tests/hosted_checkout.rs) | Las pruebas locales cubren Preferencias y Orders, un aviso firmado, la consulta del pago, la conciliación de la orden comercial, avisos duplicados y [cancelación con respuesta incierta](tests/hosted_cancel.rs). |
 | [Checkout API y Payments](tests/checkout_flows.rs) | Por HTTP local, creación, captura, recuperación de respuestas inciertas, reservas, rechazos, cupones pendientes y devoluciones parciales. |
 | [Clientes y suscripciones](tests/recurring_flows.rs) | Por HTTP local, tarjetas tokenizadas, planes, pausa, reactivación, cancelación y consulta del pago asociado a una cuota. |
@@ -146,7 +146,7 @@ Podés repetir los casos locales de Checkout y Point sin credenciales.
 
 ```sh
 cargo test --locked --test hosted_checkout --test hosted_cancel --test checkout_flows --test checkout_compat
-cargo test --locked --test platform_flows --test point_response
+cargo test --locked --test platform_flows --test point_response --test node_variants
 cargo test --locked --features sandbox --test sandbox
 ```
 

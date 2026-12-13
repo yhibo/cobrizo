@@ -2,6 +2,8 @@
 
 ## 0.1.0 · Unreleased
 
+- Added [`pro_created`](docs/verification.md#optional-checkout-readback) to the optional Checkout readback. It checks a manual cart's subtotal and rejects conflicting payment activity while preserving the generic `order` check.
+- Verified [three additional virtual Point orders](docs/argentina-tests.md#decline-cancellation-and-expiry) through reads after each event. Added regressions for insufficient funds, cancellation and expiry, including the observed `cancel_by_terminal` detail. Corrected local API cancellation scenarios to distinguish a pending HTTP 202 from final cancellation.
 - Reconciled [simulated Point processing and refund](docs/argentina-tests.md#point-with-a-virtual-terminal) with the original payment through authenticated reads. Added regressions for a missing total, an unrelated refund and a one-cent mismatch.
 - Extended the optional checkout check to distinguish Pago Fácil from Rapipago. Verified [Pago Fácil issuance and cancellation](docs/argentina-tests.md#checkout-api-via-orders-with-pago-fácil). The canceled payment still carried its instructions.
 - Documented an [unexpected manual checkout response](docs/argentina-tests.md#manual-order-in-the-checkout-api-application) and a [browser token environment conflict](docs/argentina-tests.md#checkout-api-card-tokenization). Added local coverage for unknown and explicit token modes.

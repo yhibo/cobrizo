@@ -38,7 +38,7 @@ Run the [QR lifecycle and recovery checks](../tests/qr_lifecycle.rs), Point simu
 
 ```sh
 cargo test --locked --test qr_lifecycle
-cargo test --locked --test platform_flows --test point_response
+cargo test --locked --test platform_flows --test point_response --test node_variants
 cargo test --locked --features sandbox --test checkout_flows --test sandbox
 ```
 
@@ -69,7 +69,19 @@ Each [GET by ID](https://www.mercadopago.com.ar/developers/es/reference/in-perso
 
 The refund check accepted either `processed` or `refunded` for the refund entry itself. It did not distinguish the two or check the entry's own ID. The [local flow](../tests/platform_flows.rs) uses a synthetic `processed` entry with no ID. [Response tests](../tests/point_response.rs) cover missing entries and conflicting payment links or amounts.
 
-**Both transitions were simulations.** The run did not call the order refund endpoint, use hardware, process a QR purchase or verify webhook delivery. For an authorized repeat, use a fresh test order and a distinct idempotency key for each operation. Check the order and payment after each event. Only request the simulated refund after confirming processing. A 204 alone cannot establish either transition. See [Point timing and limits](compatibility.md#point-status-simulation).
+### Decline, cancellation and expiry
+
+Three more virtual orders used **one payment of ARS 2,782.75 each**. Each had its own reference, a ten-minute lifetime and `no_ticket`. The test checked the seller before every operation. For each order, creation returned 201 and GET returned 200 with `created` on the order and payment. The order detail was `created` and the payment had no detail. Each event was submitted once and returned 204. Follow-up reads matched the original order, application, seller, terminal, reference, payment ID, currency and payment amount.
+
+| Event requested | GET observations after the event | Final payment on that order |
+|---|---|---|
+| `failed` with `insufficient_amount`, Visa credit, one installment | The order and payment first showed `at_terminal`. Only the order reported that detail. The order then showed `failed` with detail `failed`. | `failed` with detail `insufficient_amount`. The method and installment count matched. |
+| `canceled` | Repeated reads showed `canceled` with order detail `canceled`. | `canceled` with detail `cancel_by_terminal`, without a payment method. |
+| `expired` | Several reads still showed `created`. The order then showed `expired` with detail `expired`. | `expired` with detail `expired`, without a payment method. |
+
+The [Point status table](https://www.mercadopago.com.ar/developers/es/docs/mp-point/resources/status-order-transaction) lists `canceled_on_terminal`. The virtual terminal returned **`cancel_by_terminal`** on repeated reads. Cobrizo [preserves both strings](../tests/node_variants.rs). These three orders omitted `total_amount` and `total_paid_amount`. The payments omitted `paid_amount` and no refund entries appeared. Missing fields do not establish a zero balance.
+
+**All five events were simulations.** The expiry case exercised an event, without waiting for the ten-minute deadline. The checks did not call Point's cancel or refund endpoints, use hardware, process a QR purchase or verify webhook delivery. Use a distinct idempotency key for each operation. A 204 alone cannot establish a transition. Reconcile by ID before taking another action. Only request a simulated refund after confirming processing. See [Point timing and limits](compatibility.md#point-status-simulation).
 
 ## Checkout Pro via Orders
 
@@ -80,11 +92,11 @@ On December 12–13, 2026 (Argentina), a separate **Checkout Pro** application c
 | Step | Observed result |
 |---|---|
 | [Create](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/create-order) | One `POST /v1/orders` returned HTTP 201. The test order ID, seller, application, reference, online type, Argentine country code, ARS currency and total of ARS 2,501.00 matched. A combined check of status, processing mode, link and explicit zero paid failed. The failing field was not isolated on that response. The original ID was retained and creation was never repeated. |
-| Retrieve by ID | Repeated GETs returned HTTP 200. The same order was `online`, `manual` and `created`. The title, quantity and unit price matched. The HTTPS checkout link included the order ID and another parameter. No payments were listed. The SDK reported neither `total_paid_amount` nor `status_detail`. The [opt-in checkout readback](verification.md#optional-checkout-readback) passed twice in separate runs. |
+| Retrieve by ID | Repeated GETs returned HTTP 200. The same order was `online`, `manual` and `created`. The title, quantity and unit price matched. The HTTPS checkout link included the order ID and another parameter. No payments were listed. The SDK reported neither `total_paid_amount` nor `status_detail`. The [opt-in checkout readback](verification.md#optional-checkout-readback) passed on repeated runs. |
 | Search and reconcile | A bounded search by reference returned HTTP 200 and one match. The summary identified the same order, seller, application, reference, mode, type, currency, total and status. It did not report the country or checkout link. The subsequent GET returned both. |
-| [Hosted guest checkout](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/integration-test/test-purchase-with-card) | The provider's link opened in a private browser separate from the seller session. It showed the payment options and then the guest card form. The form was not submitted. The last server read still showed `created` with no payments listed. No approval, rejection, delivery or refund was verified. |
+| [Hosted guest checkout](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/integration-test/test-purchase-with-card) | The provider's link opened in a private browser separate from the seller session. The form showed the expected total and recognized the published fictional Visa. The form was not submitted. Subsequent authenticated reads of the original order still showed `created` with no payments listed. No approval, rejection, delivery or refund was verified. |
 
-The [local example](../examples/checkout_pro_orders.rs) distinguishes an unreported paid total from an explicit zero. It exercises a GET without a link. The [search regression](../tests/hosted_checkout.rs) also covers a direct GET with a link. Use the provider's full URL and reconcile against a saved order ID. Keep checkout links, tokens and buyer details out of logs.
+The [local example](../examples/checkout_pro_orders.rs) distinguishes an unreported paid total from an explicit zero. It exercises a GET without a link. The [search regression](../tests/hosted_checkout.rs) also covers a direct GET with a link. The separate [`pro_created` mode](verification.md#optional-checkout-readback) checks a manual cart for inconsistent totals or signs of payment activity in local fixtures. The external run used `order` plus separate cart and transaction checks. Use the provider's full URL and reconcile against a saved order ID. Keep checkout links, tokens and buyer details out of logs.
 
 ### Cancellation before payment
 
