@@ -24,18 +24,48 @@ macro_rules! model {
         $crate::redact!(Search);
     };
     ($name:ident { $(#[$attr:meta])* required $required:ident: $rt:ty; $($fields:tt)* }) => {
-        $crate::model!(@model [] [] $name { $(#[$attr])* $required:$rt } { $($fields)* });
+        $crate::model!(@model [serde::Deserialize,] [] $name { $(#[$attr])* $required:$rt } { $($fields)* });
+    };
+    // A derived struct accepts positional sequences too. For object-only
+    // receipts, pass the map directly to Serde to preserve duplicate keys and
+    // raw field tokens without allocating or parsing a second response body.
+    (object $name:ident { $($(#[$attr:meta])* $field:ident:$ty:ty,)* }) => {
+        $crate::model!(@model [Default,] [] $name {} { $($(#[$attr])* $field:$ty,)* });
+        impl<'de> serde::Deserialize<'de> for $name {
+            fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+                struct Object;
+                impl<'de> serde::de::Visitor<'de> for Object {
+                    type Value = $name;
+
+                    fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        f.write_str(concat!("a ", stringify!($name), " object"))
+                    }
+
+                    fn visit_map<M: serde::de::MapAccess<'de>>(self, map: M) -> Result<$name, M::Error> {
+                        #[derive(serde::Deserialize)]
+                        struct Fields {
+                            $($(#[$attr])* $field: Option<$ty>,)*
+                        }
+                        let fields: Fields = serde::Deserialize::deserialize(
+                            serde::de::value::MapAccessDeserializer::new(map),
+                        )?;
+                        Ok($name { $($field: fields.$field,)* })
+                    }
+                }
+                d.deserialize_map(Object)
+            }
+        }
     };
     (strict $name:ident { $($fields:tt)* }) => {
-        $crate::model!(@model [Default,] [#[serde(deny_unknown_fields)]] $name {} { $($fields)* });
+        $crate::model!(@model [Default, serde::Deserialize,] [#[serde(deny_unknown_fields)]] $name {} { $($fields)* });
     };
     ($name:ident { $($fields:tt)* }) => {
-        $crate::model!(@model [Default,] [] $name {} { $($fields)* });
+        $crate::model!(@model [Default, serde::Deserialize,] [] $name {} { $($fields)* });
     };
-    (@model [$($default:tt)*] [$($config:tt)*] $name:ident { $($(#[$rattr:meta])* $required:ident:$rt:ty)? }
+    (@model [$($derive:tt)*] [$($config:tt)*] $name:ident { $($(#[$rattr:meta])* $required:ident:$rt:ty)? }
           { $($(#[$attr:meta])* $field:ident:$ty:ty,)* }) => {
         #[doc=concat!("Typed `",stringify!($name),"` wire object. Absent optional fields are omitted.")]
-        #[derive($($default)* Clone, serde::Serialize, serde::Deserialize)]
+        #[derive($($derive)* Clone, serde::Serialize)]
         $($config)*
         pub struct $name {
             $(

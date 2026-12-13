@@ -137,10 +137,49 @@ crate::model! {
 }
 
 crate::model! {
-    PreferenceSearchResponse {
+    object PreferenceSearchResponse {
         elements: Vec<Elements>,
         next_offset: u64,
+        #[serde(default, deserialize_with = "crate::models::present")]
         total: u64,
+        /// Nested pagination in the Argentine OpenAPI schema. The flat total is kept separately.
+        #[serde(default, deserialize_with = "crate::models::present")]
+        paging: Paging,
+    }
+}
+
+crate::model! {
+    object Paging {
+        #[serde(default, deserialize_with = "crate::models::present")]
+        total: u64,
+        #[serde(default, deserialize_with = "crate::models::present")]
+        limit: u64,
+        #[serde(default, deserialize_with = "crate::models::present")]
+        offset: u64,
+    }
+}
+
+impl PreferenceSearchResponse {
+    /// Select the sole row when the reported counts establish a single match.
+    ///
+    /// A flat total or a nested paging total is required. If both occur, both
+    /// must be one. A paging object must report its own total and, if supplied,
+    /// zero offset and a positive limit. `next_offset` is not a result count.
+    /// This covers only the search window. Check the preference ID, seller,
+    /// application, site, reference and environment separately.
+    #[must_use]
+    pub fn single_result(&self) -> Option<&Elements> {
+        let [hit] = self.elements.as_deref()? else {
+            return None;
+        };
+        match &self.paging {
+            None => (self.total == Some(1)).then_some(hit),
+            Some(paging) => (self.total.is_none_or(|n| n == 1)
+                && paging.total == Some(1)
+                && paging.offset.unwrap_or_default() == 0
+                && paging.limit != Some(0))
+            .then_some(hit),
+        }
     }
 }
 
@@ -244,7 +283,7 @@ crate::model! {
 }
 
 crate::model! {
-    Elements {
+    object Elements {
         id: crate::Id,
         #[serde(default, deserialize_with = "integer_or_text")]
         client_id: String,

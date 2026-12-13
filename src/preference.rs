@@ -9,7 +9,7 @@ use crate::{Client, Error};
 pub use models::{
     Address, AddressResponse, Amounts, BackUrls, CategoryDescriptor, CounterCurrency, Create,
     DifferentialPricing, Elements, ExcludedPaymentMethods, ExcludedPaymentTypes, FreeMethods,
-    Identification, Items, Passenger, Payer, PaymentMethods, Phone, PreferenceResponse,
+    Identification, Items, Paging, Passenger, Payer, PaymentMethods, Phone, PreferenceResponse,
     PreferenceSearchResponse, ReceiverAddress, RedirectUrls, Route, Search, Shipments, Tax, Track,
     TrackValues, Update, UserAmounts,
 };

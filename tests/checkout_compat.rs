@@ -340,3 +340,109 @@ async fn preference_update_with_an_object_instead_of_a_total_is_indeterminate() 
     assert_eq!(sent.target, "/checkout/preferences/pref-1");
     assert_eq!(sent.body, r#"{"external_reference":"demo-1"}"#);
 }
+
+#[test]
+fn preference_single_result_requires_consistent_page_counts() {
+    for (metadata, unique) in [
+        (r#""total":1,"next_offset":1"#, true),
+        (r#""paging":{"total":1,"limit":30,"offset":0}"#, true),
+        (r#""total":1,"paging":{"total":1}"#, true),
+        (r#""total":1,"paging":{"total":2}"#, false),
+        (r#""total":2,"paging":{"total":1}"#, false),
+        (r#""total":1,"paging":{}"#, false),
+        (r#""paging":{"total":1,"limit":0}"#, false),
+        (r#""paging":{"total":1,"offset":1}"#, false),
+        (r#""next_offset":1"#, false),
+        (r#""total":0"#, false),
+    ] {
+        let body = format!(r#"{{{metadata},"elements":[{{"id":"pref-1","live_mode":true}}]}}"#);
+        let page: preference::PreferenceSearchResponse = serde_json::from_str(&body).unwrap();
+        assert_eq!(
+            page.single_result().and_then(|hit| hit.live_mode),
+            unique.then_some(true),
+            "{metadata}"
+        );
+        assert_eq!(
+            serde_json::to_value(page).unwrap(),
+            serde_json::from_str::<Value>(&body).unwrap()
+        );
+    }
+    for body in [
+        r#"{"total":1}"#,
+        r#"{"total":1,"elements":[]}"#,
+        r#"{"total":1,"elements":[{},{}]}"#,
+    ] {
+        let page: preference::PreferenceSearchResponse = serde_json::from_str(body).unwrap();
+        assert!(page.single_result().is_none());
+    }
+}
+
+#[test]
+fn preference_search_rejects_ambiguous_wire_metadata() {
+    // Parse the text directly. A map would lose duplicate keys.
+    for body in [
+        r#"{"paging":[1,2,0]}"#,
+        r#"{"paging":null}"#,
+        r#"{"total":null,"paging":{"total":1}}"#,
+        r#"{"total":1,"total":2}"#,
+        r#"{"paging":{"total":"1"}}"#,
+        r#"{"paging":{"total":1,"offset":null}}"#,
+        r#"{"paging":{"total":1,"limit":-1}}"#,
+        r#"{"paging":{"total":1,"total":1}}"#,
+        r#"{"paging":{"total":1},"paging":{"total":2}}"#,
+        r#"{"elements":[],"elements":[{}]}"#,
+        r#"{"elements":[{"live_mode":true,"live_mode":false}]}"#,
+        r#"{"elements":[{"live_mode":"false"}]}"#,
+    ] {
+        rejects::<preference::PreferenceSearchResponse>(body);
+    }
+}
+
+#[test]
+fn preference_page_and_row_must_be_objects() {
+    // Positional arrays can otherwise deserialize into named Serde structs.
+    let page = r#"[[{"id":"pref-1","live_mode":false}],1,1,{"total":1}]"#;
+    let row = r#"{"total":1,"elements":[["pref-1",81,42,null,null,null,null,null,null,"case-7",null,null,null,false,null,null,null,null,null,null,null,null,"MLA",null,null]]}"#;
+    let decoded = [page, row]
+        .map(|s| serde_json::from_str::<preference::PreferenceSearchResponse>(s).is_ok());
+    assert_eq!(decoded, [false, false]);
+}
+
+#[test]
+fn a_duplicate_card_token_mode_cannot_hide_a_live_signal() {
+    rejects::<cobrizo::card_token::CardTokenResponse>(
+        r#"{"id":"token-1","live_mode":true,"live_mode":false}"#,
+    );
+}
+
+#[tokio::test]
+async fn preference_mode_comes_from_the_result_even_when_the_envelope_disagrees() {
+    for (flag, expected) in [
+        (r#","live_mode":true"#, Some(true)),
+        (r#","live_mode":false"#, Some(false)),
+        (r#","live_mode":null"#, None),
+        ("", None),
+    ] {
+        let body = format!(
+            r#"{{"total":1,"live_mode":{},"elements":[{{"id":"pref-1","client_id":9007199254740993{flag}}}]}}"#,
+            expected != Some(true)
+        );
+        let (client, rx) = common::mock(200, &body);
+        let page = client
+            .preference()
+            .search(&preference::Search {
+                site_id: Some("MLA".into()),
+                limit: Some(1),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        let hit = page.single_result().unwrap();
+        assert_eq!(hit.client_id.as_deref(), Some("9007199254740993"));
+        assert_eq!(hit.live_mode, expected);
+        read(
+            rx.await.unwrap(),
+            "/checkout/preferences/search?limit=1&offset=0&site_id=MLA",
+        );
+    }
+}

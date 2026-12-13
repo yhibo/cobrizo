@@ -82,10 +82,10 @@ impl Review {
     // omit the flag. Search must match the same preference and include a flag.
     fn preference(&mut self, receipt: &PreferenceResponse, page: &PreferenceSearchResponse) {
         self.record(Source::Preference, receipt.live_mode);
-        let mode = match (page.total, page.elements.as_deref()) {
-            (Some(1), Some([hit])) if hit.id.as_ref() == Some(&receipt.id) => hit.live_mode,
-            _ => None,
-        };
+        let mode = page
+            .single_result()
+            .filter(|hit| hit.id.as_ref() == Some(&receipt.id))
+            .and_then(|hit| hit.live_mode);
         self.record(Source::PreferenceSearch, mode);
     }
 
@@ -188,6 +188,7 @@ mod tests {
     fn a_missing_flag_or_an_ambiguous_search_cannot_confirm_a_test() {
         for body in [
             r#"{"total":1,"elements":[{"id":"pref-local"}]}"#,
+            r#"{"total":1,"paging":{"total":2},"elements":[{"id":"pref-local","live_mode":false}]}"#,
             r#"{"total":1,"elements":[{"live_mode":false}]}"#,
             r#"{"total":1,"elements":[{"id":"other","live_mode":false}]}"#,
             r#"{"total":2,"elements":[{"live_mode":false}]}"#,

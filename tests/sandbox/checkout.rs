@@ -323,11 +323,10 @@ impl Sale {
             })
             .await
             .map_err(|_| "preference search failed")?;
-        let Some([hit]) = results.elements.as_deref() else {
-            return Err("preference search was not unique");
-        };
-        if results.total != Some(1)
-            || hit.id.as_ref() != Some(&self.resource)
+        let hit = results
+            .single_result()
+            .ok_or("preference search was not unique")?;
+        if hit.id.as_ref() != Some(&self.resource)
             || hit.site_id.as_deref() != Some("MLA")
             || hit.external_reference.as_ref() != Some(&self.reference)
             || hit.collector_id != Some(self.seller)
@@ -1102,4 +1101,52 @@ async fn contradictory_mode_stops_order_readbacks_even_on_a_later_payment() {
         blocked,
     )
     .await;
+}
+
+#[tokio::test]
+async fn preference_search_rejects_conflicting_totals_before_mode() {
+    let conflict = HIT.replacen('{', r#"{"paging":{"total":2,"offset":0,"limit":1},"#, 1);
+    let calls = simulate(
+        fixture("pref-3"),
+        Product::Preference("81"),
+        &[USER, PREF, &conflict],
+        Err("preference search was not unique"),
+    )
+    .await;
+    assert_eq!(calls.len(), 3);
+}
+
+#[tokio::test]
+async fn nested_preference_counts_do_not_replace_identity_or_mode_checks() {
+    let hit = HIT.replace(
+        r#""total":1"#,
+        r#""paging":{"total":1,"offset":0,"limit":2}"#,
+    );
+    for (response, expected) in [
+        (hit.clone(), Ok(())),
+        (
+            hit.replace("pref-3", "pref-4"),
+            Err("unexpected preference search result"),
+        ),
+        (
+            hit.replace("false", "true"),
+            Err("preference lookup omitted mode and search reported live mode"),
+        ),
+        (
+            hit.replace("false", "null"),
+            Err("preference search did not report mode"),
+        ),
+        (
+            hit.replace(r#""offset":0"#, r#""offset":1"#),
+            Err("preference search was not unique"),
+        ),
+    ] {
+        simulate(
+            fixture("pref-3"),
+            Product::Preference("81"),
+            &[USER, PREF, &response],
+            expected,
+        )
+        .await;
+    }
 }
