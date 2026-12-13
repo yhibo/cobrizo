@@ -29,6 +29,59 @@ fn refunded_order_and_payment_totals_do_not_supply_a_refund_receipt() {
 }
 
 #[test]
+fn point_refund_preserves_its_own_id_and_the_original_payment_link() {
+    // The refund has its own ID. Its transaction_id points to the payment.
+    let body = json!({
+        "id":"order-local","type":"point","status":"refunded","status_detail":"refunded",
+        "total_paid_amount":"2794.25",
+        "transactions":{
+            "payments":[{
+                "id":"payment-local","status":"refunded","status_detail":"refunded",
+                "amount":"2794.25","paid_amount":"2794.25","refunded_amount":"2794.25",
+                "payment_method":{"type":"account_money","id":"account_money"}
+            }],
+            "refunds":[{
+                "id":"refund-local","transaction_id":"payment-local",
+                "amount":"2794.25","status":"processed"
+            }]
+        }
+    });
+    let receipt: order::OrderResponse = from_str(&body.to_string()).unwrap();
+    assert_eq!(receipt.id.as_str(), "order-local");
+    assert_eq!(receipt.status.as_deref(), Some("refunded"));
+    assert_eq!(receipt.status_detail, receipt.status);
+    let transactions = receipt.transactions.unwrap();
+    let [payment] = transactions.payments.as_deref().unwrap() else {
+        panic!("expected one Point payment");
+    };
+    assert_eq!(payment.status, receipt.status);
+    assert_eq!(payment.status_detail, receipt.status_detail);
+    let method = payment.payment_method.as_ref().unwrap();
+    assert_eq!(method.kind.as_deref(), Some("account_money"));
+    assert_eq!(method.id.as_ref().unwrap().as_str(), "account_money");
+    assert!(payment.provider.is_none());
+    let [refund] = transactions.refunds.as_deref().unwrap() else {
+        panic!("expected one Point refund");
+    };
+    assert_eq!(refund.id.as_ref().unwrap().as_str(), "refund-local");
+    assert_eq!(refund.status.as_deref(), Some("processed"));
+    assert_eq!(refund.transaction_id.as_deref(), Some("payment-local"));
+    assert_eq!(
+        refund.transaction_id.as_deref(),
+        payment.id.as_ref().map(cobrizo::Id::as_str)
+    );
+    for amount in [
+        &receipt.total_paid_amount,
+        &payment.amount,
+        &payment.paid_amount,
+        &payment.refunded_amount,
+        &refund.amount,
+    ] {
+        assert_eq!(amount.as_ref().unwrap().to_minor_units(2), Some(279_425));
+    }
+}
+
+#[test]
 fn point_refund_preserves_conflicting_payment_links_and_amounts() {
     // Both row statuses are synthetic variants. Neither guarantees a match.
     for (status, target, amount, cents) in [
