@@ -1,7 +1,7 @@
 //! Explicit opt-in. Read the exact synthetic sale provided by the test operator.
 //! A pass confirms only this readback, never payment authorization or fulfillment.
 use super::{common, required, required_id, sequence};
-use cobrizo::{Client, Id, order::OrderResponse, preference};
+use cobrizo::{Amount, Client, Id, order::OrderResponse, preference};
 
 type Check = Result<(), &'static str>;
 
@@ -25,6 +25,7 @@ enum Product<'a> {
 enum OrderCheck<'a> {
     Generic,
     ProCreated,
+    ProAccredited,
     Ticket(&'a str),
 }
 
@@ -33,6 +34,7 @@ impl<'a> Product<'a> {
         let check = match kind {
             "order" => OrderCheck::Generic,
             "pro_created" => OrderCheck::ProCreated,
+            "pro_accredited" => OrderCheck::ProAccredited,
             "rapipago" | "pagofacil" => OrderCheck::Ticket(kind),
             _ => return Err("unexpected product"),
         };
@@ -40,12 +42,10 @@ impl<'a> Product<'a> {
     }
 }
 
-// The operator identifies the Checkout Pro application independently. A GET
-// can show no reported activity even when the paid total was omitted.
-fn pro_created(order: &OrderResponse, cents: u64) -> bool {
-    let no_activity = order.transactions.as_ref().is_none_or(|tx| {
-        tx.payments.as_ref().is_none_or(Vec::is_empty)
-            && tx.cash_outs.as_ref().is_none_or(Vec::is_empty)
+// The operator identifies the Checkout Pro application independently.
+fn matches_pro_cart(order: &OrderResponse, cents: u64) -> bool {
+    let no_other_activity = order.transactions.as_ref().is_none_or(|tx| {
+        tx.cash_outs.as_ref().is_none_or(Vec::is_empty)
             && tx.refunds.as_ref().is_none_or(Vec::is_empty)
             && tx.chargebacks.as_ref().is_none_or(Vec::is_empty)
     });
@@ -84,6 +84,15 @@ fn pro_created(order: &OrderResponse, cents: u64) -> bool {
         }) == Some(cents)
     });
     order.processing_mode.as_deref() == Some("manual")
+        && order.splits.as_ref().is_none_or(Vec::is_empty)
+        && no_other_activity
+        && no_adjustments
+        && cart_matches
+}
+
+// A GET can show no reported activity even when the paid total was omitted.
+fn pro_created(order: &OrderResponse, cents: u64) -> bool {
+    matches_pro_cart(order, cents)
         && order
             .status_detail
             .as_deref()
@@ -92,10 +101,54 @@ fn pro_created(order: &OrderResponse, cents: u64) -> bool {
             .total_paid_amount
             .as_ref()
             .is_none_or(|a| a.to_minor_units(2) == Some(0))
-        && order.splits.as_ref().is_none_or(Vec::is_empty)
-        && no_activity
-        && no_adjustments
-        && cart_matches
+        && order
+            .transactions
+            .as_ref()
+            .and_then(|tx| tx.payments.as_ref())
+            .is_none_or(Vec::is_empty)
+}
+
+// This single-attempt simulation checks reported approval. Omitted reversal
+// fields cannot establish a zero refund balance or authorize fulfillment.
+// https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/payment-management/status/order-status
+// https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro/get-order/get
+fn pro_accredited(order: &OrderResponse, cents: u64) -> bool {
+    let Some([payment]) = order
+        .transactions
+        .as_ref()
+        .and_then(|tx| tx.payments.as_deref())
+    else {
+        return false;
+    };
+    let Some(method) = &payment.payment_method else {
+        return false;
+    };
+    let full = |amount: &Amount| amount.to_minor_units(2) == Some(cents);
+    let zero = |amount: &Amount| amount.to_minor_units(2) == Some(0);
+    matches_pro_cart(order, cents)
+        && order
+            .capture_mode
+            .as_deref()
+            .is_none_or(|mode| mode == "automatic_async")
+        && order.status_detail.as_deref() == Some("accredited")
+        && payment.id.is_some()
+        && payment.status.as_deref() == Some("processed")
+        && payment.status_detail.as_deref() == Some("accredited")
+        && payment.attempt_number.is_none_or(|n| n == 1)
+        && payment.attempts.as_ref().is_none_or(Vec::is_empty)
+        && payment.discounts.as_ref().is_none_or(Vec::is_empty)
+        && method.kind.as_deref() == Some("credit_card")
+        && method.id.as_ref().map(Id::as_str) == Some("visa")
+        && method.installments == Some(1)
+        && order.total_paid_amount.as_ref().is_some_and(full)
+        && payment.amount.as_ref().is_some_and(full)
+        && payment.paid_amount.as_ref().is_some_and(full)
+        && payment.confirmed_amount.as_ref().is_none_or(full)
+        && payment.installment_amount.as_ref().is_none_or(full)
+        && method.installment_amount.as_ref().is_none_or(full)
+        && payment.refunded_amount.as_ref().is_none_or(zero)
+        && payment.tip_amount.as_ref().is_none_or(zero)
+        && payment.taxes_amount.as_ref().is_none_or(zero)
 }
 
 // A voucher is an instruction to pay. Never open its link or log the barcode.
@@ -168,6 +221,7 @@ impl Sale {
                     && match check {
                         OrderCheck::Ticket(_) => *status == "action_required",
                         OrderCheck::ProCreated => *status == "created",
+                        OrderCheck::ProAccredited => *status == "processed",
                         OrderCheck::Generic => matches!(
                             *status,
                             "created"
@@ -235,6 +289,7 @@ impl Sale {
                 let matched = match check {
                     OrderCheck::Generic => true,
                     OrderCheck::ProCreated => pro_created(&order, self.cents),
+                    OrderCheck::ProAccredited => pro_accredited(&order, self.cents),
                     OrderCheck::Ticket(method) => unpaid_ticket(&order, self.cents, method),
                 };
                 matched
@@ -689,6 +744,143 @@ async fn pro_created_rejects_conflicting_activity_and_cart_totals() {
         simulate(
             fixture("ORDTST1"),
             Product::order("pro_created", "81", "created").unwrap(),
+            &[USER, &changed.to_string()],
+            Err("unexpected checkout test receipt"),
+        )
+        .await;
+    }
+}
+
+fn pro_visa() -> serde_json::Value {
+    let mut order = pro_cart();
+    order["status"] = "processed".into();
+    order["status_detail"] = "accredited".into();
+    order["total_paid_amount"] = "2501.00".into();
+    order["transactions"] = serde_json::json!({"payments":[{
+        "id":"PAYTST1", "amount":"2501.0", "paid_amount":"2501",
+        "status":"processed", "status_detail":"accredited",
+        "payment_method":{"type":"credit_card", "id":"visa", "installments":1}
+    }]});
+    order
+}
+
+#[tokio::test]
+async fn pro_accredited_reads_only_the_expected_test_seller_and_order() {
+    use serde_json::json;
+    for (id, app, status) in [
+        ("ORDTST1", "81", "created"),
+        ("ORDTST1", "81", "processing"),
+        ("ORDTST1", "81", "approved"),
+        ("ORD1", "81", "processed"),
+        ("ORDTST1", "42", "processed"),
+    ] {
+        let product = Product::order("pro_accredited", app, status).unwrap();
+        assert!(fixture(id).validate(&product).is_err());
+    }
+    let product = || Product::order("pro_accredited", "81", "processed").unwrap();
+    for wrong_user in [
+        USER.replace("test_user", "other"),
+        USER.replace("42", "43"),
+        USER.replace("MLA", "MLU"),
+    ] {
+        simulate(
+            fixture("ORDTST1"),
+            product(),
+            &[&wrong_user],
+            Err("sandbox seller mismatch"),
+        )
+        .await;
+    }
+    let mut explicit = pro_visa();
+    explicit["capture_mode"] = json!("automatic_async");
+    let tx = &mut explicit["transactions"];
+    tx["chargebacks"] = json!([]);
+    tx["refunds"] = json!([]);
+    let pay = &mut tx["payments"][0];
+    pay["confirmed_amount"] = json!("2501.00");
+    pay["installment_amount"] = json!("2501");
+    pay["payment_method"]["installment_amount"] = json!("2501");
+    pay["refunded_amount"] = json!("0");
+    pay["tip_amount"] = json!("0.00");
+    pay["taxes_amount"] = json!("0");
+    for receipt in [pro_visa(), explicit] {
+        let calls = simulate(
+            fixture("ORDTST1"),
+            product(),
+            &[USER, &receipt.to_string()],
+            Ok(()),
+        )
+        .await;
+        assert_eq!(calls.len(), 2);
+        assert_eq!(calls[1].target, "/v1/orders/ORDTST1");
+    }
+}
+
+#[tokio::test]
+async fn pro_accredited_rejects_partial_conflicting_or_unrelated_approvals() {
+    use serde_json::json;
+    let tx = "/transactions";
+    let pay = "/transactions/payments/0";
+    let method = "/transactions/payments/0/payment_method";
+    let sample = pro_visa();
+    let duplicate = &sample["transactions"]["payments"][0];
+    for (path, key, value) in [
+        ("", "id", json!("ORDTST2")),
+        ("", "user_id", json!(43)),
+        ("/integration_data", "application_id", json!(82)),
+        ("", "external_reference", json!("other")),
+        ("", "type", json!("point")),
+        ("", "country_code", json!("URY")),
+        ("", "currency", json!("UYU")),
+        ("", "processing_mode", json!("automatic")),
+        ("", "capture_mode", json!("manual")),
+        ("", "status", json!("created")),
+        ("", "status_detail", json!(null)),
+        ("", "status_detail", json!("partially_refunded")),
+        ("", "total_amount", json!("2500.99")),
+        ("", "total_paid_amount", json!(null)),
+        ("", "total_paid_amount", json!("2501.01")),
+        ("", "items", json!(null)),
+        ("/items/0", "unit_price", json!("1250.26")),
+        ("/items/0", "currency_id", json!("USD")),
+        ("", "splits", json!([{}])),
+        ("", "shipment", json!({"cost":"1"})),
+        ("", "marketplace_fee", json!("0.01")),
+        ("", "taxes", json!([{}])),
+        ("", "discounts", json!({"payment_methods":[{}]})),
+        ("", "transactions", json!(null)),
+        (tx, "payments", json!([])),
+        (tx, "payments", json!([duplicate, duplicate])),
+        (tx, "chargebacks", json!([{}])),
+        (tx, "refunds", json!([{}])),
+        (tx, "cash_outs", json!([{}])),
+        (pay, "id", json!(null)),
+        (pay, "status", json!("processing")),
+        (pay, "status_detail", json!("partially_refunded")),
+        (pay, "status_detail", json!(null)),
+        (pay, "amount", json!("2500.99")),
+        (pay, "paid_amount", json!(null)),
+        (pay, "paid_amount", json!("2501.001")),
+        (pay, "confirmed_amount", json!("2500.99")),
+        (pay, "installment_amount", json!("2500.99")),
+        (pay, "refunded_amount", json!("0.01")),
+        (pay, "tip_amount", json!("0.01")),
+        (pay, "taxes_amount", json!("0.01")),
+        (pay, "discounts", json!([{}])),
+        (pay, "attempt_number", json!(2)),
+        (pay, "attempts", json!([{"status":"failed"}])),
+        (pay, "payment_method", json!(null)),
+        (method, "id", json!("master")),
+        (method, "type", json!("debit_card")),
+        (method, "installments", json!(null)),
+        (method, "installments", json!(2)),
+        (method, "installment_amount", json!("2500.99")),
+    ] {
+        let mut changed = sample.clone();
+        changed.pointer_mut(path).unwrap()[key] = value;
+        simulate(
+            fixture("ORDTST1"),
+            Product::order("pro_accredited", "81", "processed").unwrap(),
             &[USER, &changed.to_string()],
             Err("unexpected checkout test receipt"),
         )
