@@ -357,6 +357,9 @@ pub enum Refund {
 pub struct Order {
     /// Provider order ID.
     pub id: Id,
+    /// Optional environment signal. Absence cannot establish test mode.
+    #[serde(default, deserialize_with = "crate::models::present")]
+    pub live_mode: Option<bool>,
     /// Order state. A processed order can also be partially refunded.
     pub status: String,
     /// Finer state, including `partially_refunded`.
@@ -488,6 +491,9 @@ pub struct Transactions {
 pub struct Payment {
     /// Use this ID for a partial refund.
     pub id: Id,
+    /// Check every reported mode, even if the order itself has no mode.
+    #[serde(default, deserialize_with = "crate::models::present")]
+    pub live_mode: Option<bool>,
     /// Payment state can differ from the order state.
     pub status: String,
     /// More precise processing reason.

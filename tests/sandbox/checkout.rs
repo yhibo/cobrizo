@@ -270,12 +270,7 @@ impl Sale {
             .get()
             .await
             .map_err(|_| "seller lookup failed")?;
-        if user.id.as_str() != self.seller.to_string()
-            || user.site_id.as_deref() != Some("MLA")
-            || !user
-                .tags
-                .is_some_and(|tags| tags.iter().any(|tag| tag == "test_user"))
-        {
+        if user.id.as_str() != self.seller.to_string() || !super::is_argentine_test_user(&user) {
             return Err("sandbox seller mismatch");
         }
         let matched = match product {
@@ -293,6 +288,12 @@ impl Sale {
                     OrderCheck::Ticket(method) => unpaid_ticket(&order, self.cents, method),
                 };
                 matched
+                    && order.live_mode != Some(true)
+                    && order
+                        .transactions
+                        .as_ref()
+                        .and_then(|tx| tx.payments.as_ref())
+                        .is_none_or(|payments| payments.iter().all(|p| p.live_mode != Some(true)))
                     && order.id == self.resource
                     && order.kind.as_deref() == Some("online")
                     && order.country_code.as_deref() == Some("ARG")
@@ -782,6 +783,7 @@ async fn pro_accredited_reads_only_the_expected_test_seller_and_order() {
         USER.replace("test_user", "other"),
         USER.replace("42", "43"),
         USER.replace("MLA", "MLU"),
+        USER.replace(r#""MLA""#, r#""MLA","country_id":"UY""#),
     ] {
         simulate(
             fixture("ORDTST1"),
@@ -1003,4 +1005,52 @@ async fn check_invalid_vouchers(expected: &str) {
         )
         .await;
     }
+}
+
+#[tokio::test]
+async fn contradictory_mode_stops_order_readbacks_even_on_a_later_payment() {
+    use serde_json::json;
+    let mut receipt = pro_visa();
+    receipt["live_mode"] = json!(false);
+    receipt["transactions"]["payments"][0]["live_mode"] = json!(false);
+    let product = || Product::order("pro_accredited", "81", "processed").unwrap();
+    let blocked = Err("unexpected checkout test receipt");
+    simulate(
+        fixture("ORDTST1"),
+        product(),
+        &[USER, &receipt.to_string()],
+        Ok(()),
+    )
+    .await;
+    for path in ["", "/transactions/payments/0"] {
+        let mut changed = receipt.clone();
+        changed.pointer_mut(path).unwrap()["live_mode"] = json!(true);
+        simulate(
+            fixture("ORDTST1"),
+            product(),
+            &[USER, &changed.to_string()],
+            blocked,
+        )
+        .await;
+    }
+    let mut unrelated = receipt.clone();
+    unrelated["integration_data"]["application_id"] = json!(82);
+    simulate(
+        fixture("ORDTST1"),
+        product(),
+        &[USER, &unrelated.to_string()],
+        blocked,
+    )
+    .await;
+    receipt["transactions"]["payments"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"live_mode":true}));
+    simulate(
+        fixture("ORDTST1"),
+        Product::order("order", "81", "processed").unwrap(),
+        &[USER, &receipt.to_string()],
+        blocked,
+    )
+    .await;
 }

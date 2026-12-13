@@ -32,6 +32,9 @@ crate::model! {
 crate::model! {
     OrderResponse {
         required id: crate::Id;
+        /// A defensive signal when supplied. Absence gives no environment guarantee.
+        #[serde(default, deserialize_with = "crate::models::present")]
+        live_mode: bool,
         #[serde(rename = "type")]
         kind: String,
         external_reference: String,
@@ -348,6 +351,9 @@ crate::model! {
 crate::model! {
     PaymentResponse {
         id: crate::Id,
+        /// Check every reported mode, even if the order itself has no mode.
+        #[serde(default, deserialize_with = "crate::models::present")]
+        live_mode: bool,
         reference_id: String,
         status: String,
         status_detail: String,

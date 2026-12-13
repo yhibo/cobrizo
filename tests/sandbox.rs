@@ -20,6 +20,19 @@ fn required_id(name: &str) -> Result<Id, &'static str> {
         .map_err(|_| "invalid test identifier")
 }
 
+fn is_argentine_test_user(user: &cobrizo::user::UserResponse) -> bool {
+    user.site_id.as_deref() == Some("MLA")
+        && user
+            .tags
+            .as_ref()
+            .is_some_and(|tags| tags.iter().any(|s| s == "test_user"))
+        // The user model retains both spellings. Neither may contradict the site.
+        && [user.country_id.as_deref(), user.contry_id.as_deref()]
+            .into_iter()
+            .flatten()
+            .all(|country| country == "AR")
+}
+
 struct Expected {
     seller: Id,
     app: Id,
@@ -62,12 +75,7 @@ impl Expected {
             .get()
             .await
             .map_err(|_| "seller lookup failed")?;
-        if user.id != self.seller
-            || user.site_id.as_deref() != Some("MLA")
-            || !user
-                .tags
-                .is_some_and(|tags| tags.iter().any(|s| s == "test_user"))
-        {
+        if user.id != self.seller || !is_argentine_test_user(&user) {
             return Err("seller was not independently identified as a test user");
         }
         let pos = client
@@ -95,6 +103,12 @@ impl Expected {
 
     fn verify_order(&self, order: &Order, external_id: &str) -> Result<(), &'static str> {
         if order.id != self.order
+            || order.live_mode == Some(true)
+            || order
+                .transactions
+                .payments
+                .iter()
+                .any(|p| p.live_mode == Some(true))
             || order.kind.as_deref() != Some("qr")
             || order.country_code.as_deref() != Some("ARG")
             || order.currency.as_ref().map(Currency::as_str) != Some("ARS")
@@ -257,6 +271,8 @@ async fn readback_requires_the_expected_seller_before_querying_the_register() {
     for user in [
         r#"{"id":9,"site_id":"MLA","tags":["test_user"]}"#,
         r#"{"id":1,"site_id":"MLU","tags":["test_user"]}"#,
+        r#"{"id":1,"site_id":"MLA","country_id":"UY","tags":["test_user"]}"#,
+        r#"{"id":1,"site_id":"MLA","country_id":"AR","contry_id":"UY","tags":["test_user"]}"#,
         r#"{"id":1,"site_id":"MLA","tags":["user"]}"#,
         r#"{"id":1,"site_id":"MLA"}"#,
     ] {
@@ -293,3 +309,59 @@ async fn readback_requires_register_ownership_before_querying_the_order() {
 
 #[path = "sandbox/checkout.rs"]
 mod checkout;
+
+#[tokio::test]
+async fn contradictory_mode_stops_qr_readback_even_on_a_later_payment() {
+    use serde_json::json;
+    let mut receipt: serde_json::Value = serde_json::from_str(ORDER).unwrap();
+    receipt["live_mode"] = json!(false);
+    receipt["transactions"] = json!({"payments":[
+        {"id":"PAY1","amount":"1.00","status":"canceled","live_mode":false},
+        {"id":"PAY2","amount":"1.00","status":"canceled","live_mode":false}
+    ]});
+    assert_eq!(
+        read_fixtures(&[USER, POS, &receipt.to_string()]).await,
+        Ok(())
+    );
+    for path in ["", "/transactions/payments/1"] {
+        let mut changed = receipt.clone();
+        changed.pointer_mut(path).unwrap()["live_mode"] = json!(true);
+        assert_eq!(
+            read_fixtures(&[USER, POS, &changed.to_string()]).await,
+            Err("unexpected test order identity")
+        );
+    }
+}
+
+#[test]
+fn mode_signals_are_optional_strict_booleans_in_both_order_views() {
+    use cobrizo::order::OrderResponse;
+    let wire = |order_signal: &str, payment_signal: &str| {
+        format!(
+            r#"{{"id":"ORDTST1","status":"created"{order_signal},"transactions":{{"payments":[{{"id":"PAY1","status":"created","amount":"2.30"{payment_signal}}}]}}}}"#
+        )
+    };
+    for (signal, expected) in [
+        ("", None),
+        (r#","live_mode":false"#, Some(false)),
+        (r#","live_mode":true"#, Some(true)),
+    ] {
+        let raw = wire(signal, signal);
+        let online: OrderResponse = serde_json::from_str(&raw).unwrap();
+        let qr: Order = serde_json::from_str(&raw).unwrap();
+        assert_eq!(online.live_mode, expected);
+        assert_eq!(qr.live_mode, expected);
+        assert_eq!(
+            online.transactions.unwrap().payments.unwrap()[0].live_mode,
+            expected
+        );
+        assert_eq!(qr.transactions.payments[0].live_mode, expected);
+    }
+    for invalid in ["null", r#""true""#, "1", r#"false,"live_mode":true"#] {
+        let field = format!(r#","live_mode":{invalid}"#);
+        for raw in [wire(&field, ""), wire("", &field)] {
+            assert!(serde_json::from_str::<OrderResponse>(&raw).is_err());
+            assert!(serde_json::from_str::<Order>(&raw).is_err());
+        }
+    }
+}
