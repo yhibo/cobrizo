@@ -27,6 +27,7 @@ From the checkout, run any of these examples with `cargo run --locked --example 
 | Name | What you can verify |
 |---|---|
 | [`checkout_pro`](examples/checkout_pro.rs) | [Create and retrieve a Checkout Pro preference](docs/checkout-pro.md) with an exact numeric price. |
+| [`checkout_pro_orders`](examples/checkout_pro_orders.rs) | Open a Checkout Pro order, verify the checkout link and read the unpaid order back. |
 | [`payment`](examples/payment.rs) | Serialize a Payments API request and a partial refund. |
 | [`webhook`](examples/webhook.rs) | [Verify a v1 webhook](docs/notifications.md) and reject a changed resource ID. |
 | [`qr`](examples/qr.rs) | Create an Argentine QR order and read its payment status. |

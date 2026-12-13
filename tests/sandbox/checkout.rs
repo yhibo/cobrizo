@@ -38,7 +38,15 @@ impl Sale {
                     && id.len() > 6
                     && matches!(
                         *status,
-                        "created" | "action_required" | "processed" | "canceled" | "refunded"
+                        "created"
+                            | "action_required"
+                            | "processing"
+                            | "processed"
+                            | "canceled"
+                            | "refunded"
+                            | "failed"
+                            | "expired"
+                            | "charged_back"
                     )
             }
             Product::Payment(status) => {
@@ -47,6 +55,9 @@ impl Sale {
                         *status,
                         "pending"
                             | "authorized"
+                            | "in_process"
+                            | "in_mediation"
+                            | "charged_back"
                             | "approved"
                             | "rejected"
                             | "refunded"
@@ -367,6 +378,45 @@ async fn untrusted_identity_or_wrong_receipt_stops_the_readback() {
         Product::Preference("81"),
         &[USER, PREF, &HIT.replace("false", "true")],
         Err("unexpected preference search result"),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn online_readback_covers_non_success_states_without_crossing_apis() {
+    for status in ["processing", "failed", "expired", "charged_back"] {
+        simulate(
+            fixture("ORDTST1"),
+            Product::Order("81", status),
+            &[USER, &ONLINE.replace("created", status)],
+            Ok(()),
+        )
+        .await;
+    }
+    for status in ["in_process", "in_mediation", "charged_back"] {
+        simulate(
+            fixture("52"),
+            Product::Payment(status),
+            &[USER, &PAYMENT.replace("pending", status)],
+            Ok(()),
+        )
+        .await;
+    }
+    assert!(
+        fixture("ORDTST1")
+            .validate(&Product::Order("81", "in_process"))
+            .is_err()
+    );
+    assert!(
+        fixture("52")
+            .validate(&Product::Payment("processing"))
+            .is_err()
+    );
+    simulate(
+        fixture("ORDTST1"),
+        Product::Order("81", "expired"),
+        &[USER, ONLINE],
+        Err("unexpected checkout test receipt"),
     )
     .await;
 }

@@ -48,6 +48,7 @@ cargo run --locked --example qr_recovery
 cargo run --locked --example qr_refund
 cargo run --locked --example payment
 cargo run --locked --example checkout_pro
+cargo run --locked --example checkout_pro_orders
 cargo run --locked --example webhook
 cargo build --locked --release --examples
 cargo bench --locked --bench offline
@@ -123,6 +124,8 @@ The [Checkout readback](../tests/sandbox/checkout.rs) is a separate, ignored tes
 | `COBRIZO_TEST_EXTERNAL_REFERENCE`, `COBRIZO_TEST_CENTS` | Unique sale reference and positive integer ARS centavos for the full sale |
 | `COBRIZO_TEST_APPLICATION` | Expected test application ID for `preference` and `order` |
 | `COBRIZO_TEST_STATUS` | Independently expected provider status for `order` or `payment` |
+
+Order and payment statuses use different vocabularies. The check accepts the [Orders states](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro/get-order/get), including `processing`, `expired` and `canceled`, and the [Payments states](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/get-payment/get), including `in_process`, `in_mediation` and `cancelled`, only for the corresponding resource. Both allow `charged_back`. A match only confirms the expected state. An online GET cannot establish which checkout product created a sale, whether the creation response contained a link or whether anyone opened it.
 
 The preference fixture must have priced ARS items and no shipping, discounts or other adjustments. The test checks the subtotal, any reported total, seller and application. It then requires one matching [search result](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/search-preferences/get) with site MLA and `live_mode: false`. The order check matches application, seller, site country, currency, amount, reference and status. A [direct payment lookup](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/get-payment/get) checks seller, `live_mode: false`, amount, currency, reference and status. It cannot independently bind the application ID. Select the correct application in the portal before using this mode.
 

@@ -44,13 +44,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // This fixed key is for loopback only. Persist a unique key per new intent.
     let key: IdempotencyKey = "local-preference-only".parse()?;
     expected["id"] = json!("PREF1");
+    let redirect = "https://checkout.example.invalid/start?pref_id=PREF1";
+    expected["init_point"] = json!(redirect);
+    expected["sandbox_init_point"] = json!("https://legacy.example.invalid/start?pref_id=PREF1");
     let (client, server) = server::simulate(vec![
-        Step::post(
-            "/checkout/preferences",
-            &key,
-            body,
-            Some(json!({"id": "PREF1"})),
-        ),
+        Step::post("/checkout/preferences", &key, body, Some(expected.clone())),
         Step::get("/checkout/preferences/PREF1", expected),
     ])
     .await?;
@@ -59,7 +57,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let created = preferences.create(&request, &key).await?;
     let current = preferences.get(&created.id).await?;
     server.await??;
-    if current.id != created.id
+    // Wallet uses the preference ID. A direct redirect uses init_point even in tests.
+    if created.init_point.as_deref() != Some(redirect)
+        || current.init_point.as_deref() != Some(redirect)
+        || current.id != created.id
         || current.external_reference != request.external_reference
         || serde_json::to_value(&current.items)? != serde_json::to_value(&request.items)?
     {

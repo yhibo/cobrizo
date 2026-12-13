@@ -27,6 +27,7 @@ Desde la carpeta del repositorio, ejecutá `cargo run --locked --example NOMBRE`
 | Nombre | Qué podés verificar |
 |---|---|
 | [`checkout_pro`](examples/checkout_pro.rs) | [Crear y consultar una preferencia de Checkout Pro](docs/checkout-pro.es.md) con un precio numérico exacto. |
+| [`checkout_pro_orders`](examples/checkout_pro_orders.rs) | Crear una orden para Checkout Pro, verificar el enlace de pago y consultar el importe pendiente. |
 | [`payment`](examples/payment.rs) | Serializar una solicitud de pago y una devolución parcial. |
 | [`webhook`](examples/webhook.rs) | [Verificar un webhook v1](docs/notifications.md) y rechazar un ID de recurso alterado. |
 | [`qr`](examples/qr.rs) | Crear una orden QR argentina y consultar el estado del pago. |

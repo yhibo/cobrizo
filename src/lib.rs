@@ -1,8 +1,9 @@
 //! Cobrizo is an unofficial async Mercado Pago SDK for Rust servers.
 //!
-//! Choose [preference] for Checkout Pro, [payment] and [payment_refund] for
-//! the Payments API, [qr] for Argentine QR orders and [order] for the general
-//! Orders API. [pre_approval] and [pre_approval_plan] handle subscriptions.
+//! For Checkout Pro choose [preference] or [order] according to the API selected
+//! in the application. Use [payment] and [payment_refund] for the Payments API
+//! and [qr] for Argentine QR orders. [pre_approval] and [pre_approval_plan]
+//! handle subscriptions.
 //! [webhook] verifies signed deliveries. Check the resource with the stored
 //! seller's client before acting on a notification.
 //!

@@ -2,11 +2,16 @@
 
 # Mercado Pago Checkout Pro in Rust with Preferences and Orders
 
-Use `client.preference().create(&request, &key).await?` to create a preference for one checkout. Save the returned `id` with your sale. The frontend uses it to open Checkout Pro. **Payment confirmation is a separate step.**
+Check which API is selected in the [integration details](https://www.mercadopago.com.ar/developers/es/docs/your-integrations/application-details) of your Argentine application. Choose one flow per sale and save the ID Mercado Pago returns. **Opening checkout and confirming payment are separate steps.**
 
-This guide covers the [Preferences API](https://www.mercadopago.com.ar/developers/en/reference/online-payments/checkout-pro-preferences/create-preference/post) in Argentina with Cobrizo, an unofficial server SDK.
+| Selected API | Server call | How to open checkout |
+|---|---|---|
+| [Preferences](https://www.mercadopago.com.ar/developers/en/reference/online-payments/checkout-pro-preferences/create-preference/post) | `client.preference().create(&request, &key).await?` | Pass the preference ID to Wallet or redirect using `init_point`. |
+| [Orders](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/create-order) | `client.order().create(&request, &key).await?` | Use the `checkout_url` returned at creation. |
 
-## Run the local example
+For direct redirects with Preferences, [Mercado Pago specifies `init_point` even for tests](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/get-preference/get). Cobrizo preserves `sandbox_init_point` for compatibility. If the expected link is missing, keep the ID, stop the redirect and reconcile the operation. Avoid reconstructing a link, logging it or repeating the create request.
+
+## Try Preferences locally
 
 From the repository root, with the [build requirements](../README.md) installed, run the [complete Rust example](../examples/checkout_pro.rs).
 
@@ -54,7 +59,19 @@ The example uses `Client::loopback`. **`Client::new` targets the shared API.** B
 
 If the application uses [Checkout Pro via Orders](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/create-order), create an `order::Create` with `kind` set to `online`, `processing_mode` set to `manual`, a unique sale reference and an exact `Amount` total. Check that each item has a title, quantity and price. Sum the line totals using checked arithmetic in the correct currency. The [hosted flow](../tests/hosted_checkout.rs) sends two items at ARS 1,250.50 and checks a total of ARS 2,501.00.
 
+Run the [Orders example](../examples/checkout_pro_orders.rs) against the local simulator.
+
+```sh
+cargo run --locked --example checkout_pro_orders
+```
+
+Expect `Verified a local Checkout Pro order in ARS. Order created. No payment received.` The example checks the total in minor units, the seller and the application. When including `payer`, supply the buyer’s email in `payer.email`. Set [return URLs](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/web-integration/configure-back-urls) under `config.online`. Include `success_url` when using `auto_return`. The simulated GET omits the checkout link and token to verify that reconciliation works with the saved ID.
+
 Save the returned order ID and associate it with the original sale. Use the provider's `checkout_url` for the buyer. Keep the URL and `client_token` out of logs. A created order still has zero paid in this scenario. On an event, bind the verified resource ID to the sale and call `client.order().get(&id).await?`. Check the application, seller, currency, totals, payment and reversals against the stored sale.
+
+## Prepare an Argentine test purchase
+
+First confirm the application and credentials in **Prueba**. Isolate the buyer's browser from the seller session. For [Preferences](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/integration-test/test-purchases), use the separate test buyer account in a private window. For [Orders with a card](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/integration-test/test-purchase-with-card), start in a private window signed out and continue as a guest. Use only the fictional data from the relevant product guide.
 
 ## Test the merchant side of both flows
 

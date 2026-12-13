@@ -2,11 +2,16 @@
 
 # Checkout Pro de Mercado Pago en Rust con Preferencias y Orders
 
-Usá `client.preference().create(&request, &key).await?` para crear una preferencia por cada compra. Guardá el `id` que recibís junto con la venta. El frontend lo usa para abrir Checkout Pro. **La confirmación del pago es un paso aparte.**
+Revisá la API elegida en los [datos de integración](https://www.mercadopago.com.ar/developers/es/docs/your-integrations/application-details) de tu aplicación argentina. Usá un solo recorrido por venta y guardá el ID que devuelve Mercado Pago. **La apertura del checkout y la confirmación del pago son pasos distintos.**
 
-Esta guía cubre la [API de preferencias](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/create-preference/post) en Argentina con Cobrizo, un SDK de servidor no oficial.
+| API elegida | Qué creás en el servidor | Cómo abrís el checkout |
+|---|---|---|
+| [Preferencias](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/create-preference/post) | `client.preference().create(&request, &key).await?` | Pasale el ID de preferencia a Wallet o usá `init_point` para redirigir. |
+| [Orders](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/create-order) | `client.order().create(&request, &key).await?` | Usá la `checkout_url` que recibís al crear la orden. |
 
-## Probá el ejemplo local
+Para redirigir con Preferencias, [Mercado Pago indica usar `init_point` incluso en pruebas](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/get-preference/get). Conservamos `sandbox_init_point` por compatibilidad. Si falta el enlace esperado, guardá el ID, frená la redirección y conciliá la operación. Evitá armar el enlace a mano, registrarlo o repetir la creación.
+
+## Probá Preferencias en local
 
 Con los [requisitos de compilación](../README.es.md) instalados, ejecutá el [ejemplo completo en Rust](../examples/checkout_pro.rs) desde la raíz del repositorio.
 
@@ -54,7 +59,19 @@ El ejemplo usa `Client::loopback`. **`Client::new` apunta a la API compartida.**
 
 Si tu aplicación usa [Checkout Pro con Orders](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/create-order), armá una `order::Create` con `kind` en `online`, `processing_mode` en `manual`, una referencia única de la venta y el total exacto en `Amount`. Verificá el título, la cantidad y el precio de cada producto. Sumá los importes en la moneda de la venta y controlá los desbordes. El [recorrido de prueba](../tests/hosted_checkout.rs) envía dos unidades de ARS 1.250,50 y comprueba un total de ARS 2.501,00.
 
+Probá el [ejemplo de Orders](../examples/checkout_pro_orders.rs) en el simulador local.
+
+```sh
+cargo run --locked --example checkout_pro_orders
+```
+
+Vas a ver `Verified a local Checkout Pro order in ARS. Order created. No payment received.` El ejemplo comprueba la suma en centavos, la identidad del vendedor y la aplicación. Si enviás `payer`, incluí el correo del comprador en `payer.email`. Configurá las [URLs de retorno](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/web-integration/configure-back-urls) en `config.online`. Para `auto_return` incluí también `success_url`. El GET simulado omite el enlace y el token para comprobar que la conciliación funciona con el ID guardado.
+
 Guardá el ID de la orden con la venta original. Para abrir el checkout, usá la `checkout_url` que devuelve Mercado Pago. Mantené tanto la URL como el `client_token` fuera de los registros. En este ejemplo, al crear la orden el importe pagado todavía es cero. Cuando recibas un aviso, vinculá el ID verificado con la venta y consultá `client.order().get(&id).await?`. Contrastá la aplicación, el vendedor, la moneda, los totales, el pago y las posibles reversiones con los datos guardados.
+
+## Prepará una compra de prueba en Argentina
+
+Verificá primero la aplicación y las credenciales en **Prueba**. Separá el navegador del comprador de la sesión del vendedor. Para [Preferencias](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/integration-test/test-purchases), usá la cuenta de comprador de prueba en una ventana privada. Para [Orders con tarjeta](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/integration-test/test-purchase-with-card), empezá en una ventana privada sin sesión iniciada y seguí como invitado. Usá únicamente los datos ficticios de la guía del producto.
 
 ## Probá el servidor en ambos recorridos
 

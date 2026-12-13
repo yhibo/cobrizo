@@ -1,4 +1,9 @@
 //! Preference API. See the operation matrix for product and country restrictions.
+//!
+//! For Checkout Pro, persist the preference ID with the sale. Wallet uses that
+//! ID. Direct redirects use `init_point` even during integration tests, per the
+//! [preference reference](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/get-preference/get).
+//! Keep URLs private and reconcile payment separately.
 mod models;
 use crate::{Client, Error};
 pub use models::{

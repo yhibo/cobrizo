@@ -1,4 +1,9 @@
 //! Order API. See the operation matrix for product and country restrictions.
+//!
+//! [Checkout Pro](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/create-order)
+//! uses an online order with manual processing. Persist the ID and use the
+//! creation response's `checkout_url` to start checkout. The redirect does
+//! not confirm payment. Reconcile against an authenticated read by ID.
 mod models;
 use crate::{Client, Error};
 pub use models::{

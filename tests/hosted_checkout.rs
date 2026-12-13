@@ -77,7 +77,8 @@ async fn preference_payment_and_merchant_order_gate_one_fulfillment() {
         "payments":[{"id":701,"transaction_amount":2501,"currency_id":"ARS","status":"approved"}]});
     let created = json!({"id":"pref-101","collector_id":SELLER,"client_id":APP,
         "external_reference":REFERENCE,"site_id":"MLA",
-        "sandbox_init_point":"https://checkout.example.invalid/start?pref_id=pref-101"});
+        "init_point":"https://checkout.example.invalid/start?pref_id=pref-101",
+        "sandbox_init_point":"https://legacy.example.invalid/start?pref_id=pref-101"});
     let task = tokio::spawn(sequence::serve(
         listener,
         vec![
@@ -97,6 +98,7 @@ async fn preference_payment_and_merchant_order_gate_one_fulfillment() {
     };
     let create = preference::Create {
         items: Some(vec![preference::Items {
+            id: Some("NOTE-A5".parse().unwrap()),
             title: Some("Notebook".into()),
             quantity: Some(2),
             currency_id: Some("ARS".parse().unwrap()),
@@ -119,7 +121,11 @@ async fn preference_payment_and_merchant_order_gate_one_fulfillment() {
     assert_eq!(pref.external_reference, create.external_reference);
     assert_eq!(pref.site_id.as_deref(), Some("MLA"));
     assert_eq!(pref.id.as_str(), "pref-101");
-    assert!(pref.sandbox_init_point.is_some());
+    assert_eq!(
+        pref.init_point.as_deref(),
+        Some("https://checkout.example.invalid/start?pref_id=pref-101")
+    );
+    assert!(!format!("{pref:?}").contains("checkout.example.invalid"));
 
     // Browser redirects never enter this path. A duplicate delivery may arrive
     // after a pending transition. In production persist an atomic unique sale key.
@@ -175,6 +181,7 @@ async fn preference_payment_and_merchant_order_gate_one_fulfillment() {
     assert_eq!(requests[0].headers["x-idempotency-key"], "local-pref");
     let sent: Value = serde_json::from_str(&requests[0].body).unwrap();
     assert_eq!(sent["items"][0]["unit_price"].to_string(), "1250.50");
+    assert_eq!(sent["items"][0]["id"], "NOTE-A5");
     assert_eq!(sent["items"][0]["quantity"], 2);
     assert_eq!(sent["back_urls"]["success"], "https://example.invalid/done");
     assert_eq!(sent["auto_return"], "approved");
@@ -227,6 +234,9 @@ async fn hosted_order_exposes_the_redirect_then_reads_back_the_bound_sale() {
         "integration_data":{"application_id":APP}
     });
     let mut settled = created.clone();
+    let fields = settled.as_object_mut().unwrap();
+    fields.remove("checkout_url");
+    fields.remove("client_token");
     settled["status"] = json!("processed");
     settled["status_detail"] = json!("accredited");
     settled["total_paid_amount"] = json!("2501.0");
@@ -272,6 +282,7 @@ async fn hosted_order_exposes_the_redirect_then_reads_back_the_bound_sale() {
     assert_eq!(id, opened.id);
     let current = client.order().get(&opened.id).await.unwrap();
     assert_eq!(current.id, opened.id);
+    assert!(current.checkout_url.is_none() && current.client_token.is_none());
     assert_eq!(current.kind.as_deref(), Some("online"));
     assert_eq!(current.external_reference, request.external_reference);
     assert_eq!(current.currency.unwrap().as_str(), "ARS");

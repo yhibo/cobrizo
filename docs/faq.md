@@ -41,4 +41,4 @@ Use [pre-approvals](../src/pre_approval.rs) and [subscription plans](../src/pre_
 
 ## What can I verify without a Mercado Pago account?
 
-All [six examples](../README.md#examples) and the default tests use synthetic data. The [Argentine provider checks](argentina-tests.md) cover a separate test seller. They verified QR creation, lookup and cancellation. Mobile buyer payments, notification delivery, signature availability and provider refunds remain unverified.
+All [examples](../README.md#examples) and the default tests use synthetic data. The [Argentine provider checks](argentina-tests.md) cover a separate test seller. They verified QR creation, lookup, cancellation and expiry. Mobile buyer payments, notification delivery, signature availability and provider refunds remain unverified.
