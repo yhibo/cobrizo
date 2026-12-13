@@ -1,10 +1,54 @@
 //! Start a synthetic Checkout Pro order, then read its state without opening a browser.
+//! The shop offers checkout for at most one hour from its first attempt.
+//! Mercado Pago measures [order validity](https://www.mercadopago.com.ar/developers/en/docs/checkout-pro-orders/additional-settings/define-order-validity)
+//! from creation. The earlier local cutoff makes no claim about the remote status.
 #[path = "support/server.rs"]
 mod server;
 
 use cobrizo::{Amount, IdempotencyKey, order};
 use serde_json::{Value, json};
 use server::Step;
+
+const EXPIRATION: &str = "PT1H";
+
+// Save both values with the sale before POST. Reuse them on every retry and GET.
+struct Attempt {
+    key: IdempotencyKey,
+    first_attempt_secs: u64,
+}
+
+impl Attempt {
+    // Inject the shop's current Unix time in seconds just before offering the link.
+    fn check_window(
+        &self,
+        receipt: &order::OrderResponse,
+        now_secs: u64,
+    ) -> Result<(), &'static str> {
+        // Only this fixed duration and immediate start are supported here.
+        // An omitted duration leaves the original local cutoff in force.
+        if receipt
+            .expiration_time
+            .as_deref()
+            .is_some_and(|v| v != EXPIRATION)
+            || receipt.checkout_available_at.is_some()
+            || receipt
+                .config
+                .as_ref()
+                .and_then(|c| c.online.as_ref())
+                .is_some_and(|online| online.available_from.is_some())
+        {
+            return Err("reconcile the checkout schedule before proceeding");
+        }
+        let cutoff = self
+            .first_attempt_secs
+            .checked_add(60 * 60)
+            .ok_or("invalid checkout cutoff")?;
+        if !(self.first_attempt_secs..cutoff).contains(&now_secs) {
+            return Err("outside the shop's checkout window");
+        }
+        Ok(())
+    }
+}
 
 // This example expects a fresh order, before any payment attempt.
 // Keep an unreported total distinct from an explicit zero.
@@ -44,6 +88,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let request = order::Create {
         kind: Some("online".into()),
         processing_mode: Some("manual".into()),
+        expiration_time: Some(EXPIRATION.into()),
         external_reference: Some("sale-42".into()),
         total_amount: Some(format!("{}.{:02}", cents / 100, cents % 100).parse()?),
         items: Some(vec![order::Item {
@@ -72,6 +117,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let body = serde_json::to_vec(&request)?;
     let expected = json!({
         "type":"online","processing_mode":"manual","external_reference":"sale-42",
+        "expiration_time":"PT1H",
         "total_amount":"2501.00","items":[{"title":"A5 notebook","quantity":2,"unit_price":"1250.50"}],
         "payer":{"email":"buyer@example.invalid"},
         "config":{"online":{
@@ -83,7 +129,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if serde_json::from_slice::<Value>(&body)? != expected {
         return Err("unexpected online order JSON".into());
     }
-    let key: IdempotencyKey = "local-order-only".parse()?;
+    let attempt = Attempt {
+        key: "local-order-only".parse()?,
+        first_attempt_secs: 1_700_000_000, // Simulated shop clock.
+    };
     let pending = json!({
         "id":"ORDTST42","type":"online","processing_mode":"manual",
         "external_reference":"sale-42","country_code":"ARG","currency":"ARS",
@@ -91,21 +140,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         "status":"created","total_amount":"2501"
     });
     let mut opened = pending.clone();
+    opened["expiration_time"] = json!(EXPIRATION);
     opened["checkout_url"] =
         json!("https://checkout.example.invalid/start?order_id=ORDTST42&pref_id=pref-42");
     let (client, server) = server::simulate(vec![
-        Step::post("/v1/orders", &key, body, Some(opened)),
+        Step::post("/v1/orders", &attempt.key, body, Some(opened)),
         Step::get("/v1/orders/ORDTST42", pending),
     ])
     .await?;
 
     let orders = client.order();
-    let created = orders.create(&request, &key).await?;
+    let created = orders.create(&request, &attempt.key).await?;
     // Persist the ID with the original sale before handing off the URL.
     // Never reconstruct a URL from the ID or assume GET returns the URL again.
     let current = orders.get(&created.id).await?;
     server.await??;
+    let now_secs = 1_700_000_005; // Simulated shop clock after GET.
     for receipt in [&created, &current] {
+        attempt.check_window(receipt, now_secs)?;
         if receipt.id != created.id
             || receipt.kind != request.kind
             || receipt.processing_mode != request.processing_mode
@@ -152,6 +204,62 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn attempt(first_attempt_secs: u64) -> Attempt {
+        Attempt {
+            key: "local-order-only".parse().unwrap(),
+            first_attempt_secs,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_get_with_a_retained_link_does_not_restart_the_hour() {
+        let sale = attempt(10_000);
+        let (client, server) = server::simulate(vec![Step::get(
+            "/v1/orders/ORDTST42",
+            json!({
+                "id":"ORDTST42","status":"created",
+                "checkout_url":"https://checkout.example.invalid/start?order_id=ORDTST42"
+            }),
+        )])
+        .await
+        .unwrap();
+        let current = client
+            .order()
+            .get(&"ORDTST42".parse().unwrap())
+            .await
+            .unwrap();
+        server.await.unwrap().unwrap();
+        assert_eq!(created_total(&current), Ok(None));
+        assert!(current.checkout_url.is_some());
+        assert!(current.expiration_time.is_none());
+        for now in [10_000, 13_599] {
+            assert_eq!(sale.check_window(&current, now), Ok(()));
+        }
+        for now in [9_999, 13_600, 13_601, 24_401] {
+            assert!(sale.check_window(&current, now).is_err());
+        }
+        assert!(attempt(u64::MAX).check_window(&current, u64::MAX).is_err());
+    }
+
+    #[test]
+    fn conflicting_durations_and_scheduled_starts_require_review() {
+        let sale = attempt(10_000);
+        for schedule in [
+            json!({"expiration_time":"PT10M"}),
+            json!({"expiration_time":"P1D"}),
+            json!({"checkout_available_at":"2030-01-01T00:00:00Z"}),
+            json!({"config":{"online":{"available_from":"2030-01-01T00:00:00Z"}}}),
+        ] {
+            let mut receipt = json!({"id":"ORDTST42","status":"created"});
+            receipt
+                .as_object_mut()
+                .unwrap()
+                .extend(schedule.as_object().unwrap().clone());
+            let receipt = serde_json::from_value(receipt).unwrap();
+            assert!(sale.check_window(&receipt, 10_001).is_err(), "{schedule}");
+        }
+    }
 
     #[test]
     fn missing_and_zero_are_distinct_and_conflicts_need_review() {
