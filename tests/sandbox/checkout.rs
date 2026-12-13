@@ -17,24 +17,85 @@ enum Product<'a> {
     Order {
         app: &'a str,
         status: &'a str,
-        ticket: Option<&'a str>,
+        check: OrderCheck<'a>,
     },
     Payment(&'a str),
 }
 
+enum OrderCheck<'a> {
+    Generic,
+    ProCreated,
+    Ticket(&'a str),
+}
+
 impl<'a> Product<'a> {
     fn order(kind: &'a str, app: &'a str, status: &'a str) -> Result<Self, &'static str> {
-        let ticket = match kind {
-            "order" => None,
-            "rapipago" | "pagofacil" => Some(kind),
+        let check = match kind {
+            "order" => OrderCheck::Generic,
+            "pro_created" => OrderCheck::ProCreated,
+            "rapipago" | "pagofacil" => OrderCheck::Ticket(kind),
             _ => return Err("unexpected product"),
         };
-        Ok(Self::Order {
-            app,
-            status,
-            ticket,
-        })
+        Ok(Self::Order { app, status, check })
     }
+}
+
+// The operator identifies the Checkout Pro application independently. A GET
+// can show no reported activity even when the paid total was omitted.
+fn pro_created(order: &OrderResponse, cents: u64) -> bool {
+    let no_activity = order.transactions.as_ref().is_none_or(|tx| {
+        tx.payments.as_ref().is_none_or(Vec::is_empty)
+            && tx.cash_outs.as_ref().is_none_or(Vec::is_empty)
+            && tx.refunds.as_ref().is_none_or(Vec::is_empty)
+            && tx.chargebacks.as_ref().is_none_or(Vec::is_empty)
+    });
+    // This synthetic cart has no shipping charge, taxes, discounts or fees.
+    let no_adjustments = order.taxes.as_ref().is_none_or(Vec::is_empty)
+        && order
+            .discounts
+            .as_ref()
+            .and_then(|d| d.payment_methods.as_ref())
+            .is_none_or(Vec::is_empty)
+        && order
+            .marketplace_fee
+            .as_ref()
+            .is_none_or(|a| a.to_minor_units(2) == Some(0))
+        && order
+            .shipment
+            .as_ref()
+            .and_then(|s| s.cost.as_ref())
+            .is_none_or(|a| a.to_minor_units(2) == Some(0));
+    let cart_matches = order.items.as_ref().is_some_and(|items| {
+        items.iter().try_fold(0_u64, |sum, item| {
+            let quantity = item.quantity?;
+            if quantity == 0
+                || item
+                    .currency_id
+                    .as_ref()
+                    .is_some_and(|c| c.as_str() != "ARS")
+            {
+                return None;
+            }
+            let price = item.unit_price.as_ref()?.to_minor_units(2)?;
+            if price == 0 {
+                return None;
+            }
+            sum.checked_add(price.checked_mul(quantity)?)
+        }) == Some(cents)
+    });
+    order.processing_mode.as_deref() == Some("manual")
+        && order
+            .status_detail
+            .as_deref()
+            .is_none_or(|d| d == "created")
+        && order
+            .total_paid_amount
+            .as_ref()
+            .is_none_or(|a| a.to_minor_units(2) == Some(0))
+        && order.splits.as_ref().is_none_or(Vec::is_empty)
+        && no_activity
+        && no_adjustments
+        && cart_matches
 }
 
 // A voucher is an instruction to pay. Never open its link or log the barcode.
@@ -102,29 +163,24 @@ impl Sale {
         let valid_order = |app: &str| valid_app(app) && id.starts_with("ORDTST") && id.len() > 6;
         let valid_product = match product {
             Product::Preference(app) => valid_app(app) && !id.eq_ignore_ascii_case("search"),
-            Product::Order {
-                app,
-                status,
-                ticket: Some(_),
-            } => valid_order(app) && *status == "action_required",
-            Product::Order {
-                app,
-                status,
-                ticket: None,
-            } => {
+            Product::Order { app, status, check } => {
                 valid_order(app)
-                    && matches!(
-                        *status,
-                        "created"
-                            | "action_required"
-                            | "processing"
-                            | "processed"
-                            | "canceled"
-                            | "refunded"
-                            | "failed"
-                            | "expired"
-                            | "charged_back"
-                    )
+                    && match check {
+                        OrderCheck::Ticket(_) => *status == "action_required",
+                        OrderCheck::ProCreated => *status == "created",
+                        OrderCheck::Generic => matches!(
+                            *status,
+                            "created"
+                                | "action_required"
+                                | "processing"
+                                | "processed"
+                                | "canceled"
+                                | "refunded"
+                                | "failed"
+                                | "expired"
+                                | "charged_back"
+                        ),
+                    }
             }
             Product::Payment(status) => {
                 id.parse::<u64>().is_ok_and(|v| v > 0)
@@ -170,17 +226,18 @@ impl Sale {
         }
         let matched = match product {
             Product::Preference(app) => return self.preference(client, app).await,
-            Product::Order {
-                app,
-                status,
-                ticket,
-            } => {
+            Product::Order { app, status, check } => {
                 let order = client
                     .order()
                     .get(&self.resource)
                     .await
                     .map_err(|_| "order lookup failed")?;
-                ticket.is_none_or(|method| unpaid_ticket(&order, self.cents, method))
+                let matched = match check {
+                    OrderCheck::Generic => true,
+                    OrderCheck::ProCreated => pro_created(&order, self.cents),
+                    OrderCheck::Ticket(method) => unpaid_ticket(&order, self.cents, method),
+                };
+                matched
                     && order.id == self.resource
                     && order.kind.as_deref() == Some("online")
                     && order.country_code.as_deref() == Some("ARG")
@@ -527,6 +584,116 @@ async fn online_readback_covers_non_success_states_without_crossing_apis() {
         Err("unexpected checkout test receipt"),
     )
     .await;
+}
+
+fn pro_cart() -> serde_json::Value {
+    let mut order: serde_json::Value = serde_json::from_str(ONLINE).unwrap();
+    order["processing_mode"] = "manual".into();
+    order["items"] = serde_json::json!([
+        {"quantity":2,"unit_price":"1250.25","currency_id":"ARS"},
+        {"quantity":1,"unit_price":"0.50"}
+    ]);
+    order
+}
+
+#[tokio::test]
+async fn pro_created_reads_only_the_matching_order_with_no_reported_activity() {
+    for (id, app, status) in [
+        ("ORDTST1", "81", "processing"),
+        ("ORDTST1", "81", "processed"),
+        ("ORDTST1", "81", "canceled"),
+        ("ORD1", "81", "created"),
+        ("ORDTST1", "42", "created"),
+    ] {
+        let product = Product::order("pro_created", app, status).unwrap();
+        assert!(fixture(id).validate(&product).is_err());
+    }
+    let mut explicit = pro_cart();
+    explicit["status_detail"] = "created".into();
+    explicit["total_paid_amount"] = "0.00".into();
+    explicit["transactions"] = serde_json::json!({
+        "payments":[],"cash_outs":[],"chargebacks":[],"refunds":[]
+    });
+    explicit["splits"] = serde_json::json!([]);
+    for receipt in [pro_cart(), explicit] {
+        let calls = simulate(
+            fixture("ORDTST1"),
+            Product::order("pro_created", "81", "created").unwrap(),
+            &[USER, &receipt.to_string()],
+            Ok(()),
+        )
+        .await;
+        assert_eq!(calls.len(), 2);
+        assert_eq!(calls[1].target, "/v1/orders/ORDTST1");
+    }
+}
+
+#[tokio::test]
+async fn pro_created_rejects_conflicting_activity_and_cart_totals() {
+    use serde_json::json;
+    let mut missing = pro_cart();
+    missing.as_object_mut().unwrap().remove("items");
+    simulate(
+        fixture("ORDTST1"),
+        Product::order("pro_created", "81", "created").unwrap(),
+        &[USER, &missing.to_string()],
+        Err("unexpected checkout test receipt"),
+    )
+    .await;
+    for (field, value) in [
+        ("processing_mode", json!("automatic")),
+        ("processing_mode", json!(null)),
+        ("status", json!("canceled")),
+        ("status_detail", json!("waiting_payment")),
+        ("status_detail", json!("accredited")),
+        ("total_paid_amount", json!("0.01")),
+        ("total_paid_amount", json!("0.001")),
+        ("total_amount", json!("2501.01")),
+        ("total_amount", json!(null)),
+        ("transactions", json!({"payments":[{"status":"created"}]})),
+        ("transactions", json!({"refunds":[{}]})),
+        ("transactions", json!({"chargebacks":[{}]})),
+        ("transactions", json!({"cash_outs":[{}]})),
+        ("splits", json!([{"amount":"0"}])),
+        ("marketplace_fee", json!("0.01")),
+        ("shipment", json!({"cost":"1"})),
+        ("taxes", json!([{"value":"1"}])),
+        (
+            "discounts",
+            json!({"payment_methods":[{"new_total_amount":"5"}]}),
+        ),
+        (
+            "items",
+            json!([{"quantity":1,"unit_price":"2501","currency_id":"UYU"}]),
+        ),
+        ("items", json!([{"quantity":1,"unit_price":"2500.99"}])),
+        ("items", json!(null)),
+        ("items", json!([])),
+        (
+            "items",
+            json!([{"quantity":1,"unit_price":"0.00"},{"quantity":1,"unit_price":"2501"}]),
+        ),
+        ("items", json!([{"quantity":1,"unit_price":"2501.001"}])),
+        ("items", json!([{"quantity":u64::MAX,"unit_price":"1.00"}])),
+        (
+            "items",
+            json!([{"quantity":0,"unit_price":"5"},{"quantity":1,"unit_price":"2501"}]),
+        ),
+        ("items", json!([{"quantity":1}])),
+        ("integration_data", json!({"application_id":82})),
+        ("external_reference", json!("other")),
+        ("user_id", json!(43)),
+    ] {
+        let mut changed = pro_cart();
+        changed[field] = value;
+        simulate(
+            fixture("ORDTST1"),
+            Product::order("pro_created", "81", "created").unwrap(),
+            &[USER, &changed.to_string()],
+            Err("unexpected checkout test receipt"),
+        )
+        .await;
+    }
 }
 
 fn voucher(method: &str) -> serde_json::Value {
