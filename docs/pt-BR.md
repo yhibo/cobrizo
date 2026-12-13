@@ -24,6 +24,6 @@ Confira a [matriz de verificação](flows.md) para distinguir os fluxos locais d
 
 ## O que foi verificado no Brasil?
 
-Os testes externos de QR e Checkout Pro via Orders usaram [aplicações de teste da Argentina](argentina-tests.md). Eles não comprovam o funcionamento com uma conta brasileira. Consulte a [matriz por país e produto](compatibility.md) e a [documentação brasileira do Mercado Pago](https://www.mercadopago.com.br/developers/pt) antes de adaptar os exemplos a BRL ou Pix.
+Os testes externos de QR, Checkout Pro e Checkout API com Rapipago usaram [aplicações de teste da Argentina](argentina-tests.md). Eles não comprovam o funcionamento com uma conta brasileira. Consulte a [matriz por país e produto](compatibility.md) e a [documentação brasileira do Mercado Pago](https://www.mercadopago.com.br/developers/pt) antes de adaptar os exemplos a BRL ou Pix.
 
 Se o seu projeto usa `mercadopago_sdk_rust`, confira o [guia de migração](migration.md#moving-from-mercadopago-sdk-rust). Verifique os [direitos de distribuição](licenses.md) antes de redistribuir o código.

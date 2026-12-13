@@ -2,6 +2,9 @@
 
 ## 0.1.0 · Unreleased
 
+- Checked an [unpaid Rapipago voucher](docs/argentina-tests.md#checkout-api-via-orders-with-rapipago) through Checkout API and added a method-specific readback. Reproduced a delay before instructions became available.
+- Recorded [Checkout Pro Preferences](docs/argentina-tests.md#checkout-pro-via-preferences) creation and retrieval. The sandbox check now reports a distinct error when search cannot confirm test mode.
+- Accept numeric strings for selected installments on order responses. Keep numeric counts on requests and presets.
 - Verified a [two-line Checkout Pro cancellation](docs/argentina-tests.md#cancellation-before-payment) with a separate Argentine test cart. Added a local regression for a canceled order that still returns a checkout link.
 
 - Verified [Checkout Pro via Orders in Argentina](docs/argentina-tests.md#checkout-pro-via-orders) through the guest card form. Preserved unreported paid totals in the example and added local checks for search summaries, contradictory payment activity and cancellation after an uncertain response.

@@ -1,6 +1,6 @@
-# Mercado Pago Argentina · QR and Checkout Pro test results
+# Mercado Pago Argentina · QR, Checkout Pro and Checkout API results
 
-[Checkout Pro via Orders](#checkout-pro-via-orders) · [QR integration](qr.md) · [Private readback](verification.md#optional-sandbox-readback) · [API coverage](coverage.md) · [Webhook limits](notifications.md)
+[QR](#observed-results) · [Checkout Pro via Orders](#checkout-pro-via-orders) · [Preferences](#checkout-pro-via-preferences) · [Rapipago](#checkout-api-via-orders-with-rapipago) · [Private readback](verification.md#optional-sandbox-readback) · [API coverage](coverage.md)
 
 On 2026-12-12 an isolated Argentine **Código QR** test application exercised the shared Mercado Pago API. The seller was independently identified in the **Prueba** panel. The API returned the expected ID, site `MLA` and tag `test_user` from `GET /users/me`. The application ID on the test credential panel differed from the parent application's number. The **test** application ID matched the one on the retrieved orders.
 
@@ -83,6 +83,30 @@ On December 13, the seller and application were matched again. The notebook orde
 
 **The canceled order still returned a checkout URL.** A later GET confirmed an HTTPS link bound to that order. We did not open it or compare the complete URLs between responses. The [local regression](../tests/hosted_cancel.rs) deliberately varies a secondary parameter and withholds the link once the order is canceled. Use the current order state to decide whether to offer checkout.
 
+## Checkout API via Orders with Rapipago
+
+On December 13, 2026, a dedicated **Checkout API** application configured for **Orders** used a fictional payer and ARS 2,501.00 in **Prueba**. The SDK checked the expected seller, `MLA` and `test_user` through `GET /users/me`. One [automatic Rapipago order](https://www.mercadopago.com.ar/developers/es/docs/checkout-api-orders/payment-integration/websites/rapipago-pagofacil) requested a three-day voucher.
+
+| Step | Observed result |
+|---|---|
+| Create | One POST returned 201 and `processing`. The order matched the reference, test application, seller, country, currency and total. |
+| Early reads | HTTP 200. The payment already specified `ticket` and `rapipago`. The order still reported `processing`, with neither a ticket link nor a barcode in the payment method. The readback expecting `action_required` correctly failed at this stage. |
+| Recovery | A search within the creation window by reference returned the original ID. The search result omitted the country. A direct GET confirmed it. Searches and direct reads agreed on status before and after the transition. |
+| Voucher ready | A later GET returned 200. The order and its single payment both showed `action_required` and `waiting_payment`. The payment matched the full amount. The method provided an HTTPS ticket link and a nonempty barcode. Total paid was zero. |
+| Independent check | The [read-only test](verification.md#optional-checkout-readback) passed with both `order` and `rapipago` on this same resource. The latter also checked the method and instructions. Neither check opened the link. |
+
+**The voucher was issued and remained unpaid.** An initial 201 can precede the instructions. Save the ID, use bounded reads and stop on a mismatch. Never create another order to wait for a barcode. The [local regression](../tests/checkout_flows.rs) exercises a POST and two GETs without a second write. This result covers neither a cash payment nor a card authorization.
+
+## Checkout Pro via Preferences
+
+On December 13, 2026, a separate **Checkout Pro** application used the **Preferences** API with credentials from the test panel. The seller ID matched the panel, site `MLA` and tag `test_user`. The [test account guide](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/test-accounts) describes the seller associated with the application.
+
+- One [creation](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/create-preference/post) returned HTTP 201. Direct GETs returned 200. The test application, seller, reference, item ID, quantity of two and ARS 1,250.50 unit price matched. Each checked `init_point` was an HTTPS Mercado Pago URL with a single `pref_id` matching the returned preference.
+- [Search by reference](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/search-preferences/get) returned HTTP 200 with one matching preference. Its ID, application, seller, reference and site matched, **but the result reported `live_mode: true`**.
+- The [sandbox readback](../tests/sandbox/checkout.rs) rejected the result. We kept the checkout link closed and did not submit a payment or repeat the POST. The reason for the conflicting environment signals is unresolved. A successful read of the cart cannot certify test mode or buyer approval.
+
+When reproducing the check, verify the product and credentials independently. Stop if search fails to confirm `live_mode: false`. Do not switch to a different URL, credential or buyer to work around conflicting evidence.
+
 ## Products without external results
 
-The [workflow matrix](flows.md) and [operation inventory](coverage.md) describe local evidence for methods outside the tables above. The [Checkout readback](verification.md#optional-checkout-readback) can check known test resources independently. Checkout Pro via Preferences, Checkout API, subscriptions, Point, OAuth, customer records, disputes, partner flows and terminal operations require their own appropriate test prerequisites. Never substitute a live credential, a personal payment instrument or a production notification setting.
+The [workflow matrix](flows.md) and [operation inventory](coverage.md) describe local evidence for methods outside the checks above. Direct Payments, subscriptions, Point, OAuth, customer records, disputes and partner flows require their own test prerequisites. Never substitute a live credential, a personal payment instrument or a production notification setting.

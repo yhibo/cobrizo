@@ -53,7 +53,7 @@ Cobrizo todavía no está publicado en crates.io. Para usar una revisión fija d
 ```toml
 [dependencies.cobrizo]
 git = "https://github.com/yhibo/cobrizo"
-rev = "7ed02517462855c004754f58fb8a5c5bdb704fce"
+rev = "ac88e3efc6ded87b1a5afb691842961a65846b10"
 ```
 
 Para trabajar con una copia local al lado de tu aplicación, usá **en su lugar** el siguiente bloque. Incluye Tokio para el simulador. Si elegiste Git, agregá sólo la sección de Tokio para ejecutar el ejemplo asíncrono.
@@ -135,16 +135,19 @@ El [mapa de la API](docs/coverage.md) cubre los 81 métodos de 19 recursos del [
 | Flujo | Qué se comprobó |
 |---|---|
 | [Checkout Pro con Orders](docs/checkout-pro.es.md) | En el [entorno de prueba de Mercado Pago Argentina](docs/argentina-tests.md#checkout-pro-via-orders) creamos, buscamos y consultamos dos órdenes. La primera abrió el formulario de tarjeta como invitado. Cancelamos la segunda y confirmamos `canceled` por ID. Todavía devolvía un enlace de pago. |
+| [Checkout Pro con Preferencias](docs/argentina-tests.md#checkout-pro-via-preferences) | El alta, la consulta y la búsqueda coincidieron en vendedor y preferencia. La búsqueda informó `live_mode: true`. El control de prueba rechazó el resultado y frenamos antes de abrir el checkout. |
+| [Checkout API con Orders](docs/argentina-tests.md#checkout-api-via-orders-with-rapipago) | Una orden argentina de Rapipago pasó de `processing` a `action_required`. Verificamos por API el comprobante impago, la presencia del código de barras y el total pagado en cero. |
 | [Conciliación de Checkout Pro](tests/hosted_checkout.rs) | Las pruebas locales cubren Preferencias y Orders, un aviso firmado, la consulta del pago, la conciliación de la orden comercial, avisos duplicados y [cancelación con respuesta incierta](tests/hosted_cancel.rs). |
 | [Checkout API y Payments](tests/checkout_flows.rs) | Por HTTP local, creación, captura, recuperación de respuestas inciertas, reservas, rechazos, cupones pendientes y devoluciones parciales. |
 | [Clientes y suscripciones](tests/recurring_flows.rs) | Por HTTP local, tarjetas tokenizadas, planes, pausa, reactivación, cancelación y consulta del pago asociado a una cuota. |
 | [Point, OAuth, socios y contracargos](tests/platform_flows.rs) | Por HTTP local, terminales, eventos, renovación de acceso, pagos avanzados y consultas por vendedor. |
 | [QR argentino y catálogos](docs/argentina-tests.md) | Con Mercado Pago en prueba, sucursales, cajas, órdenes estáticas, dinámicas e híbridas hasta la cancelación, vencimiento de una orden dinámica con tres productos, consultas de medios de pago y cotización de cuotas. |
 
-Podés repetir los casos de Checkout sin credenciales.
+Podés repetir los casos locales de Checkout sin credenciales.
 
 ```sh
 cargo test --locked --test hosted_checkout --test hosted_cancel --test checkout_flows --test checkout_compat
+cargo test --locked --features sandbox --test sandbox
 ```
 
 Queda por verificar con el proveedor la aprobación de pagos en Checkout Pro y QR, la entrega de webhooks y las devoluciones. La [consulta opcional](docs/verification.md#optional-checkout-readback) comprueba una venta de prueba existente sin emitir otro cobro.

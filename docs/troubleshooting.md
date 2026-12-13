@@ -10,6 +10,8 @@
 | 409, 423, 424, 425 or 408 on a write | The request may conflict with an operation already in progress. Keep the original key and reconcile. |
 | 429 | Stop sending new work and honor the provider delay. A numeric Retry-After is available for throttling, timeouts and server errors. An HTTP date, duplicate header or invalid value stops automatic retries. Only explicit read policies perform automatic retries. |
 | Lost response, redirect, malformed success, 5xx, timeout or canceled task | Treat a dispatched write as unresolved. Keep the original payload and key. Retrieve the resource or find the existing order by reference. Escalate multiple matches. |
+| Rapipago shows `processing` without a barcode | Save the order ID and check again with bounded GET requests. Wait for [matching instructions](argentina-tests.md#checkout-api-via-orders-with-rapipago) before presenting a voucher. Do not treat the voucher as payment. |
+| A test seller has a preference with `live_mode: true` | Stop before opening the link. Verify the test environment, seller and application. Keep the original ID and resolve the [conflicting mode](argentina-tests.md#checkout-pro-via-preferences) before continuing. |
 | Unknown status or missing transaction | Preserve the raw status, keep the intent pending and retrieve it again later. Never turn a new status into a paid sale. |
 | Missing or invalid signature | Check the raw header multiplicity, exact request ID, query data ID and local clock. Reject the delivery on a signed route. Use authenticated readback on a separate reconciliation path. |
 

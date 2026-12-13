@@ -11,6 +11,8 @@ Revisá la API elegida en los [datos de integración](https://www.mercadopago.co
 
 Para redirigir con Preferencias, [Mercado Pago indica usar `init_point` incluso en pruebas](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/get-preference/get). Conservamos `sandbox_init_point` por compatibilidad. Si falta el enlace esperado, guardá el ID, frená la redirección y conciliá la operación. Evitá armar el enlace a mano, registrarlo o repetir la creación.
 
+**Verificá el entorno antes de abrir el checkout de prueba.** En [la prueba argentina](argentina-tests.md#checkout-pro-via-preferences), el vendedor de prueba devolvió la preferencia esperada y un enlace HTTPS cuyo `pref_id` coincidía con la preferencia. La búsqueda informó `live_mode: true`. Frenamos ahí. Si el campo falta o vale `true`, mantené el enlace en privado y aclará la discrepancia con Mercado Pago antes de seguir.
+
 ## Probá Preferencias en local
 
 Con los [requisitos de compilación](../README.es.md) instalados, ejecutá el [ejemplo completo en Rust](../examples/checkout_pro.rs) desde la raíz del repositorio.

@@ -11,6 +11,8 @@ Check which API is selected in the [integration details](https://www.mercadopago
 
 For direct redirects with Preferences, [Mercado Pago specifies `init_point` even for tests](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/get-preference/get). Cobrizo preserves `sandbox_init_point` for compatibility. If the expected link is missing, keep the ID, stop the redirect and reconcile the operation. Avoid reconstructing a link, logging it or repeating the create request.
 
+**Verify test mode before opening a test checkout.** In [our Argentine run](argentina-tests.md#checkout-pro-via-preferences), a test seller returned a matching preference and an HTTPS link whose `pref_id` matched the preference. Search reported `live_mode: true`. We stopped. If that field is missing or true, keep the link private and resolve the conflict with Mercado Pago first.
+
 ## Try Preferences locally
 
 From the repository root, with the [build requirements](../README.md) installed, run the [complete Rust example](../examples/checkout_pro.rs).

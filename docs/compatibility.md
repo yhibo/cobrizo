@@ -30,6 +30,10 @@ For reproducibility, inspect `info.description` and `tags[].x-mp-sites` in each 
 
 The [Argentine example](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-api/payment-methods/get) shows single objects for `settings` and `financial_institutions` and a string for `processing_modes`. The [MLA schema](https://github.com/mercadopago/openapi/blob/4bf7b8751434d29f5a1d9a2dfe498c69ce50d3cb/by-site/MLA/spec3.yaml#L2410-L2441) lists arrays for the last two fields. Cobrizo accepts single entries and arrays for these three fields and serializes populated fields as arrays. [Synthetic tests](../tests/payment_method.rs) cover both representations and malformed entries.
 
+## Point order responses
+
+The [Argentine Point order reference](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/point/orders/get-order/get) describes `payment_method.installments` as an integer but quotes it in the example. The shared order response accepts either `6` or `"6"` and serializes the count as a number. [Regression tests](../tests/point_response.rs) keep request counts and configured defaults numeric and reject fractions, signs and overflow. This checks decoding only.
+
 ## Point status simulation
 
 The [Point API reference](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/point/orders/simulate-order/post) documents `POST /v1/orders/{order_id}/events` for a **Point order created with test credentials**. A value of `qr` for `payment_method_type` describes a simulated method on Point. It gives no authority to use this endpoint on a standalone QR order.

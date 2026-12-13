@@ -53,7 +53,7 @@ Cobrizo is not published on crates.io. To use a pinned Git revision, add this bl
 ```toml
 [dependencies.cobrizo]
 git = "https://github.com/yhibo/cobrizo"
-rev = "7ed02517462855c004754f58fb8a5c5bdb704fce"
+rev = "ac88e3efc6ded87b1a5afb691842961a65846b10"
 ```
 
 To use a local checkout next to your application, use the following block **instead**. It includes Tokio for the simulator. If you chose Git, add only the Tokio section to run the async example.
@@ -135,16 +135,19 @@ The [API map](docs/coverage.md) covers 81 methods across 19 resources from the [
 | Workflow | Evidence |
 |---|---|
 | [Checkout Pro via Orders](docs/checkout-pro.md) | In [Mercado Pago Argentina’s test environment](docs/argentina-tests.md#checkout-pro-via-orders), we created, found and retrieved two orders. The first opened the guest card form. We canceled the second and verified `canceled` by ID. It still returned a checkout link. |
+| [Checkout Pro via Preferences](docs/argentina-tests.md#checkout-pro-via-preferences) | Creation, GET and search matched the test seller and preference. Search reported `live_mode: true`. The sandbox check rejected it and we stopped before opening checkout. |
+| [Checkout API via Orders](docs/argentina-tests.md#checkout-api-via-orders-with-rapipago) | One Argentine Rapipago order moved from `processing` to `action_required`. We verified the unpaid voucher, barcode presence and zero paid total through the API. |
 | [Checkout Pro reconciliation](tests/hosted_checkout.rs) | Local tests cover Preferences and Orders, a signed test event, a fresh payment lookup, Merchant Order reconciliation, duplicate delivery and [uncertain cancellation](tests/hosted_cancel.rs). |
 | [Checkout API and Payments](tests/checkout_flows.rs) | Local HTTP checks for creation, capture, uncertain responses, holds, rejection, pending cash vouchers and partial refunds. |
 | [Customers and subscriptions](tests/recurring_flows.rs) | Local HTTP checks for tokenized cards, plans, pause, resume, cancellation and the payment behind an installment. |
 | [Point, OAuth, partners and chargebacks](tests/platform_flows.rs) | Local HTTP checks for terminals, events, token refresh, advanced payments and seller-scoped reads. |
 | [Argentine QR and catalogs](docs/argentina-tests.md) | Mercado Pago test seller checks for stores, registers, static, dynamic and hybrid orders through cancellation, dynamic cart expiry, payment methods and an installment quote. |
 
-Repeat the Checkout cases without credentials.
+Repeat the local Checkout cases without credentials.
 
 ```sh
 cargo test --locked --test hosted_checkout --test hosted_cancel --test checkout_flows --test checkout_compat
+cargo test --locked --features sandbox --test sandbox
 ```
 
 Buyer payment approval in Checkout Pro and QR, webhook delivery and provider refunds still need external verification. The [optional readback](docs/verification.md#optional-checkout-readback) checks an existing test sale without creating another charge.
