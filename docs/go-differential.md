@@ -17,6 +17,19 @@ All **28 extra search cases** matched. Ten search methods defaulted to limit 30 
 
 The comparison includes the verb, encoded path or local authorization URL base, sorted decoded query pairs, normalized JSON body, absence of a body, JSON headers, bearer and caller-supplied idempotency key. It excludes generated transport IDs, platform tracking, product IDs, user agents, framing and header ordering. Empty JSON objects and absent bodies remain distinct. A successful comparison is evidence for a specific input. It cannot establish account eligibility, server acceptance or the handling of every response variant.
 
+## Checkout mode decoding
+
+We ran a separate synthetic comparison with Go 1.23.1 and the same pinned SDK. An in-memory requester returned each fixture to [Preferences search](https://github.com/mercadopago/sdk-go/blob/a6faa108d825a51cbf18c7bfef6350cbc32d92fb/pkg/preference/search_response.go) and [server card token](https://github.com/mercadopago/sdk-go/blob/a6faa108d825a51cbf18c7bfef6350cbc32d92fb/pkg/cardtoken/response.go) GET and create. All 18 Go outcomes matched decoding into a fresh result with `encoding/json`. These checks are separate from the request comparison above and do not exercise browser Fields.
+
+| JSON for `live_mode` | Go SDK 1.17.0 | Cobrizo search row and server token |
+|---|---|---|
+| `true` or `false` | Supplied value | `Some(true)` or `Some(false)` |
+| Omitted or `null` | `false` | `None` |
+| String `"false"` | Decode error | Decode error |
+| Duplicate key, `true` followed by `false` | `false` | Decode error |
+
+The [Rust search tests](../tests/checkout_compat.rs) check the row even when the enclosing page carries an unrelated flag. The [server token tests](../tests/checkout_flows.rs) also cover an active token with unknown mode. Rust fixtures include the required token ID. Preserve the original JSON text when testing duplicate keys. Parsing into a map first loses that evidence. See the [Argentine observations](argentina-tests.md#checkout-environment-diagnostics) for the limits of this comparison.
+
 ## Error and webhook checks
 
 All 200 status classifications from HTTP 400 through 599 agreed after mapping [Go error types](https://github.com/mercadopago/sdk-go/blob/a6faa108d825a51cbf18c7bfef6350cbc32d92fb/pkg/mperror/typed_errors.go) to [Rust categories](../src/error.rs). To reproduce this check, compare the dynamic type from `mperror.BuildError` against `Failure::from_status`. Drop the Go suffix `Error` and map Idempotency to Conflict, ResourceLocked to Locked, RateLimit to RateLimited and the base Response to UnexpectedStatus. This checks classification only. Rust redacts error details and separately tracks indeterminate writes.
