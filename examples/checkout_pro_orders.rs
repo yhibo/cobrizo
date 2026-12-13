@@ -91,7 +91,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         "status":"created","total_amount":"2501"
     });
     let mut opened = pending.clone();
-    opened["checkout_url"] = json!("https://checkout.example.invalid/start?order_id=ORDTST42");
+    opened["checkout_url"] =
+        json!("https://checkout.example.invalid/start?order_id=ORDTST42&pref_id=pref-42");
     let (client, server) = server::simulate(vec![
         Step::post("/v1/orders", &key, body, Some(opened)),
         Step::get("/v1/orders/ORDTST42", pending),
@@ -127,11 +128,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             return Err("reconcile the order before proceeding".into());
         }
     }
+    // The current state matters even if the order still has a checkout link.
     created_total(&created)?;
     let paid = created_total(&current)?;
     // This comparison is specific to the loopback fixture. Never log a real URL.
     if created.checkout_url.as_deref()
-        != Some("https://checkout.example.invalid/start?order_id=ORDTST42")
+        != Some("https://checkout.example.invalid/start?order_id=ORDTST42&pref_id=pref-42")
     {
         return Err("missing or unexpected checkout URL".into());
     }
@@ -186,6 +188,18 @@ mod tests {
             let receipt = serde_json::from_value(receipt).unwrap();
             assert!(created_total(&receipt).is_err(), "{activity}");
         }
+    }
+
+    #[test]
+    fn a_retained_link_cannot_reopen_a_canceled_order() {
+        let mut receipt: order::OrderResponse = serde_json::from_value(json!({
+            "id":"ORDTST42","status":"created",
+            "checkout_url":"https://checkout.example.invalid/start?order_id=ORDTST42&pref_id=pref-42"
+        })).unwrap();
+        assert_eq!(created_total(&receipt), Ok(None));
+        receipt.status = Some("canceled".into());
+        assert!(receipt.checkout_url.is_some());
+        assert!(created_total(&receipt).is_err());
     }
 
     #[test]

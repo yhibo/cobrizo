@@ -36,11 +36,11 @@ fn cents(amount: &Option<Amount>) -> Option<u64> {
     amount.as_ref()?.to_minor_units(2)
 }
 
-fn same_sale(receipt: &order::OrderResponse, id: &Id) -> bool {
+fn same_sale(receipt: &order::OrderResponse, id: &Id, reference: &str) -> bool {
     &receipt.id == id
         && receipt.kind.as_deref() == Some("online")
         && receipt.processing_mode.as_deref() == Some("manual")
-        && receipt.external_reference.as_deref() == Some("sale-72")
+        && receipt.external_reference.as_deref() == Some(reference)
         && receipt.country_code.as_deref() == Some("ARG")
         && receipt
             .currency
@@ -69,7 +69,7 @@ fn same_unpaid_ticket(
     let Some([ticket]) = tx.payments.as_deref() else {
         return false;
     };
-    same_sale(receipt, id)
+    same_sale(receipt, id, "sale-72")
         && receipt.status.as_deref() == Some(status)
         && receipt.status_detail.as_deref() == Some(order_detail)
         && cents(&receipt.total_paid_amount) == Some(0)
@@ -117,9 +117,9 @@ async fn cancel_if_waiting(
         .map(Some)
 }
 
-fn assert_read(request: &common::Request) {
+fn assert_read(request: &common::Request, id: &str) {
     assert_eq!(request.method, "GET");
-    assert_eq!(request.target, "/v1/orders/ORDTST72");
+    assert_eq!(request.target, format!("/v1/orders/{id}"));
     assert!(request.body.is_empty());
     assert!(!request.headers.contains_key("x-idempotency-key"));
 }
@@ -177,7 +177,7 @@ async fn exercise_cancellation(cancel_status: u16) {
         .create(&draft, &"local-open-72".parse().unwrap())
         .await
         .unwrap();
-    assert!(same_sale(&opened, &"ORDTST72".parse().unwrap()));
+    assert!(same_sale(&opened, &"ORDTST72".parse().unwrap(), "sale-72"));
     assert_eq!(opened.status.as_deref(), Some("created"));
     assert!(opened.checkout_url.is_some());
     let outcome = cancel_if_waiting(orders, &opened.id).await;
@@ -219,35 +219,182 @@ async fn exercise_cancellation(cancel_status: u16) {
         "canceled_transaction"
     ));
 
-    let requests = server.await.unwrap();
-    let [create, first_read, cancel, last_read] = requests.as_slice() else {
+    assert_exchange(
+        &server.await.unwrap(),
+        "ORDTST72",
+        "local-open-72",
+        "local-cancel-72",
+        json!({
+            "type":"online","processing_mode":"manual","external_reference":"sale-72",
+            "total_amount":"2501.00","items":[{"title":"Notebook","quantity":2,"unit_price":"1250.50"}]
+        }),
+    );
+}
+
+fn assert_exchange(
+    requests: &[common::Request],
+    id: &str,
+    create_key: &str,
+    cancel_key: &str,
+    body: Value,
+) {
+    let [create, first_read, cancel, last_read] = requests else {
         panic!("expected creation, lookup, one cancellation and reconciliation")
     };
-    for request in &requests {
+    for request in requests {
         assert_eq!(request.headers["authorization"], "Bearer fixture");
         assert!(!request.headers.contains_key("x-allow-cancelable-status"));
     }
     assert_eq!(create.method, "POST");
     assert_eq!(create.target, "/v1/orders");
-    assert_eq!(create.headers["x-idempotency-key"], "local-open-72");
-    assert_eq!(
-        serde_json::from_str::<Value>(&create.body).unwrap(),
-        json!({
-            "type":"online","processing_mode":"manual","external_reference":"sale-72",
-            "total_amount":"2501.00","items":[{"title":"Notebook","quantity":2,"unit_price":"1250.50"}]
-        })
-    );
-    assert_read(first_read);
+    assert_eq!(create.headers["x-idempotency-key"], create_key);
+    assert_eq!(serde_json::from_str::<Value>(&create.body).unwrap(), body);
+    assert_read(first_read, id);
     assert_eq!(cancel.method, "POST");
-    assert_eq!(cancel.target, "/v1/orders/ORDTST72/cancel");
-    assert_eq!(cancel.headers["x-idempotency-key"], "local-cancel-72");
+    assert_eq!(cancel.target, format!("/v1/orders/{id}/cancel"));
+    assert_eq!(cancel.headers["x-idempotency-key"], cancel_key);
+    assert_ne!(
+        create.headers["x-idempotency-key"],
+        cancel.headers["x-idempotency-key"]
+    );
     assert!(cancel.body.is_empty());
-    assert_read(last_read);
+    assert_read(last_read, id);
 }
 
 #[tokio::test]
 async fn hosted_cancel_confirms_the_order_and_unpaid_ticket() {
     exercise_cancellation(200).await;
+}
+
+fn same_cart(receipt: &order::OrderResponse, id: &Id) -> bool {
+    let Some([case, pencil]) = receipt.items.as_deref() else {
+        return false;
+    };
+    same_sale(receipt, id, "sale-84")
+        && case.title.as_deref() == Some("Pencil case")
+        && case.quantity == Some(1)
+        && cents(&case.unit_price) == Some(200_000)
+        && pencil.title.as_deref() == Some("Pencil")
+        && pencil.quantity == Some(2)
+        && cents(&pencil.unit_price) == Some(25_050)
+}
+
+// This host and path are specific to the synthetic fixture.
+fn has_bound_link(receipt: &order::OrderResponse) -> bool {
+    let Some(link) = receipt
+        .checkout_url
+        .as_deref()
+        .and_then(|s| url::Url::parse(s).ok())
+    else {
+        return false;
+    };
+    let mut ids = link.query_pairs().filter(|(k, _)| k == "order_id");
+    link.scheme() == "https"
+        && link.host_str() == Some("checkout.example.invalid")
+        && link.path() == "/start"
+        && ids.next().is_some_and(|(_, v)| v == receipt.id.as_str())
+        && ids.next().is_none()
+}
+
+fn no_activity(receipt: &order::OrderResponse) -> bool {
+    receipt
+        .total_paid_amount
+        .as_ref()
+        .is_none_or(|amount| amount.to_minor_units(2) == Some(0))
+        && receipt.splits.as_ref().is_none_or(Vec::is_empty)
+        && receipt.transactions.as_ref().is_none_or(|tx| {
+            tx.payments.as_ref().is_none_or(Vec::is_empty)
+                && tx.cash_outs.as_ref().is_none_or(Vec::is_empty)
+                && tx.refunds.as_ref().is_none_or(Vec::is_empty)
+                && tx.chargebacks.as_ref().is_none_or(Vec::is_empty)
+        })
+}
+
+// Merchant policy for offering checkout before the first payment attempt.
+fn can_start_checkout(receipt: &order::OrderResponse, id: &Id) -> bool {
+    same_cart(receipt, id)
+        && receipt.status.as_deref() == Some("created")
+        && receipt
+            .status_detail
+            .as_deref()
+            .is_none_or(|d| d == "created")
+        && no_activity(receipt)
+        && has_bound_link(receipt)
+}
+
+#[tokio::test]
+async fn hosted_cancel_before_payment_withholds_the_retained_checkout_link() {
+    let checkout = "https://checkout.example.invalid/start?order_id=ORDTST84&pref_id=pref-84";
+    let body = json!({
+        "type":"online","processing_mode":"manual","external_reference":"sale-84",
+        "total_amount":"2501.00","items":[
+            {"title":"Pencil case","quantity":1,"unit_price":"2000.00"},
+            {"title":"Pencil","quantity":2,"unit_price":"250.50"}
+        ]
+    });
+    let mut receipt = body.clone();
+    receipt["id"] = json!("ORDTST84");
+    receipt["status"] = json!("created");
+    receipt["country_code"] = json!("ARG");
+    receipt["currency"] = json!("ARS");
+    receipt["user_id"] = json!("1001");
+    receipt["integration_data"] = json!({"application_id":"1002"});
+    receipt["checkout_url"] = json!(checkout);
+    let created = receipt.to_string();
+    // These synthetic values deliberately vary. Identity is checked by order ID.
+    receipt["checkout_url"] =
+        json!("https://checkout.example.invalid/start?pref_id=pref-read&order_id=ORDTST84");
+    let before_cancel = receipt.to_string();
+    receipt["checkout_url"] =
+        json!("https://checkout.example.invalid/start?order_id=ORDTST84&pref_id=pref-after");
+    receipt["status"] = json!("canceled");
+    let (client, listener) = common::listener();
+    let server = tokio::spawn(sequence::serve(
+        listener,
+        vec![
+            (201, created),
+            (200, before_cancel),
+            (
+                200,
+                json!({"id":"ORDTST84","status":"canceled"}).to_string(),
+            ),
+            (200, receipt.to_string()),
+        ],
+    ));
+
+    let orders = client.order();
+    let draft: order::Create = serde_json::from_value(body.clone()).unwrap();
+    let opened = orders
+        .create(&draft, &"local-open-84".parse().unwrap())
+        .await
+        .unwrap();
+    let id = "ORDTST84".parse().unwrap();
+    assert!(can_start_checkout(&opened, &id));
+    assert_eq!(opened.checkout_url.as_deref(), Some(checkout));
+    let before = orders.get(&opened.id).await.unwrap();
+    assert!(can_start_checkout(&before, &opened.id));
+    assert!(before.total_paid_amount.is_none() && before.status_detail.is_none());
+    let ack = orders
+        .cancel(&opened.id, &"local-cancel-84".parse().unwrap())
+        .await
+        .unwrap();
+    assert_eq!(ack.id, opened.id);
+    assert_eq!(ack.status.as_deref(), Some("canceled"));
+    let after = orders.get(&opened.id).await.unwrap();
+    assert!(same_cart(&after, &opened.id));
+    assert_eq!(after.status.as_deref(), Some("canceled"));
+    assert!(no_activity(&after));
+    assert!(has_bound_link(&after));
+    // The application must withhold the retained link. We never follow it.
+    assert!(!can_start_checkout(&after, &opened.id));
+
+    assert_exchange(
+        &server.await.unwrap(),
+        "ORDTST84",
+        "local-open-84",
+        "local-cancel-84",
+        body,
+    );
 }
 
 #[tokio::test]
@@ -294,6 +441,6 @@ async fn hosted_cancel_rejects_a_mismatched_or_paid_order_before_writing() {
         let (client, request) = common::mock(200, &changed.to_string());
         let outcome = cancel_if_waiting(client.order(), &id).await.unwrap();
         assert!(outcome.is_none(), "{path}");
-        assert_read(&request.await.unwrap());
+        assert_read(&request.await.unwrap(), "ORDTST72");
     }
 }

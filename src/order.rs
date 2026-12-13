@@ -2,8 +2,9 @@
 //!
 //! [Checkout Pro](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/create-order)
 //! uses an online order with manual processing. Persist the ID and use the
-//! creation response's `checkout_url` to start checkout. The redirect does
-//! not confirm payment. Reconcile against an authenticated read by ID.
+//! complete `checkout_url` from creation. Check the current state before
+//! offering the link. A canceled order can still carry a checkout URL.
+//! Reconcile against an authenticated read by ID before fulfillment.
 mod models;
 use crate::{Client, Error};
 pub use models::{
