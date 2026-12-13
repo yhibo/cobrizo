@@ -164,12 +164,37 @@ async fn qr_create_preserves_conflict_for_reconciliation() {
     );
 }
 
+// An absent optional amount differs from a reported zero. Neither contradicts
+// expiry, but any positive or unrepresentable amount requires reconciliation.
+fn consistent_expiry(order: &Order) -> bool {
+    let [payment] = order.transactions.payments.as_slice() else {
+        return false;
+    };
+    order.status == "expired"
+        && payment.status == "expired"
+        && payment.status_detail.as_deref() == Some("expired")
+        && order.transactions.refunds.is_empty()
+        && [
+            &order.total_paid_amount,
+            &payment.paid_amount,
+            &payment.refunded_amount,
+        ]
+        .into_iter()
+        .all(|amount| {
+            amount
+                .as_ref()
+                .is_none_or(|v| v.to_minor_units(2) == Some(0))
+        })
+}
+
 #[tokio::test]
 async fn expired_cart_matches_the_payment_found_by_order_search() {
     let (client, listener) = common::listener();
     let expired = json!({
         "id":"ORD2","type":"qr","external_reference":"cart_02","status":"expired",
-        "country_code":"ARG","currency":"ARS","total_amount":"52.20",
+        "country_code":"ARG","currency":"ARS","total_amount":"52.20","status_detail":"expired",
+        "user_id":"820","integration_data":{"application_id":"821"},
+        "config":{"qr":{"external_pos_id":"POS02","mode":"dynamic"}},
         "description":"Stationery",
         "items":[
             {"title":"Notebook","unit_price":"12.35","quantity":2,"unit_measure":"unit"},
@@ -177,7 +202,7 @@ async fn expired_cart_matches_the_payment_found_by_order_search() {
             {"title":"Folder","unit_price":"20","quantity":1,"unit_measure":"unit"}
         ],
         "transactions":{"payments":[{
-            "id":"PAY2","amount":"52.20","status":"expired","status_detail":"expired"
+            "id":"PAY2","paid_amount":"0","amount":"52.20","status":"expired","status_detail":"expired"
         }]}
     });
     let page = json!({"data":[expired]});
@@ -202,6 +227,28 @@ async fn expired_cart_matches_the_payment_found_by_order_search() {
     assert_eq!(order.id, hit.id);
     assert_eq!(order.external_reference, hit.external_reference);
     assert_eq!(order.status, "expired");
+    assert!(consistent_expiry(&order));
+    assert_eq!(order.user_id, hit.user_id);
+    assert_eq!(order.total_amount, hit.total_amount);
+    assert_eq!(order.currency, hit.currency);
+    assert_eq!(order.country_code, hit.country_code);
+    assert_eq!(order.status_detail, hit.status_detail);
+    assert_eq!(order.status_detail.as_deref(), Some("expired"));
+    assert_eq!(order.country_code.as_deref(), Some("ARG"));
+    assert_eq!(order.currency.as_ref().unwrap().as_str(), "ARS");
+    assert_eq!(order.user_id.as_ref().unwrap().as_str(), "820");
+    let integration = order.integration_data.as_ref().unwrap();
+    assert_eq!(integration.application_id.as_ref().unwrap().as_str(), "821");
+    assert_eq!(
+        integration.application_id,
+        hit.integration_data.as_ref().unwrap().application_id
+    );
+    let qr = &order.config.as_ref().unwrap().qr;
+    let original = hit.config.as_ref().unwrap().qr.as_ref().unwrap();
+    assert_eq!(original.external_pos_id.as_ref(), Some(&qr.external_pos_id));
+    assert_eq!(original.mode, qr.mode);
+    assert_eq!(qr.external_pos_id, "POS02");
+    assert_eq!(qr.mode.as_deref(), Some("dynamic"));
     assert_eq!(order.description.as_deref(), Some("Stationery"));
     let lines: Vec<_> = order
         .items
@@ -234,6 +281,18 @@ async fn expired_cart_matches_the_payment_found_by_order_search() {
         panic!("expected a single payment on the order");
     };
     assert_eq!(found.id.as_ref(), Some(&payment.id));
+    assert_eq!(found.amount.as_ref(), Some(&payment.amount));
+    assert_eq!(found.paid_amount, payment.paid_amount);
+    assert_eq!(found.refunded_amount, payment.refunded_amount);
+    assert_eq!(hit.total_paid_amount, order.total_paid_amount);
+    assert!(
+        hit.transactions
+            .as_ref()
+            .unwrap()
+            .refunds
+            .as_ref()
+            .is_none_or(Vec::is_empty)
+    );
     assert_eq!(found.status.as_deref(), Some("expired"));
     assert_eq!(payment.status, "expired");
     assert_eq!(payment.status_detail.as_deref(), Some("expired"));
@@ -246,4 +305,27 @@ async fn expired_cart_matches_the_payment_found_by_order_search() {
         &end_date=2026-01-01T01%3A10%3A00.000Z&external_reference=cart_02&limit=2&offset=0";
     check_request(lookup, "GET", path, None);
     check_request(read, "GET", "/v1/orders/ORD2", None);
+}
+
+#[test]
+fn expired_status_does_not_override_payment_or_refund_evidence() {
+    let mut order: Value = serde_json::from_str(&snapshot("expired", "expired")).unwrap();
+    let consistent = |v: Value| consistent_expiry(&serde_json::from_value(v).unwrap());
+    assert!(consistent(order.clone()));
+    for field in [
+        "/total_paid_amount",
+        "/transactions/payments/0/paid_amount",
+        "/transactions/payments/0/refunded_amount",
+    ] {
+        let mut changed = order.clone();
+        let (parent, name) = field.rsplit_once('/').unwrap();
+        for amount in ["0.01", "24.70", "0.001"] {
+            changed.pointer_mut(parent).unwrap()[name] = json!(amount);
+            assert!(!consistent(changed.clone()), "{field}={amount}");
+        }
+    }
+    order["transactions"]["refunds"] = json!([{
+        "id":"REF1","transaction_id":"PAY1","amount":"1.00","status":"processing"
+    }]);
+    assert!(!consistent(order));
 }
