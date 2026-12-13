@@ -3,7 +3,9 @@ mod common;
 #[path = "common/sequence.rs"]
 mod sequence;
 
-use cobrizo::{Error, Failure, IdempotencyKey, Options, ReadRetry, order, payment, payment_refund};
+use cobrizo::{
+    Amount, Error, Failure, Id, IdempotencyKey, Options, ReadRetry, order, payment, payment_refund,
+};
 use common::Request;
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -78,6 +80,85 @@ fn card_payment() -> Value {
             "id": "visa", "type": "credit_card", "installments": 1, "token": "fixture"
         }
     })
+}
+
+fn cents(amount: &Option<Amount>) -> Option<u64> {
+    amount.as_ref()?.to_minor_units(2)
+}
+
+#[track_caller]
+fn check_online_order(receipt: &order::OrderResponse, draft: &order::Create, id: &str) {
+    assert_eq!(receipt.id.as_str(), id);
+    assert_eq!(receipt.kind.as_deref(), Some("online"));
+    assert_eq!(receipt.processing_mode, draft.processing_mode);
+    assert_eq!(receipt.external_reference, draft.external_reference);
+    assert_eq!(receipt.country_code.as_deref(), Some("ARG"));
+    assert_eq!(receipt.currency.as_ref().unwrap().as_str(), "ARS");
+    assert_eq!(receipt.user_id.as_ref().map(Id::as_str), Some("1001"));
+    let integration = receipt.integration_data.as_ref().unwrap();
+    assert_eq!(
+        integration.application_id.as_ref().map(Id::as_str),
+        Some("1002")
+    );
+    assert_eq!(cents(&receipt.total_amount), cents(&draft.total_amount));
+}
+
+#[tokio::test]
+async fn manual_order_readback_adds_an_item_without_reporting_a_payment() {
+    let body = json!({
+        "type":"online","processing_mode":"manual","external_reference":"manual-11",
+        "total_amount":"2501.00","payer":{"email":"buyer@example.invalid"},
+        "config":{"location":{"state_id":"AR-B"}}
+    });
+    let checkout = "https://checkout.example.invalid/start?order_id=ORDTST11&pref_id=fixture-11";
+    let mut receipt = json!({
+        "id":"ORDTST11","type":"online","processing_mode":"manual","external_reference":"manual-11",
+        "user_id":"1001","integration_data":{"application_id":"1002"},"country_code":"ARG",
+        "currency":"ARS","total_amount":"2501","status":"created","checkout_url":checkout
+    });
+    let created = receipt.to_string();
+    receipt["items"] = json!([{"title":"Test order","quantity":1,"unit_price":"2501.00"}]);
+    let (client, listener) = common::listener();
+    let server = tokio::spawn(sequence::serve(
+        listener,
+        vec![(201, created), (200, receipt.to_string())],
+    ));
+
+    let orders = client.order();
+    let draft: order::Create = serde_json::from_value(body.clone()).unwrap();
+    assert!(draft.items.is_none() && draft.transactions.is_none());
+    assert_eq!(cents(&draft.total_amount), Some(250_100));
+    let opened = orders.create(&draft, &key("manual-open")).await.unwrap();
+    let current = orders.get(&opened.id).await.unwrap();
+    for order in [&opened, &current] {
+        check_online_order(order, &draft, "ORDTST11");
+        assert_eq!(order.status.as_deref(), Some("created"));
+        assert!(order.checkout_url.as_deref() == Some(checkout));
+        assert!(!format!("{order:?}").contains("checkout.example.invalid"));
+    }
+    assert!(current.total_paid_amount.is_none());
+    assert!(current.status_detail.is_none());
+    assert!(current.transactions.is_none());
+    assert!(current.payer.is_none());
+    assert!(current.config.as_ref().is_none_or(|c| c.location.is_none()));
+    let item = single(current.items.as_deref());
+    assert!(item.id.is_none());
+    assert!(item.title.as_deref().is_some_and(|s| !s.trim().is_empty()));
+    assert_eq!(item.quantity, Some(1));
+    assert_eq!(cents(&item.unit_price), cents(&current.total_amount));
+
+    let requests = server.await.unwrap();
+    let [create, get] = requests.as_slice() else {
+        panic!("expected only creation and one read");
+    };
+    check(
+        create,
+        "POST",
+        "/v1/orders",
+        Some("manual-open"),
+        Some(body),
+    );
+    read(get, "/v1/orders/ORDTST11");
 }
 
 #[tokio::test]
@@ -617,6 +698,142 @@ async fn ticket_orders_return_instructions_while_the_sale_is_unpaid() {
     );
     read(&requests[1], "/v1/orders/ORDTST9");
     read(&requests[2], "/v1/orders/ORDTST9");
+}
+
+fn pagofacil_receipt(phase: &str, canceled: bool) -> String {
+    let (status, order_detail, payment_detail) = if canceled {
+        ("canceled", "canceled", "canceled_transaction")
+    } else {
+        ("action_required", "waiting_payment", "waiting_payment")
+    };
+    // Vary the instructions independently of the order and payment IDs.
+    json!({
+        "id":"ORDTST12","type":"online","processing_mode":"automatic","external_reference":"ticket-12",
+        "user_id":"1001","integration_data":{"application_id":"1002"},"country_code":"ARG",
+        "currency":"ARS","total_amount":"2632.5","total_paid_amount":"0",
+        "status":status,"status_detail":order_detail,
+        "transactions":{"payments":[{"id":"PAY12","amount":"2632.50",
+            "status":status,"status_detail":payment_detail,
+            "payment_method":{"type":"ticket","id":"pagofacil",
+                "ticket_url":format!("https://ticket.example.invalid/12?fixture={phase}"),
+                "barcode_content":format!("fixture-barcode-{phase}")}}]}
+    }).to_string()
+}
+
+// Merchant policy for this verified sale. Retained instructions alone cannot
+// authorize the app to offer the voucher after cancellation.
+fn ticket_for_display(order: &order::OrderResponse) -> Option<&str> {
+    let [payment] = order.transactions.as_ref()?.payments.as_deref()? else {
+        return None;
+    };
+    let waiting = |status: &Option<String>, detail: &Option<String>| {
+        status.as_deref() == Some("action_required") && detail.as_deref() == Some("waiting_payment")
+    };
+    if !waiting(&order.status, &order.status_detail)
+        || !waiting(&payment.status, &payment.status_detail)
+        || cents(&order.total_paid_amount) != Some(0)
+    {
+        return None;
+    }
+    payment.payment_method.as_ref()?.ticket_url.as_deref()
+}
+
+#[track_caller]
+fn check_pagofacil(receipt: &order::OrderResponse, draft: &order::Create) {
+    check_online_order(receipt, draft, "ORDTST12");
+    assert_eq!(cents(&receipt.total_paid_amount), Some(0));
+    let payment = order_payment(receipt);
+    assert_eq!(payment.id.as_ref().map(Id::as_str), Some("PAY12"));
+    assert_eq!(cents(&payment.amount), Some(263_250));
+    assert!(payment.paid_amount.is_none());
+    let method = payment.payment_method.as_ref().unwrap();
+    assert_eq!(method.kind.as_deref(), Some("ticket"));
+    assert_eq!(method.id.as_ref().map(Id::as_str), Some("pagofacil"));
+    assert!(method.ticket_url.as_deref().is_some_and(|s| {
+        url::Url::parse(s).is_ok_and(|url| {
+            url.scheme() == "https" && url.host_str() == Some("ticket.example.invalid")
+        })
+    }));
+    assert!(
+        method
+            .barcode_content
+            .as_deref()
+            .is_some_and(|s| !s.trim().is_empty())
+    );
+    let debug = format!("{receipt:?} {payment:?} {method:?}");
+    assert!(!debug.contains("ticket.example.invalid"));
+    assert!(!debug.contains("fixture-barcode"));
+}
+
+#[tokio::test]
+async fn pagofacil_cancel_withholds_the_retained_unpaid_voucher() {
+    let body = json!({
+        "type":"online","processing_mode":"automatic","external_reference":"ticket-12",
+        "total_amount":"2632.50","config":{"location":{"state_id":"AR-B"}},
+        "payer":{"email":"buyer@example.invalid","first_name":"Test","last_name":"Fixture",
+            "identification":{"type":"DNI","number":"00000000"}},
+        "transactions":{"payments":[{"amount":"2632.50","expiration_time":"P3D",
+            "payment_method":{"id":"pagofacil","type":"ticket"}}]}
+    });
+    let (client, listener) = common::listener();
+    let server = tokio::spawn(sequence::serve(
+        listener,
+        vec![
+            (201, pagofacil_receipt("created", false)),
+            (200, pagofacil_receipt("before", false)),
+            (200, pagofacil_receipt("cancel", true)),
+            (200, pagofacil_receipt("after", true)),
+        ],
+    ));
+
+    let orders = client.order();
+    let draft: order::Create = serde_json::from_value(body.clone()).unwrap();
+    assert_eq!(cents(&draft.total_amount), Some(263_250));
+    let opened = orders.create(&draft, &key("voucher-open")).await.unwrap();
+    let before = orders.get(&opened.id).await.unwrap();
+    for order in [&opened, &before] {
+        check_pagofacil(order, &draft);
+        assert!(ticket_for_display(order).is_some());
+    }
+    let canceled = orders
+        .cancel(&before.id, &key("voucher-cancel"))
+        .await
+        .unwrap();
+    let after = orders.get(&opened.id).await.unwrap();
+    for order in [&canceled, &after] {
+        check_pagofacil(order, &draft);
+        assert_eq!(order.status.as_deref(), Some("canceled"));
+        assert_eq!(order.status_detail.as_deref(), Some("canceled"));
+        let payment = order_payment(order);
+        assert_eq!(payment.status.as_deref(), Some("canceled"));
+        assert_eq!(
+            payment.status_detail.as_deref(),
+            Some("canceled_transaction")
+        );
+        assert!(ticket_for_display(order).is_none());
+    }
+
+    let requests = server.await.unwrap();
+    let [create, first, cancel, last] = requests.as_slice() else {
+        panic!("expected creation, lookup, one cancellation and reconciliation");
+    };
+    check(
+        create,
+        "POST",
+        "/v1/orders",
+        Some("voucher-open"),
+        Some(body),
+    );
+    read(first, "/v1/orders/ORDTST12");
+    check(
+        cancel,
+        "POST",
+        "/v1/orders/ORDTST12/cancel",
+        Some("voucher-cancel"),
+        None,
+    );
+    assert!(!cancel.headers.contains_key("x-allow-cancelable-status"));
+    read(last, "/v1/orders/ORDTST12");
 }
 
 #[tokio::test]
