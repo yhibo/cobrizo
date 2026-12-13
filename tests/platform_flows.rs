@@ -298,29 +298,61 @@ fn point_payment(order: &order::OrderResponse) -> &order::PaymentResponse {
     single(order.transactions.as_ref().unwrap().payments.as_deref())
 }
 
+#[track_caller]
+fn check_point_order(order: &order::OrderResponse, created: &order::OrderResponse) {
+    assert_eq!(order.id, created.id);
+    assert_eq!(order.kind.as_deref(), Some("point"));
+    assert_eq!(order.external_reference, created.external_reference);
+    assert!(order.total_amount.is_none());
+    let payment = point_payment(order);
+    assert_eq!(payment.id, point_payment(created).id);
+    assert_eq!(
+        payment.amount.as_ref().unwrap().to_minor_units(2),
+        Some(250_100)
+    );
+}
+
 #[tokio::test]
 async fn point_terminal_setup_drives_order_and_simulated_processing_then_refund() {
     let (client, listener) = common::listener();
     let terminals = client.terminals();
     let orders = client.order();
+    let open = json!({
+        "id":"ORD01","type":"point","external_reference":"point-01",
+        "status":"created","status_detail":"created",
+        "transactions":{"payments":[{"id":"PAY01","status":"created","amount":"2501.00"}]}
+    });
     let paid = json!({
         "id":"ORD01","type":"point","external_reference":"point-01",
-        "status":"processed","status_detail":"accredited","total_paid_amount":"19.80",
+        "status":"processed","status_detail":"accredited","total_paid_amount":"2501.00",
         "config":{"point":{"terminal_id":"TEST__01","print_on_terminal":"no_ticket"}},
         "transactions":{"payments":[{
             "id":"PAY01","status":"processed","status_detail":"accredited",
-            "amount":"19.80","paid_amount":"19.80",
+            "amount":"2501.00","paid_amount":"2501.00",
             "payment_method":{"type":"credit_card","id":"visa","installments":1}
         }]}
+    });
+    // The refund row has its own status. Use a synthetic value and omit its optional ID.
+    let refunded = json!({
+        "id":"ORD01","type":"point","external_reference":"point-01",
+        "status":"refunded","status_detail":"refunded","total_paid_amount":"2501.00",
+        "transactions":{
+            "payments":[{
+                "id":"PAY01","status":"refunded","status_detail":"refunded",
+                "amount":"2501.00","paid_amount":"2501.00","refunded_amount":"2501.00"
+            }],
+            "refunds":[{"transaction_id":"PAY01","amount":"2501.00","status":"processed"}]
+        }
     });
     let server = tokio::spawn(sequence::serve(listener, vec![
         (200, r#"{"data":{"terminals":[{"id":"TEST__01","operating_mode":"STANDALONE","pos_id":71}]}}"#.into()),
         (200, r#"{"terminals":[{"id":"TEST__01","operating_mode":"PDV"}]}"#.into()),
-        (201, r#"{"id":"ORD01","type":"point","status":"created","transactions":{"payments":[{"id":"PAY01","amount":"19.80"}]}}"#.into()),
+        (201, open.to_string()),
+        (200, open.to_string()),
         (204, String::new()),
         (200, paid.to_string()),
         (204, String::new()),
-        (200, r#"{"id":"ORD01","status":"refunded","status_detail":"refunded","transactions":{"payments":[{"id":"PAY01","refunded_amount":"19.80"}]}}"#.into()),
+        (200, refunded.to_string()),
     ]));
 
     let filters = terminals::List {
@@ -344,13 +376,27 @@ async fn point_terminal_setup_drives_order_and_simulated_processing_then_refund(
 
     let body = json!({
         "type":"point","external_reference":"point-01",
-        "transactions":{"payments":[{"amount":"19.80"}]},
+        "transactions":{"payments":[{"amount":"2501.00"}]},
         "config":{"point":{"terminal_id":terminal.id,"print_on_terminal":"no_ticket"}}
     });
     let draft: order::Create = serde_json::from_value(body.clone()).unwrap();
     let created = orders.create(&draft, &key("new-point")).await.unwrap();
-    assert_eq!(created.status.as_deref(), Some("created"));
-    assert_eq!(created.kind.as_deref(), Some("point"));
+    assert_eq!(created.id.as_str(), "ORD01");
+    assert_eq!(created.external_reference, draft.external_reference);
+    let payment_id = point_payment(&created).id.as_ref().unwrap();
+    assert_eq!(payment_id.as_str(), "PAY01");
+    let initial = orders.get(&created.id).await.unwrap();
+    for receipt in [&created, &initial] {
+        check_point_order(receipt, &created);
+        assert_eq!(receipt.status.as_deref(), Some("created"));
+        assert_eq!(receipt.status_detail.as_deref(), Some("created"));
+        assert!(receipt.total_paid_amount.is_none());
+        let payment = point_payment(receipt);
+        assert_eq!(payment.status.as_deref(), Some("created"));
+        assert!(payment.status_detail.is_none());
+        assert!(payment.payment_method.is_none());
+        assert!(payment.paid_amount.is_none());
+    }
     let event = order::Events {
         status: "processed".into(),
         status_detail: Some("accredited".into()),
@@ -363,19 +409,15 @@ async fn point_terminal_setup_drives_order_and_simulated_processing_then_refund(
         .await
         .unwrap();
     let current = orders.get(&created.id).await.unwrap();
-    assert_eq!(current.id, created.id);
-    assert_eq!(current.external_reference, draft.external_reference);
+    check_point_order(&current, &created);
     assert_eq!(current.status.as_deref(), Some("processed"));
     assert_eq!(current.status_detail, event.status_detail);
     let config = current.config.as_ref().unwrap().point.as_ref().unwrap();
     assert_eq!(config.terminal_id.as_deref(), Some(terminal.id.as_str()));
     let tx = point_payment(&current);
-    assert_eq!(
-        tx.id.as_ref().unwrap(),
-        point_payment(&created).id.as_ref().unwrap()
-    );
-    assert_eq!(tx.paid_amount, point_payment(&created).amount);
-    assert_eq!(tx.paid_amount.as_ref().unwrap().as_str(), "19.80");
+    assert_eq!(tx.status.as_deref(), Some("processed"));
+    assert_eq!(tx.status_detail.as_deref(), Some("accredited"));
+    assert_eq!(tx.paid_amount, tx.amount);
     assert_eq!(tx.paid_amount, current.total_paid_amount);
     let method = tx.payment_method.as_ref().unwrap();
     assert_eq!(method.kind, event.payment_method_type);
@@ -388,14 +430,24 @@ async fn point_terminal_setup_drives_order_and_simulated_processing_then_refund(
         .await
         .unwrap();
     let returned = orders.get(&current.id).await.unwrap();
-    assert_eq!(returned.id, current.id);
+    check_point_order(&returned, &created);
     assert_eq!(returned.status.as_deref(), Some("refunded"));
-    assert_eq!(point_payment(&returned).id, tx.id);
-    assert_eq!(point_payment(&returned).refunded_amount, tx.paid_amount);
+    assert_eq!(returned.status_detail.as_deref(), Some("refunded"));
+    assert_eq!(returned.total_paid_amount, current.total_paid_amount);
+    let payment = point_payment(&returned);
+    assert_eq!(payment.status.as_deref(), Some("refunded"));
+    assert_eq!(payment.status_detail.as_deref(), Some("refunded"));
+    assert_eq!(payment.paid_amount, tx.paid_amount);
+    assert_eq!(payment.refunded_amount, tx.paid_amount);
+    let row = single(returned.transactions.as_ref().unwrap().refunds.as_deref());
+    assert_eq!(row.transaction_id.as_deref(), Some(payment_id.as_str()));
+    assert_eq!(row.amount, payment.refunded_amount);
+    assert_eq!(row.status.as_deref(), Some("processed"));
+    assert!(row.id.is_none());
 
     let requests = server.await.unwrap();
-    let [list, setup, create, simulate, get, refund, last] = requests.as_slice() else {
-        panic!("expected seven requests");
+    let [list, setup, create, first, simulate, get, refund, last] = requests.as_slice() else {
+        panic!("expected eight requests");
     };
     read(list, "/terminals/v1/list?pos_id=71");
     check(
@@ -406,6 +458,7 @@ async fn point_terminal_setup_drives_order_and_simulated_processing_then_refund(
         Some(json!({"terminals":[{"id":"TEST__01","operating_mode":"PDV"}]})),
     );
     check(create, "POST", "/v1/orders", Some("new-point"), Some(body));
+    read(first, "/v1/orders/ORD01");
     check(
         simulate,
         "POST",

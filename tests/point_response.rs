@@ -4,6 +4,65 @@ use cobrizo::order;
 use serde_json::{from_str, json};
 
 #[test]
+fn refunded_order_and_payment_totals_do_not_supply_a_refund_receipt() {
+    let mut body = json!({
+        "id":"order-local","type":"point","status":"refunded","status_detail":"refunded",
+        "total_paid_amount":"2501.00"
+    });
+    let summary: order::OrderResponse = from_str(&body.to_string()).unwrap();
+    assert_eq!(summary.status.as_deref(), Some("refunded"));
+    assert!(summary.transactions.is_none());
+
+    body["transactions"] = json!({"payments":[{
+        "id":"payment-local","status":"refunded","refunded_amount":"2501.00"
+    }]});
+    let receipt: order::OrderResponse = from_str(&body.to_string()).unwrap();
+    let transactions = receipt.transactions.unwrap();
+    let payment = &transactions.payments.unwrap()[0];
+    assert_eq!(
+        payment.refunded_amount.as_ref().unwrap().to_minor_units(2),
+        Some(250_100)
+    );
+    assert_eq!(payment.refunded_amount, receipt.total_paid_amount);
+    assert!(payment.paid_amount.is_none());
+    assert!(transactions.refunds.is_none());
+}
+
+#[test]
+fn point_refund_preserves_conflicting_payment_links_and_amounts() {
+    // Both row statuses are synthetic variants. Neither guarantees a match.
+    for (status, target, amount, cents) in [
+        ("processed", "another-payment", "2501.00", 250_100),
+        ("refunded", "payment-local", "2500.99", 250_099),
+    ] {
+        let body = json!({
+            "id":"order-local","type":"point","status":"refunded","status_detail":"refunded",
+            "transactions":{
+                "payments":[{"id":"payment-local","refunded_amount":"2501.00"}],
+                "refunds":[{"transaction_id":target,"amount":amount,"status":status}]
+            }
+        });
+        let receipt: order::OrderResponse = from_str(&body.to_string()).unwrap();
+        let transactions = receipt.transactions.unwrap();
+        let payment = &transactions.payments.unwrap()[0];
+        let refund = &transactions.refunds.unwrap()[0];
+        assert_eq!(refund.status.as_deref(), Some(status));
+        assert!(refund.id.is_none());
+        let row = (
+            refund.transaction_id.as_deref().unwrap(),
+            refund.amount.as_ref().unwrap().to_minor_units(2),
+        );
+        let cumulative = (
+            payment.id.as_ref().unwrap().as_str(),
+            payment.refunded_amount.as_ref().unwrap().to_minor_units(2),
+        );
+        assert_eq!(row, (target, Some(cents)));
+        assert_eq!(cumulative, ("payment-local", Some(250_100)));
+        assert_ne!(row, cumulative);
+    }
+}
+
+#[test]
 fn point_order_distinguishes_selected_installments_from_the_preset() {
     for selected in [json!(6), json!("6")] {
         let body = json!({
