@@ -24,6 +24,7 @@ crate::model! {
         application_id: u64,
         status: String,
         reason: String,
+        #[serde(default, deserialize_with = "crate::response_fields::integer_or_text")]
         external_reference: String,
         date_created: String,
         last_modified: String,

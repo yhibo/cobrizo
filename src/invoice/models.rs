@@ -6,6 +6,7 @@ crate::model! {
         currency_id: crate::Currency,
         date_created: String,
         debit_date: String,
+        #[serde(default, deserialize_with = "crate::response_fields::integer_or_text")]
         external_reference: String,
         last_modified: String,
         payer_id: u64,

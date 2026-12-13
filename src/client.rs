@@ -104,6 +104,14 @@ impl Client {
         client
     }
 
+    pub(crate) fn for_chargeback_seller(&self, seller_id: std::num::NonZeroU64) -> Self {
+        let mut client = self.clone();
+        let mut header = HeaderValue::from(seller_id.get());
+        header.set_sensitive(true);
+        client.headers.insert("x-caller-id", header);
+        client
+    }
+
     fn build(base: &str, access_token: Option<&str>) -> Result<Self, Error> {
         let provider = rustls::crypto::aws_lc_rs::default_provider();
         let roots =

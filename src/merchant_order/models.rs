@@ -32,6 +32,7 @@ crate::model! {
         refunded_amount: crate::NumberAmount,
         shipping_cost: crate::NumberAmount,
         date_created: String,
+        #[serde(alias = "canceled")]
         cancelled: bool,
         items: Vec<MerchantOrderItem>,
         shipments: Vec<MerchantOrderShipment>,
@@ -78,7 +79,11 @@ crate::model! {
         marketplace: String,
         date_created_from: String,
         date_created_to: String,
+        /// Retain the original Rust spelling while sending the documented API parameter.
+        #[serde(rename = "last_updated_from", alias = "last_udpated_from")]
         last_udpated_from: String,
+        /// Retain the original Rust spelling while sending the documented API parameter.
+        #[serde(rename = "last_updated_to", alias = "last_udpated_to")]
         last_udpated_to: String,
         items: String,
     }
@@ -168,6 +173,7 @@ crate::model! {
 crate::model! {
     MerchantOrderShipment {
         id: u64,
+        #[serde(alias = "shipment_type")]
         shipping_type: String,
         shipping_mode: String,
         picking_type: String,
@@ -177,11 +183,13 @@ crate::model! {
         date_created: String,
         last_modified: String,
         date_first_printed: String,
+        #[serde(default, deserialize_with = "crate::response_fields::integer_or_text")]
         service_id: String,
         sender_id: u64,
         receiver_id: u64,
         receiver_address: MerchantOrderReceiverAddress,
         shipping_option: MerchantOrderShippingOption,
+        #[serde(alias = "substatus")]
         shipping_substatus: String,
     }
 }
@@ -217,12 +225,17 @@ crate::model! {
         country: MerchantOrderReceiverAddressCountry,
         comment: String,
         contact: String,
+        #[serde(default, deserialize_with = "crate::response_fields::integer_or_text")]
         zip_code: String,
         street_name: String,
+        #[serde(default, deserialize_with = "crate::response_fields::integer_or_text")]
         street_number: String,
         floor: String,
+        #[serde(default, deserialize_with = "crate::response_fields::integer_or_text")]
         phone: String,
+        #[serde(default, deserialize_with = "crate::response_fields::coordinate")]
         latitude: String,
+        #[serde(default, deserialize_with = "crate::response_fields::coordinate")]
         longitude: String,
     }
 }
@@ -275,6 +288,7 @@ crate::model! {
 
 crate::model! {
     MerchantOrderReceiverAddressCity {
+        #[serde(default, deserialize_with = "crate::response_fields::empty_as_none")]
         id: crate::Id,
         name: String,
     }

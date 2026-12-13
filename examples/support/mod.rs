@@ -45,23 +45,9 @@ impl Sale<'_> {
     }
 }
 
-// Amount has already validated the digits. Never round sub-cent amounts.
+// The example sale uses ARS. Reject excess scale and overflow.
 pub fn cents(amount: &Amount) -> Option<u64> {
-    let (pesos, fraction) = amount
-        .as_str()
-        .split_once('.')
-        .unwrap_or((amount.as_str(), ""));
-    let minor = match fraction.len() {
-        0 => 0,
-        1 => fraction.parse::<u64>().ok()? * 10,
-        2 => fraction.parse().ok()?,
-        _ => return None,
-    };
-    pesos
-        .parse::<u64>()
-        .ok()?
-        .checked_mul(100)?
-        .checked_add(minor)
+    amount.to_minor_units(2)
 }
 
 pub const SALE: Sale<'static> = Sale {

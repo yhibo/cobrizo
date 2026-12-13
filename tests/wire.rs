@@ -528,7 +528,7 @@ async fn invoice_get() {
 #[tokio::test]
 async fn invoice_search() {
     let input: cobrizo::invoice::Search =
-        serde_json::from_value(json!({"offset": 1, "limit": 7})).unwrap();
+        serde_json::from_value(json!({"payer_id": 42, "offset": 1, "limit": 7})).unwrap();
     let (client, rx) = common::mock(
         200,
         r#"{"results":[{"id":77}],"paging":{"total":2,"offset":1,"limit":7}}"#,
@@ -538,7 +538,7 @@ async fn invoice_search() {
     check(
         rx.await.unwrap(),
         "GET",
-        "/authorized_payments/search?offset=1&limit=7",
+        "/authorized_payments/search?payer_id=42&offset=1&limit=7",
         json!(null),
     );
 }

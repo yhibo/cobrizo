@@ -1,0 +1,639 @@
+//! Synthetic Checkout API flows. The caller decides how to reconcile uncertain writes.
+mod common;
+#[path = "common/sequence.rs"]
+mod sequence;
+
+use cobrizo::{Error, Failure, IdempotencyKey, Options, ReadRetry, order, payment, payment_refund};
+use common::Request;
+use serde_json::{Value, json};
+use std::time::Duration;
+
+fn key(intent: &str) -> IdempotencyKey {
+    intent.parse().unwrap()
+}
+
+#[track_caller]
+fn check(request: &Request, method: &str, path: &str, intent: Option<&str>, body: Option<Value>) {
+    assert_eq!(request.method, method);
+    let split = |target: &str| {
+        let (route, query) = target.split_once('?').unwrap_or((target, ""));
+        let mut pairs: Vec<_> = query.split('&').collect();
+        pairs.sort_unstable();
+        (route.to_owned(), pairs.join("&"))
+    };
+    assert_eq!(split(&request.target), split(path));
+    assert_eq!(request.headers["authorization"], "Bearer fixture");
+    assert_eq!(
+        request.headers.get("x-idempotency-key").map(String::as_str),
+        intent,
+        "unexpected write key for {method} {path}"
+    );
+    if let Some(expected) = body {
+        assert_eq!(
+            serde_json::from_str::<Value>(&request.body).unwrap(),
+            expected
+        );
+    } else {
+        assert!(request.body.is_empty(), "{method} {path} must be bodyless");
+    }
+}
+
+#[track_caller]
+fn read(request: &Request, path: &str) {
+    check(request, "GET", path, None, None);
+}
+
+#[track_caller]
+fn uncertain(error: Error, expected: Failure, status: u16) {
+    assert!(error.is_indeterminate(), "{error:?}");
+    let Error::Request {
+        kind,
+        status: received,
+        ..
+    } = error
+    else {
+        panic!("expected a request error");
+    };
+    assert_eq!(kind, expected);
+    assert_eq!(received, Some(status));
+}
+
+#[track_caller]
+fn single<T>(items: Option<&[T]>) -> &T {
+    let Some([item]) = items else {
+        panic!("expected exactly one record");
+    };
+    item
+}
+
+#[track_caller]
+fn order_payment(order: &order::OrderResponse) -> &order::PaymentResponse {
+    single(order.transactions.as_ref().unwrap().payments.as_deref())
+}
+
+fn card_payment() -> Value {
+    json!({
+        "amount": "85.90",
+        "payment_method": {
+            "id": "visa", "type": "credit_card", "installments": 1, "token": "fixture"
+        }
+    })
+}
+
+#[tokio::test]
+async fn manual_order_adds_a_transaction_before_processing() {
+    let (client, listener) = common::listener();
+    let processed = json!({
+        "id":"ORD1", "type":"online", "processing_mode":"manual",
+        "external_reference":"sale_01", "total_amount":"85.90", "total_paid_amount":"85.90",
+        "status":"processed", "status_detail":"accredited",
+        "transactions":{"payments":[{
+            "id":"PAY1", "paid_amount":"85.90", "status":"processed", "status_detail":"accredited"
+        }]}
+    })
+    .to_string();
+    let server = tokio::spawn(sequence::serve(
+        listener,
+        vec![
+            (
+                201,
+                r#"{"id":"ORD1","status":"created","processing_mode":"manual"}"#.into(),
+            ),
+            (
+                201,
+                r#"{"payments":[{"id":"PAY1","amount":"85.90","status":"created"}]}"#.into(),
+            ),
+            (200, processed.clone()),
+            (200, processed),
+        ],
+    ));
+
+    let orders = client.order();
+    let body = json!({
+        "type":"online", "processing_mode":"manual", "external_reference":"sale_01",
+        "total_amount":"85.90", "payer":{"email":"buyer@example.invalid"}
+    });
+    let draft: order::Create = serde_json::from_value(body.clone()).unwrap();
+    let created = orders.create(&draft, &key("open")).await.unwrap();
+    assert_eq!(created.status.as_deref(), Some("created"));
+    assert_eq!(created.processing_mode, draft.processing_mode);
+
+    let added = json!({"payments":[card_payment()]});
+    let input: order::CreateTransaction = serde_json::from_value(added.clone()).unwrap();
+    let receipt = orders
+        .create_transaction(&created.id, &input, &key("add"))
+        .await
+        .unwrap();
+    let payment = single(receipt.payments.as_deref());
+    assert_eq!(payment.status.as_deref(), Some("created"));
+    assert_eq!(payment.amount, draft.total_amount);
+    let processed = orders.process(&created.id, &key("process")).await.unwrap();
+    assert_eq!(processed.id, created.id);
+    assert_eq!(processed.status.as_deref(), Some("processed"));
+    let current = orders.get(&processed.id).await.unwrap();
+    assert_eq!(current.id, created.id);
+    assert_eq!(current.external_reference, draft.external_reference);
+    assert_eq!(current.total_paid_amount, draft.total_amount);
+    let paid = order_payment(&current);
+    assert_eq!(paid.id.as_ref().unwrap(), payment.id.as_ref().unwrap());
+    assert_eq!(paid.status_detail.as_deref(), Some("accredited"));
+    assert_eq!(paid.paid_amount, payment.amount);
+
+    let requests = server.await.unwrap();
+    let [open, add, process, get] = requests.as_slice() else {
+        panic!("expected four requests");
+    };
+    check(open, "POST", "/v1/orders", Some("open"), Some(body));
+    check(
+        add,
+        "POST",
+        "/v1/orders/ORD1/transactions",
+        Some("add"),
+        Some(added),
+    );
+    check(
+        process,
+        "POST",
+        "/v1/orders/ORD1/process",
+        Some("process"),
+        None,
+    );
+    read(get, "/v1/orders/ORD1");
+}
+
+#[tokio::test]
+async fn online_order_retries_only_the_capture_readback_then_refunds_one_transaction() {
+    let (client, listener) = common::listener();
+    let client = client
+        .with_options(Options {
+            read_retry: Some(ReadRetry {
+                max_retries: 1,
+                initial_delay: Duration::ZERO,
+                ..Default::default()
+            }),
+            ..Default::default()
+        })
+        .unwrap();
+    let reservation = json!({
+        "id":"ORD2", "status":"action_required", "status_detail":"waiting_capture",
+        "capture_mode":"manual", "transactions":{"payments":[{"id":"PAY2","amount":"85.90"}]}
+    });
+    let paid = json!({
+        "id":"ORD2", "type":"online", "external_reference":"sale_02",
+        "status":"processed", "status_detail":"accredited", "total_paid_amount":"85.90",
+        "transactions":{"payments":[{
+            "id":"PAY2", "paid_amount":"85.90", "status":"processed", "status_detail":"accredited"
+        }]}
+    });
+    let refund = json!({
+        "id":"ORD2", "status":"processed", "status_detail":"partially_refunded",
+        "transactions":{"refunds":[{
+            "id":"REF2", "transaction_id":"PAY2", "amount":"10.40", "status":"processed"
+        }]}
+    });
+    let mut after = paid.clone();
+    after["status_detail"] = json!("partially_refunded");
+    after["transactions"]["payments"][0]["status_detail"] = json!("partially_refunded");
+    after["transactions"]["payments"][0]["refunded_amount"] = json!("10.40");
+    after["transactions"]["refunds"] = refund["transactions"]["refunds"].clone();
+    let server = tokio::spawn(sequence::serve(
+        listener,
+        vec![
+            (201, reservation.to_string()),
+            (503, "{}".into()), // POST capture
+            (503, "{}".into()), // GET fails once
+            (200, paid.to_string()),
+            (201, refund.to_string()),
+            (200, after.to_string()),
+        ],
+    ));
+
+    let orders = client.order();
+    let body = json!({
+        "type":"online", "processing_mode":"automatic", "capture_mode":"manual",
+        "external_reference":"sale_02", "total_amount":"85.90",
+        "payer":{"email":"buyer@example.invalid"}, "transactions":{"payments":[card_payment()]}
+    });
+    let draft: order::Create = serde_json::from_value(body.clone()).unwrap();
+    let held = orders.create(&draft, &key("reserve")).await.unwrap();
+    assert_eq!(held.status.as_deref(), Some("action_required"));
+    assert_eq!(held.status_detail.as_deref(), Some("waiting_capture"));
+    assert_eq!(held.capture_mode, draft.capture_mode);
+    let error = orders.capture(&held.id, &key("capture")).await.unwrap_err();
+    uncertain(error, Failure::Server, 503);
+
+    let current = orders.get(&held.id).await.unwrap();
+    assert_eq!(current.id, held.id);
+    assert_eq!(current.external_reference, draft.external_reference);
+    assert_eq!(current.status.as_deref(), Some("processed"));
+    assert_eq!(current.total_paid_amount, draft.total_amount);
+    let payment = order_payment(&current);
+    let payment_id = payment.id.as_ref().unwrap();
+    assert_eq!(order_payment(&held).id.as_ref(), Some(payment_id));
+    assert_eq!(payment.status_detail.as_deref(), Some("accredited"));
+    assert_eq!(payment.paid_amount, draft.total_amount);
+    let partial = order::Refund {
+        transactions: Some(vec![order::TransactionRefundRequest {
+            id: Some(payment_id.clone()),
+            amount: Some("10.40".parse().unwrap()),
+        }]),
+        ..Default::default()
+    };
+    let receipt = orders
+        .refund(&current.id, &partial, &key("return"))
+        .await
+        .unwrap();
+    assert_eq!(receipt.id, current.id);
+    let transactions = receipt.transactions.unwrap();
+    let returned = single(transactions.refunds.as_deref());
+    assert_eq!(
+        returned.transaction_id.as_deref(),
+        Some(payment_id.as_str())
+    );
+    assert_eq!(returned.amount.as_ref().unwrap().as_str(), "10.40");
+
+    let final_order = orders.get(&receipt.id).await.unwrap();
+    assert_eq!(
+        final_order.status_detail.as_deref(),
+        Some("partially_refunded")
+    );
+    assert_eq!(final_order.id, current.id);
+    let transactions = final_order.transactions.as_ref().unwrap();
+    let confirmed = single(transactions.refunds.as_deref());
+    assert_eq!(
+        confirmed.id.as_ref().unwrap(),
+        returned.id.as_ref().unwrap()
+    );
+    assert_eq!(confirmed.transaction_id, returned.transaction_id);
+    assert_eq!(confirmed.amount, returned.amount);
+    assert_eq!(confirmed.status.as_deref(), Some("processed"));
+    let payment = order_payment(&final_order);
+    assert_eq!(payment.id.as_ref(), Some(payment_id));
+    assert_eq!(payment.refunded_amount, confirmed.amount);
+
+    let requests = server.await.unwrap();
+    let [reserve, capture, first, retry, refund, last] = requests.as_slice() else {
+        panic!("expected six requests");
+    };
+    check(reserve, "POST", "/v1/orders", Some("reserve"), Some(body));
+    check(
+        capture,
+        "POST",
+        "/v1/orders/ORD2/capture",
+        Some("capture"),
+        None,
+    );
+    for request in [first, retry, last] {
+        read(request, "/v1/orders/ORD2");
+    }
+    let expected = json!({"transactions":[{"id":"PAY2","amount":"10.40"}]});
+    check(
+        refund,
+        "POST",
+        "/v1/orders/ORD2/refund",
+        Some("return"),
+        Some(expected),
+    );
+}
+
+fn authorization() -> payment::Create {
+    payment::Create {
+        external_reference: Some("sale_03".into()),
+        transaction_amount: Some("92.50".parse().unwrap()),
+        capture: Some(false),
+        payment_method_id: Some("visa".into()),
+        installments: Some(1),
+        token: Some("fixture".into()),
+        payer: Some(payment::PayerRequest {
+            email: Some("buyer@example.invalid".into()),
+            ..Default::default()
+        }),
+        ..Default::default()
+    }
+}
+
+#[track_caller]
+fn check_authorization(request: &Request) {
+    // Parse the literal to preserve the trailing zero and JSON number type.
+    let expected = r#"{
+        "external_reference":"sale_03", "transaction_amount":92.50, "capture":false,
+        "payment_method_id":"visa", "installments":1, "token":"fixture",
+        "payer":{"email":"buyer@example.invalid"}
+    }"#;
+    let body = serde_json::from_str(expected).unwrap();
+    check(
+        request,
+        "POST",
+        "/v1/payments",
+        Some("authorize"),
+        Some(body),
+    );
+}
+
+#[tokio::test]
+async fn payment_conflict_uses_reference_and_direct_read_before_canceling_a_hold() {
+    let (client, listener) = common::listener();
+    let held = r#"{"id":9007199254740993,"external_reference":"sale_03","collector_id":42,
+        "currency_id":"ARS","live_mode":false,"transaction_amount":92.50,
+        "captured":false,"status":"authorized","status_detail":"pending_capture"}"#;
+    let page = format!(r#"{{"paging":{{"total":1,"limit":2,"offset":0}},"results":[{held}]}}"#);
+    let server = tokio::spawn(sequence::serve(
+        listener,
+        vec![
+            (409, r#"{"error":"idempotency_key_already_used"}"#.into()),
+            (200, page),
+            (200, held.into()),
+            (
+                200,
+                r#"{"id":9007199254740993,"status":"cancelled","captured":false}"#.into(),
+            ),
+        ],
+    ));
+
+    let payments = client.payment();
+    let draft = authorization();
+    let error = payments
+        .create(&draft, &key("authorize"))
+        .await
+        .unwrap_err();
+    uncertain(error, Failure::Conflict, 409);
+
+    let page = payments
+        .search(&payment::Search {
+            external_reference: draft.external_reference.clone(),
+            limit: Some(2),
+            offset: Some(0),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(page.paging.unwrap().total, Some(1));
+    let candidate = single(page.results.as_deref());
+    assert_eq!(candidate.external_reference, draft.external_reference);
+    assert_eq!(candidate.transaction_amount, draft.transaction_amount);
+    assert_eq!(candidate.collector_id.as_ref().unwrap().as_str(), "42");
+    assert_eq!(candidate.currency_id.as_ref().unwrap().as_str(), "ARS");
+    assert_eq!(candidate.live_mode, Some(false));
+    assert_eq!(candidate.status.as_deref(), Some("authorized"));
+    assert_eq!(candidate.captured, Some(false));
+    assert_eq!(candidate.status_detail.as_deref(), Some("pending_capture"));
+    let id = candidate.id.as_ref().unwrap();
+    let current = payments.get(id).await.unwrap();
+    assert_eq!(&current.id, id);
+    assert_eq!(current.external_reference, candidate.external_reference);
+    assert_eq!(current.transaction_amount, candidate.transaction_amount);
+    assert_eq!(current.collector_id, Some(42));
+    assert_eq!(current.currency_id, candidate.currency_id);
+    assert_eq!(current.live_mode, candidate.live_mode);
+    assert_eq!(current.status, candidate.status);
+    assert_eq!(current.status_detail, candidate.status_detail);
+    assert_eq!(current.captured, candidate.captured);
+    let cancelled = payments.cancel(&current.id, &key("release")).await.unwrap();
+    assert_eq!(cancelled.id, current.id);
+    assert_eq!(cancelled.status.as_deref(), Some("cancelled"));
+    assert_eq!(cancelled.captured, Some(false));
+
+    let requests = server.await.unwrap();
+    let [create, search, get, cancel] = requests.as_slice() else {
+        panic!("expected four requests");
+    };
+    check_authorization(create);
+    read(
+        search,
+        "/v1/payments/search?external_reference=sale_03&limit=2&offset=0",
+    );
+    read(get, "/v1/payments/9007199254740993");
+    check(
+        cancel,
+        "PUT",
+        "/v1/payments/9007199254740993",
+        Some("release"),
+        Some(json!({"status":"cancelled"})),
+    );
+}
+
+#[tokio::test]
+async fn payment_partial_capture_and_incomplete_refund_receipt_reconcile_by_id() {
+    let (client, listener) = common::listener();
+    let refund = r#"{"id":801,"payment_id":301,"amount":3.20,"status":"approved"}"#;
+    let final_payment = format!(
+        r#"{{"id":301,"captured":true,"status":"approved",
+        "status_detail":"partially_refunded","transaction_amount":80.40,
+        "transaction_amount_refunded":3.20,"refunds":[{refund}]}}"#
+    );
+    let server = tokio::spawn(sequence::serve(
+        listener,
+        vec![
+            (
+                201,
+                r#"{"id":301,"status":"authorized","captured":false,"transaction_amount":92.50}"#
+                    .into(),
+            ),
+            (
+                200,
+                r#"{"id":301,"status":"approved","captured":true,"transaction_amount":80.40}"#
+                    .into(),
+            ),
+            (201, r#"{"payment_id":301,"amount":3.20}"#.into()),
+            (200, format!("[{refund}]")),
+            (200, refund.into()),
+            (200, final_payment),
+        ],
+    ));
+
+    let payments = client.payment();
+    let refunds = client.payment_refund();
+    let draft = authorization();
+    let held = payments.create(&draft, &key("authorize")).await.unwrap();
+    assert_eq!(held.status.as_deref(), Some("authorized"));
+    assert_eq!(held.captured, Some(false));
+    assert_eq!(held.transaction_amount, draft.transaction_amount);
+    let amount = "80.40".parse().unwrap();
+    let paid = payments
+        .capture_amount(&held.id, &amount, &key("settle"))
+        .await
+        .unwrap();
+    assert_eq!(paid.id, held.id);
+    assert_eq!(paid.captured, Some(true));
+    assert_eq!(paid.status.as_deref(), Some("approved"));
+    assert_eq!(paid.transaction_amount.as_ref(), Some(&amount));
+
+    let partial = payment_refund::Create {
+        amount: "3.20".parse().unwrap(),
+    };
+    let error = refunds
+        .create(&paid.id, &partial, &key("partial"))
+        .await
+        .unwrap_err();
+    uncertain(error, Failure::Decode, 201);
+
+    let list = refunds.list(&paid.id).await.unwrap();
+    let entry = single(Some(list.as_slice()));
+    assert_eq!(entry.payment_id, Some(301));
+    assert_eq!(entry.amount.as_ref(), Some(&partial.amount));
+    let confirmed = refunds.get(&paid.id, &entry.id).await.unwrap();
+    assert_eq!(confirmed.id, entry.id);
+    assert_eq!(confirmed.payment_id, entry.payment_id);
+    assert_eq!(confirmed.amount, entry.amount);
+    assert_eq!(confirmed.status.as_deref(), Some("approved"));
+    let current = payments.get(&paid.id).await.unwrap();
+    assert_eq!(current.id, paid.id);
+    assert_eq!(current.status.as_deref(), Some("approved"));
+    assert_eq!(current.status_detail.as_deref(), Some("partially_refunded"));
+    assert_eq!(current.transaction_amount, paid.transaction_amount);
+    assert_eq!(current.transaction_amount_refunded, confirmed.amount);
+    let nested = single(current.refunds.as_deref());
+    assert_eq!(nested.id.as_ref(), Some(&confirmed.id));
+    assert_eq!(nested.amount, confirmed.amount);
+
+    let requests = server.await.unwrap();
+    let [create, capture, refund, list, detail, current] = requests.as_slice() else {
+        panic!("expected six requests");
+    };
+    check_authorization(create);
+    check(
+        capture,
+        "PUT",
+        "/v1/payments/301",
+        Some("settle"),
+        Some(serde_json::from_str(r#"{"capture":true,"transaction_amount":80.40}"#).unwrap()),
+    );
+    check(
+        refund,
+        "POST",
+        "/v1/payments/301/refunds",
+        Some("partial"),
+        Some(serde_json::from_str(r#"{"amount":3.20}"#).unwrap()),
+    );
+    read(list, "/v1/payments/301/refunds");
+    read(detail, "/v1/payments/301/refunds/801");
+    read(current, "/v1/payments/301");
+}
+
+#[tokio::test]
+async fn successful_http_status_still_exposes_a_rejected_payment() {
+    let (client, request) = common::mock(
+        201,
+        r#"{"id":302,"status":"rejected","status_detail":"cc_rejected_insufficient_amount","captured":false}"#,
+    );
+    let declined = client
+        .payment()
+        .create(&authorization(), &key("authorize"))
+        .await
+        .unwrap();
+    assert_eq!(declined.status.as_deref(), Some("rejected"));
+    assert_eq!(
+        declined.status_detail.as_deref(),
+        Some("cc_rejected_insufficient_amount")
+    );
+    assert_eq!(declined.captured, Some(false));
+    check_authorization(&request.await.unwrap());
+}
+
+#[tokio::test]
+async fn ticket_orders_return_instructions_while_the_sale_is_unpaid() {
+    let input = json!({
+        "type":"online","processing_mode":"automatic","external_reference":"ticket-9",
+        "total_amount":"500.00","config":{"location":{"state_id":"AR-B"}},
+        "payer":{"email":"buyer@example.invalid","first_name":"Test","last_name":"Fixture",
+            "identification":{"type":"DNI","number":"00000000"}},
+        "transactions":{"payments":[{"amount":"500.00","expiration_time":"P3D",
+            "payment_method":{"id":"rapipago","type":"ticket"}}]}
+    });
+    let receipt = json!({
+        "id":"ORDTST9","type":"online","external_reference":"ticket-9","country_code":"ARG",
+        "status":"action_required","status_detail":"waiting_payment","total_amount":"500.00",
+        "transactions":{"payments":[{"id":"PAY9","amount":"500.00",
+            "status":"action_required","status_detail":"waiting_payment",
+            "payment_method":{"id":"rapipago","type":"ticket","barcode_content":"fixture-code",
+                "ticket_url":"https://ticket.example.invalid/9","reference":"fixture-ref"}}]}
+    });
+    let (client, listener) = common::listener();
+    let server = tokio::spawn(sequence::serve(
+        listener,
+        vec![(201, receipt.to_string()), (200, receipt.to_string())],
+    ));
+    let draft: order::Create = serde_json::from_value(input.clone()).unwrap();
+    let opened = client
+        .order()
+        .create(&draft, &key("ticket-order"))
+        .await
+        .unwrap();
+    let readback = client.order().get(&opened.id).await.unwrap();
+    assert_eq!(opened.id, readback.id);
+    assert_eq!(readback.external_reference, draft.external_reference);
+    assert_eq!(readback.status.as_deref(), Some("action_required"));
+    assert_eq!(readback.status_detail.as_deref(), Some("waiting_payment"));
+    let leg = order_payment(&readback);
+    assert_eq!(leg.id, order_payment(&opened).id);
+    assert_eq!(leg.amount, draft.total_amount);
+    assert_eq!(leg.status_detail.as_deref(), Some("waiting_payment"));
+    let method = leg.payment_method.as_ref().unwrap();
+    assert_eq!(
+        method.ticket_url.as_deref(),
+        Some("https://ticket.example.invalid/9")
+    );
+    assert_eq!(method.barcode_content.as_deref(), Some("fixture-code"));
+    assert!(!format!("{method:?}").contains("fixture-code"));
+    let requests = server.await.unwrap();
+    check(
+        &requests[0],
+        "POST",
+        "/v1/orders",
+        Some("ticket-order"),
+        Some(input),
+    );
+    read(&requests[1], "/v1/orders/ORDTST9");
+}
+
+#[tokio::test]
+async fn payments_api_ticket_uses_a_numeric_price_and_a_pending_receipt() {
+    let draft = json!({"payment_method_id":"rapipago","transaction_amount":500,
+        "payer":{"email":"buyer@example.invalid"},"external_reference":"ticket-10",
+        "description":"Test notebook"});
+    let receipt = json!({"id":810,"status":"pending","status_detail":"pending_waiting_payment",
+        "transaction_amount":500,"currency_id":"ARS","live_mode":false,
+        "external_reference":"ticket-10","transaction_details":{
+            "external_resource_url":"https://ticket.example.invalid/10"}});
+    let (client, listener) = common::listener();
+    let server = tokio::spawn(sequence::serve(
+        listener,
+        vec![(201, receipt.to_string()), (200, receipt.to_string())],
+    ));
+    let input: payment::Create = serde_json::from_value(draft.clone()).unwrap();
+    let created = client
+        .payment()
+        .create(&input, &key("payment-ticket"))
+        .await
+        .unwrap();
+    let current = client.payment().get(&created.id).await.unwrap();
+    assert_eq!(current.id, created.id);
+    assert_eq!(current.live_mode, Some(false));
+    assert_eq!(current.external_reference, input.external_reference);
+    assert_eq!(current.status.as_deref(), Some("pending"));
+    assert_eq!(
+        current.status_detail.as_deref(),
+        Some("pending_waiting_payment")
+    );
+    assert_eq!(
+        current.transaction_amount.unwrap().to_minor_units(2),
+        Some(50_000)
+    );
+    assert_eq!(
+        current
+            .transaction_details
+            .unwrap()
+            .external_resource_url
+            .as_deref(),
+        Some("https://ticket.example.invalid/10")
+    );
+    let requests = server.await.unwrap();
+    check(
+        &requests[0],
+        "POST",
+        "/v1/payments",
+        Some("payment-ticket"),
+        Some(draft),
+    );
+    read(&requests[1], "/v1/payments/810");
+}

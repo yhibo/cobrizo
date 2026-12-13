@@ -42,6 +42,7 @@ crate::model! {
         currency_id: crate::Currency,
         description: String,
         live_mode: bool,
+        #[serde(default, deserialize_with = "crate::response_fields::empty_as_none")]
         sponsor_id: u64,
         authorization_code: String,
         integrator_id: String,
@@ -62,6 +63,7 @@ crate::model! {
         transaction_amount: crate::NumberAmount,
         transaction_amount_refunded: crate::NumberAmount,
         coupon_amount: crate::NumberAmount,
+        #[serde(default, deserialize_with = "crate::response_fields::empty_as_none")]
         differential_pricing_id: crate::Id,
         deduction_schema: String,
         installments: u64,
@@ -197,6 +199,7 @@ crate::model! {
         currency_id: crate::Currency,
         description: String,
         live_mode: bool,
+        #[serde(default, deserialize_with = "crate::response_fields::empty_as_none")]
         sponsor_id: crate::Id,
         authorization_code: String,
         money_release_schema: String,
@@ -209,6 +212,7 @@ crate::model! {
         transaction_amount: crate::NumberAmount,
         transaction_amount_refunded: crate::NumberAmount,
         coupon_amount: crate::NumberAmount,
+        #[serde(default, deserialize_with = "crate::response_fields::empty_as_none")]
         differential_pricing_id: crate::Id,
         deduction_schema: String,
         transaction_details: SearchTransactionDetails,

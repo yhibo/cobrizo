@@ -1,5 +1,7 @@
 //! Wire models for Customer. Sensitive fields are redacted in Debug.
 
+use crate::response_fields::{integer_or_text, object, shared_model};
+
 crate::model! {
     Create {
         email: String,
@@ -22,6 +24,7 @@ crate::model! {
         first_name: String,
         last_name: String,
         phone: Phone,
+        #[serde(default, deserialize_with = "object")]
         identification: Identification,
         default_address: String,
         address: CustomerDefaultAddress,
@@ -30,7 +33,9 @@ crate::model! {
         date_created: String,
         date_last_updated: String,
         metadata: serde_json::Value,
+        #[serde(default, deserialize_with = "crate::response_fields::integer_or_text")]
         default_card: String,
+        #[serde(default, deserialize_with = "embedded_cards")]
         cards: Vec<CustomerCardResponse>,
         addresses: Vec<CustomerDefaultAddress>,
         live_mode: bool,
@@ -39,6 +44,29 @@ crate::model! {
         merchant_id: u64,
         client_id: u64,
     }
+}
+
+// Customer create and search examples use [{}] when card details are unavailable.
+// Keep [] distinct. An actual card receipt, even in a mixed list, still needs an ID.
+fn embedded_cards<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<Vec<CustomerCardResponse>>, D::Error> {
+    use serde::Deserialize;
+
+    let Some(raw) = Option::<Box<serde_json::value::RawValue>>::deserialize(d)? else {
+        return Ok(None);
+    };
+    if raw
+        .get()
+        .bytes()
+        .filter(|b| !b.is_ascii_whitespace())
+        .eq("[{}]".bytes())
+    {
+        return Ok(None);
+    }
+    serde_json::from_str(raw.get())
+        .map(Some)
+        .map_err(|_| serde::de::Error::custom("invalid customer cards"))
 }
 
 crate::patch! {
@@ -85,14 +113,18 @@ crate::model! {
         customer_id: String,
         expiration_month: u64,
         expiration_year: u64,
+        #[serde(default, deserialize_with = "crate::response_fields::integer_or_text")]
         first_six_digits: String,
+        #[serde(default, deserialize_with = "crate::response_fields::integer_or_text")]
         last_four_digits: String,
         payment_method: CustomerCardPaymentMethod,
         security_code: CustomerCardSecurityCode,
         issuer: CustomerCardIssuer,
+        #[serde(default, deserialize_with = "object")]
         cardholder: CustomerCardCardholder,
         date_created: String,
         date_last_updated: String,
+        #[serde(default, deserialize_with = "crate::response_fields::integer_or_text")]
         user_id: String,
         live_mode: bool,
         additional_info: AdditionalInfoResponse,
@@ -107,11 +139,11 @@ crate::model! {
     }
 }
 
-crate::model! {
+shared_model! {
     Identification {
         #[serde(rename = "type")]
         kind: String,
-        number: String,
+        number: String => "integer_or_text",
         identification: u64,
     }
 }
@@ -172,10 +204,10 @@ crate::model! {
     }
 }
 
-crate::model! {
+shared_model! {
     CustomerCardCardholder {
         name: String,
-        identification: Identification,
+        identification: Identification => "object",
     }
 }
 

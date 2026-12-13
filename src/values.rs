@@ -73,6 +73,32 @@ fn text_or_number<'de, T: FromStr<Err = Error>, D: Deserializer<'de>>(
     }
     raw.parse().map_err(de::Error::custom)
 }
+impl Amount {
+    /// Convert a validated amount to an integer at the caller's currency scale.
+    ///
+    /// Returns `None` on overflow or if the wire value has more decimal places
+    /// than allowed, even trailing zeroes. Does not round or infer a currency.
+    ///
+    /// ```
+    /// use cobrizo::Amount;
+    /// let ars: Amount = "1250.5".parse()?;
+    /// assert_eq!(ars.to_minor_units(2), Some(125_050));
+    /// assert_eq!(ars.to_minor_units(0), None);
+    /// # Ok::<(), cobrizo::Error>(())
+    /// ```
+    pub fn to_minor_units(&self, scale: u8) -> Option<u64> {
+        let (units, fraction) = self.as_str().split_once('.').unwrap_or((self.as_str(), ""));
+        let padding = usize::from(scale).checked_sub(fraction.len())?;
+        units
+            .bytes()
+            .chain(fraction.bytes())
+            .chain(std::iter::repeat_n(b'0', padding))
+            .try_fold(0_u64, |value, digit| {
+                value.checked_mul(10)?.checked_add(u64::from(digit - b'0'))
+            })
+    }
+}
+
 impl<'de> Deserialize<'de> for Amount {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         text_or_number(d, false)
@@ -92,6 +118,11 @@ impl<'de> Deserialize<'de> for Currency {
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct NumberAmount(Amount);
 impl NumberAmount {
+    /// Convert to minor units with the same checks as [`Amount::to_minor_units`].
+    pub fn to_minor_units(&self, scale: u8) -> Option<u64> {
+        self.0.to_minor_units(scale)
+    }
+
     /// Borrow the exact decimal digits.
     pub fn as_str(&self) -> &str {
         self.0.as_str()

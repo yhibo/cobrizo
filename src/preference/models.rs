@@ -1,5 +1,7 @@
 //! Wire models for Preference. Sensitive fields are redacted in Debug.
 
+use crate::response_fields::{empty_as_none, integer_or_text, object, objects, shared_model};
+
 crate::model! {
     PreferenceResponse {
         required id: crate::Id;
@@ -8,6 +10,7 @@ crate::model! {
         auto_return: String,
         back_urls: BackUrls,
         binary_mode: bool,
+        #[serde(default, deserialize_with = "integer_or_text")]
         client_id: String,
         collector_id: u64,
         coupon_code: String,
@@ -21,19 +24,24 @@ crate::model! {
         external_reference: String,
         init_point: String,
         internal_metadata: serde_json::Value,
+        #[serde(default, deserialize_with = "objects")]
         items: Vec<Items>,
         marketplace: String,
         marketplace_fee: crate::NumberAmount,
         metadata: serde_json::Value,
         notification_url: String,
         operation_type: String,
+        #[serde(default, deserialize_with = "object")]
         payer: Payer,
+        #[serde(default, deserialize_with = "object")]
         payment_methods: PaymentMethods,
+        #[serde(default, deserialize_with = "empty_as_none")]
         processing_modes: Vec<String>,
         purpose: String,
         redirect_urls: RedirectUrls,
         sandbox_init_point: String,
         site_id: String,
+        #[serde(default, deserialize_with = "object")]
         shipments: Shipments,
         statement_descriptor: String,
         tracks: Vec<Track>,
@@ -147,9 +155,9 @@ crate::model! {
     }
 }
 
-crate::model! {
+shared_model! {
     Items {
-        id: crate::Id,
+        id: crate::Id => "empty_as_none",
         title: String,
         description: String,
         picture_url: String,
@@ -165,14 +173,14 @@ crate::model! {
     }
 }
 
-crate::model! {
+shared_model! {
     Payer {
         name: String,
         surname: String,
         email: String,
-        phone: Phone,
+        phone: Phone => "object",
         identification: Identification,
-        address: Address,
+        address: Address => "object",
         date_created: String,
         authentication_type: String,
         is_prime_user: bool,
@@ -183,14 +191,14 @@ crate::model! {
     }
 }
 
-crate::model! {
+shared_model! {
     PaymentMethods {
         default_card_id: String,
         default_payment_method_id: String,
-        excluded_payment_methods: Vec<ExcludedPaymentMethods>,
-        excluded_payment_types: Vec<ExcludedPaymentTypes>,
-        installments: u64,
-        default_installments: u64,
+        excluded_payment_methods: Vec<ExcludedPaymentMethods> => "objects",
+        excluded_payment_types: Vec<ExcludedPaymentTypes> => "objects",
+        installments: u64 => "empty_as_none",
+        default_installments: u64 => "empty_as_none",
     }
 }
 
@@ -202,7 +210,7 @@ crate::model! {
     }
 }
 
-crate::model! {
+shared_model! {
     Shipments {
         mode: String,
         local_pickup: bool,
@@ -211,7 +219,7 @@ crate::model! {
         free_methods: Vec<FreeMethods>,
         cost: crate::NumberAmount,
         free_shipping: bool,
-        receiver_address: ReceiverAddress,
+        receiver_address: ReceiverAddress => "object",
         express_shipment: bool,
     }
 }
@@ -235,8 +243,10 @@ crate::model! {
 crate::model! {
     Elements {
         id: crate::Id,
+        #[serde(default, deserialize_with = "integer_or_text")]
         client_id: String,
         collector_id: u64,
+        #[serde(default, deserialize_with = "empty_as_none")]
         concept_id: u64,
         corporation_id: String,
         date_created: String,
@@ -253,6 +263,7 @@ crate::model! {
         payer_email: String,
         payer_id: crate::Id,
         platform_id: String,
+        #[serde(default, deserialize_with = "empty_as_none")]
         processing_modes: Vec<String>,
         product_id: String,
         purpose: String,
@@ -272,10 +283,10 @@ crate::model! {
     }
 }
 
-crate::model! {
+shared_model! {
     Phone {
         area_code: String,
-        number: String,
+        number: String => "integer_or_text",
     }
 }
 
@@ -288,23 +299,23 @@ crate::model! {
     }
 }
 
-crate::model! {
+shared_model! {
     Address {
         zip_code: String,
         street_name: String,
-        street_number: String,
+        street_number: String => "integer_or_text",
     }
 }
 
-crate::model! {
+shared_model! {
     ExcludedPaymentMethods {
-        id: crate::Id,
+        id: crate::Id => "empty_as_none",
     }
 }
 
-crate::model! {
+shared_model! {
     ExcludedPaymentTypes {
-        id: crate::Id,
+        id: crate::Id => "empty_as_none",
     }
 }
 
@@ -314,11 +325,11 @@ crate::model! {
     }
 }
 
-crate::model! {
+shared_model! {
     ReceiverAddress {
         zip_code: String,
         street_name: String,
-        street_number: String,
+        street_number: String => "integer_or_text",
         floor: String,
         apartment: String,
         city_name: String,

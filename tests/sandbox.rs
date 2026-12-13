@@ -290,3 +290,6 @@ async fn readback_requires_register_ownership_before_querying_the_order() {
     }
     assert_eq!(read_fixtures(&[USER, POS, ORDER]).await, Ok(()));
 }
+
+#[path = "sandbox/checkout.rs"]
+mod checkout;

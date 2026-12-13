@@ -1,5 +1,7 @@
 //! Wire models for CustomerCard. Sensitive fields are redacted in Debug.
 
+use crate::response_fields::{integer_or_text, object, shared_model};
+
 crate::model! {
     Create {
         token: String,
@@ -14,14 +16,18 @@ crate::model! {
         customer_id: String,
         expiration_month: u64,
         expiration_year: u64,
+        #[serde(default, deserialize_with = "crate::response_fields::integer_or_text")]
         first_six_digits: String,
+        #[serde(default, deserialize_with = "crate::response_fields::integer_or_text")]
         last_four_digits: String,
         payment_method: CustomerCardPaymentMethod,
         security_code: CustomerCardSecurityCode,
         issuer: CustomerCardIssuer,
+        #[serde(default, deserialize_with = "object")]
         cardholder: CustomerCardCardholder,
         date_created: String,
         date_last_updated: String,
+        #[serde(default, deserialize_with = "crate::response_fields::integer_or_text")]
         user_id: String,
         live_mode: bool,
         additional_info: AdditionalInfoResponse,
@@ -64,18 +70,18 @@ crate::model! {
     }
 }
 
-crate::model! {
+shared_model! {
     CustomerCardCardholder {
         name: String,
-        identification: Identification,
+        identification: Identification => "object",
     }
 }
 
-crate::model! {
+shared_model! {
     Identification {
         #[serde(rename = "type")]
         kind: String,
-        number: String,
+        number: String => "integer_or_text",
         identification: u64,
     }
 }

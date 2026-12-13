@@ -31,14 +31,43 @@ impl<'a> Api<'a> {
     }
 
     /// `GET /authorized_payments/search`.
+    ///
+    /// Supply at least one of `id`, `payment_id`, `preapproval_id` or `payer_id`.
+    /// The [invoice endpoint](https://www.mercadopago.com.ar/developers/es/reference/online-payments/subscriptions/authorized-payment-search/get)
+    /// defaults to 12 results and accepts a limit from 1 through 15.
     /// # Errors
-    /// Returns a local validation failure or a redacted request error.
+    /// Rejects missing or malformed identifiers, an invalid limit or unsafe
+    /// filters before dispatch. Request errors are redacted.
     pub async fn search(&self, input: &Search) -> Result<InvoiceSearchResponse, Error> {
+        let limit = input.limit.unwrap_or(12);
+        if !(1..=15).contains(&limit) {
+            return Err(Error::InvalidInput("invoice limit must be 1 through 15"));
+        }
+        // Validate the final parameters, including case-normalized custom filters.
+        let mut query = input.query()?;
+        query.insert("limit".into(), limit.to_string());
+        let mut scoped = false;
+        for field in ["id", "payment_id", "preapproval_id", "payer_id"] {
+            let Some(value) = query.get(field) else {
+                continue;
+            };
+            if value.trim().is_empty()
+                || (field != "preapproval_id"
+                    && (!value.bytes().all(|b| b.is_ascii_digit())
+                        || value.parse::<u64>().is_err()))
+            {
+                return Err(Error::InvalidInput("invalid invoice search identifier"));
+            }
+            scoped = true;
+        }
+        if !scoped {
+            return Err(Error::InvalidInput("invoice search requires an identifier"));
+        }
         self.0
             .send(
                 Method::GET,
                 &["authorized_payments", "search"],
-                Some(&input.query()?),
+                Some(&query),
                 None::<&()>,
                 None,
             )

@@ -1,0 +1,1063 @@
+//! Platform flows on isolated loopback servers with synthetic IDs and data.
+mod common;
+#[path = "common/sequence.rs"]
+mod sequence;
+
+use cobrizo::{
+    Error, Failure, Field, IdempotencyKey, Options, advanced_payment, chargeback,
+    disbursement_refund, oauth, order, point, terminals,
+};
+use common::Request;
+use serde_json::{Value, json};
+
+fn key(label: &str) -> IdempotencyKey {
+    label.parse().unwrap()
+}
+
+#[track_caller]
+fn check(req: &Request, method: &str, target: &str, intent: Option<&str>, body: Option<Value>) {
+    assert_eq!(req.method, method);
+    let split = |url: &str| {
+        let (path, query) = url.split_once('?').unwrap_or((url, ""));
+        let mut fields: Vec<_> = query.split('&').collect();
+        fields.sort_unstable();
+        (path.to_owned(), fields.join("&"))
+    };
+    assert_eq!(split(&req.target), split(target));
+    let header = |name: &str| req.headers.get(name).map(String::as_str);
+    assert_eq!(
+        header("authorization"),
+        (target != "/oauth/token").then_some("Bearer fixture")
+    );
+    assert_eq!(header("x-idempotency-key"), intent);
+    if !target.starts_with("/v1/chargebacks/") {
+        assert_eq!(header("x-caller-id"), None);
+    }
+    if let Some(body) = body {
+        assert_eq!(serde_json::from_str::<Value>(&req.body).unwrap(), body);
+    } else {
+        assert!(req.body.is_empty());
+    }
+}
+
+#[track_caller]
+fn read(req: &Request, target: &str) {
+    check(req, "GET", target, None, None);
+}
+
+#[track_caller]
+fn single<T>(items: Option<&[T]>) -> &T {
+    let Some([item]) = items else {
+        panic!("expected one result");
+    };
+    item
+}
+
+#[tokio::test]
+async fn chargeback_search_and_case_detail_use_the_same_seller_only_for_these_reads() {
+    let (client, listener) = common::listener();
+    let case = json!({
+        "id":"881", "payments":[9007199254740993_u64, 42], "currency":"ARS",
+        "amount":"77.90", "coverage_eligible":true, "coverage_applied":false,
+        "documentation_status":"pending", "documentation_required":false,
+        "date_documentation_deadline":"2026-04-18T20:00:00Z",
+        "date_last_updated":"2026-04-10T15:30:00Z", "live_mode":false
+    });
+    let page = json!({"paging":{"total":1,"limit":10,"offset":0},"results":[case]});
+    let mut detail = case;
+    detail["documentation"] = json!([{
+        "type":"collector", "description":"Synthetic proof", "uuid":"example-id",
+        "url":"https://example.invalid/synthetic-proof"
+    }]);
+    let server = tokio::spawn(sequence::serve(
+        listener,
+        vec![
+            (200, page.to_string()),
+            (200, detail.to_string()),
+            (
+                200,
+                r#"{"id":"882","payment_id":55,"currency_id":"ARS","coverage_elegible":false}"#
+                    .into(),
+            ),
+            (200, r#"{"data":{"terminals":[]}}"#.into()),
+        ],
+    ));
+
+    let seller = client.chargeback().for_seller(920).unwrap();
+    assert!(!format!("{seller:?}").contains("920"));
+    let query = chargeback::Search {
+        payment_id: Some(9007199254740993),
+        limit: Some(10),
+        ..Default::default()
+    };
+    let results = seller.search(&query).await.unwrap();
+    assert_eq!(results.paging.unwrap().total, Some(1));
+    let hit = single(results.results.as_deref());
+    assert_eq!(
+        hit.payments.as_deref().unwrap(),
+        &[query.payment_id.unwrap(), 42]
+    );
+    assert_eq!(hit.currency_id.as_ref().unwrap().as_str(), "ARS");
+    assert_eq!(hit.amount.as_ref().unwrap().as_str(), "77.90");
+    assert_eq!(hit.coverage_eligible(), Some(true));
+    assert_eq!(hit.coverage_applied, Some(false));
+    assert_eq!(hit.live_mode, Some(false));
+    assert_eq!(hit.documentation_required, Some(false));
+    assert_eq!(hit.documentation_status.as_deref(), Some("pending"));
+    let detail = seller.get(&hit.id).await.unwrap();
+    assert_eq!(detail.id, hit.id);
+    assert_eq!(detail.payments, hit.payments);
+    assert_eq!(detail.currency_id, hit.currency_id);
+    assert_eq!(detail.amount, hit.amount);
+    assert_eq!(detail.last_updated.as_deref(), Some("2026-04-10T15:30:00Z"));
+    assert_eq!(
+        detail.date_documentation_deadline.as_deref(),
+        Some("2026-04-18T20:00:00Z")
+    );
+    let file = single(detail.documentation.as_deref());
+    assert_eq!(file.kind.as_deref(), Some("collector"));
+    assert_eq!(file.uuid.as_deref(), Some("example-id"));
+    assert_eq!(
+        file.url.as_deref(),
+        Some("https://example.invalid/synthetic-proof")
+    );
+    assert!(!format!("{file:?}").contains("synthetic-proof"));
+
+    let legacy = client
+        .chargeback()
+        .get(&"882".parse().unwrap())
+        .await
+        .unwrap();
+    assert_eq!(legacy.payment_id, Some(55));
+    assert_eq!(legacy.currency_id, detail.currency_id);
+    assert_eq!(legacy.coverage_eligible(), Some(false));
+    client.terminals().list(&Default::default()).await.unwrap();
+    let requests = server.await.unwrap();
+    let [search, get, legacy, terminals] = requests.as_slice() else {
+        panic!("expected four requests")
+    };
+    read(
+        search,
+        "/v1/chargebacks/search?limit=10&offset=0&payment_id=9007199254740993",
+    );
+    read(get, "/v1/chargebacks/881");
+    for req in [search, get] {
+        assert_eq!(req.headers["x-caller-id"], "920");
+    }
+    read(legacy, "/v1/chargebacks/882");
+    assert!(!legacy.headers.contains_key("x-caller-id"));
+    read(terminals, "/terminals/v1/list");
+}
+
+#[tokio::test]
+async fn invalid_chargeback_identifiers_fail_before_dispatch() {
+    let (client, rx) = common::mock(200, r#"{"id":"8"}"#);
+    assert!(matches!(
+        client.chargeback().for_seller(0),
+        Err(Error::InvalidInput(_))
+    ));
+    let seller = client.chargeback().for_seller(701).unwrap();
+    for payment_id in [None, Some(0)] {
+        let query = chargeback::Search {
+            payment_id,
+            ..Default::default()
+        };
+        assert!(matches!(
+            seller.search(&query).await,
+            Err(Error::InvalidInput(_))
+        ));
+    }
+    for bad in ["search", "0", "1/2", "-3"] {
+        assert!(matches!(
+            seller.get(&bad.parse().unwrap()).await,
+            Err(Error::InvalidInput(_))
+        ));
+    }
+    seller.get(&"8".parse().unwrap()).await.unwrap();
+    let request = rx.await.unwrap();
+    read(&request, "/v1/chargebacks/8");
+    assert_eq!(request.headers["x-caller-id"], "701");
+}
+
+#[test]
+fn malformed_chargeback_data_cannot_hide_behind_legacy_spellings() {
+    for bad in [
+        r#"{"id":"1","currency":"ARS","currency_id":"BRL"}"#,
+        r#"{"id":"1","coverage_eligible":true,"coverage_elegible":false}"#,
+        r#"{"id":"1","payments":[-1]}"#,
+        r#"{"id":"1","payments":[{}]}"#,
+        r#"{"id":"1","documentation":[{"url":12}]}"#,
+        r#"{"id":"1","live_mode":"false"}"#,
+    ] {
+        assert!(
+            serde_json::from_str::<chargeback::ChargebackResponse>(bad).is_err(),
+            "{bad}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn seller_chargeback_queries_reject_legacy_filters_and_nonpositive_limits() {
+    let (client, rx) = common::mock(200, r#"{"results":[]}"#);
+    let seller = client.chargeback().for_seller(300).unwrap();
+    let mut input = chargeback::Search {
+        payment_id: Some(18),
+        limit: Some(0),
+        ..Default::default()
+    };
+    assert!(matches!(
+        seller.search(&input).await,
+        Err(Error::InvalidInput(_))
+    ));
+    input.limit = Some(2);
+    input.status = Some("pending".into());
+    assert!(matches!(
+        seller.search(&input).await,
+        Err(Error::InvalidInput(_))
+    ));
+    input.status = None;
+    input.filters.insert("caller_id".into(), "99".into());
+    assert!(matches!(
+        seller.search(&input).await,
+        Err(Error::InvalidInput(_))
+    ));
+    input.filters.clear();
+    input.offset = Some(6);
+    seller.search(&input).await.unwrap();
+    read(
+        &rx.await.unwrap(),
+        "/v1/chargebacks/search?payment_id=18&limit=2&offset=6",
+    );
+}
+
+#[tokio::test]
+async fn forbidden_chargeback_read_never_retries_or_changes_seller() {
+    let (client, listener) = common::listener();
+    let server = tokio::spawn(sequence::serve(
+        listener,
+        vec![
+            (
+                200,
+                r#"{"results":[{"id":"11","payments":[18],"amount":23.10}]}"#.into(),
+            ),
+            (403, r#"{"message":"synthetic-private-response"}"#.into()),
+            (
+                200,
+                r#"{"id":"11","payments":[18],"amount":"23.10"}"#.into(),
+            ),
+        ],
+    ));
+    let client = client
+        .with_options(Options {
+            read_retry: Some(cobrizo::ReadRetry {
+                max_retries: 1,
+                ..Default::default()
+            }),
+            ..Default::default()
+        })
+        .unwrap();
+    let seller_a = client.chargeback().for_seller(510).unwrap();
+    let seller_b = client.chargeback().for_seller(511).unwrap();
+    let search = chargeback::Search {
+        payment_id: Some(18),
+        ..Default::default()
+    };
+    let page = seller_a.search(&search).await.unwrap();
+    let hit = single(page.results.as_deref());
+    assert_eq!(hit.amount.as_ref().unwrap().as_str(), "23.10");
+    let error = seller_b.get(&"12".parse().unwrap()).await.unwrap_err();
+    assert!(matches!(
+        error,
+        Error::Request {
+            kind: Failure::Forbidden,
+            indeterminate: false,
+            ..
+        }
+    ));
+    assert!(!format!("{error:?} {error}").contains("synthetic-private-response"));
+    let detail = seller_a.get(&hit.id).await.unwrap();
+    assert_eq!(detail.id, hit.id);
+    assert_eq!(detail.amount, hit.amount);
+
+    let requests = server.await.unwrap();
+    let [search, forbidden, case] = requests.as_slice() else {
+        panic!("expected three reads")
+    };
+    read(
+        search,
+        "/v1/chargebacks/search?limit=10&offset=0&payment_id=18",
+    );
+    read(forbidden, "/v1/chargebacks/12");
+    read(case, "/v1/chargebacks/11");
+    assert_eq!(search.headers["x-caller-id"], "510");
+    assert_eq!(forbidden.headers["x-caller-id"], "511");
+    assert_eq!(case.headers["x-caller-id"], "510");
+}
+
+fn point_payment(order: &order::OrderResponse) -> &order::PaymentResponse {
+    single(order.transactions.as_ref().unwrap().payments.as_deref())
+}
+
+#[tokio::test]
+async fn point_terminal_setup_drives_order_and_simulated_processing_then_refund() {
+    let (client, listener) = common::listener();
+    let terminals = client.terminals();
+    let orders = client.order();
+    let paid = json!({
+        "id":"ORD01","type":"point","external_reference":"point-01",
+        "status":"processed","status_detail":"accredited","total_paid_amount":"19.80",
+        "config":{"point":{"terminal_id":"TEST__01","print_on_terminal":"no_ticket"}},
+        "transactions":{"payments":[{
+            "id":"PAY01","status":"processed","status_detail":"accredited",
+            "amount":"19.80","paid_amount":"19.80",
+            "payment_method":{"type":"credit_card","id":"visa","installments":1}
+        }]}
+    });
+    let server = tokio::spawn(sequence::serve(listener, vec![
+        (200, r#"{"data":{"terminals":[{"id":"TEST__01","operating_mode":"STANDALONE","pos_id":71}]}}"#.into()),
+        (200, r#"{"terminals":[{"id":"TEST__01","operating_mode":"PDV"}]}"#.into()),
+        (201, r#"{"id":"ORD01","type":"point","status":"created","transactions":{"payments":[{"id":"PAY01","amount":"19.80"}]}}"#.into()),
+        (204, String::new()),
+        (200, paid.to_string()),
+        (204, String::new()),
+        (200, r#"{"id":"ORD01","status":"refunded","status_detail":"refunded","transactions":{"payments":[{"id":"PAY01","refunded_amount":"19.80"}]}}"#.into()),
+    ]));
+
+    let filters = terminals::List {
+        pos_id: Some("71".parse().unwrap()),
+        ..Default::default()
+    };
+    let list = terminals.list(&filters).await.unwrap();
+    let original = single(Some(&list.data.terminals));
+    assert_eq!(original.pos_id, filters.pos_id);
+    assert_eq!(original.operating_mode, "STANDALONE");
+    let updated = terminals
+        .setup(&[terminals::Setup {
+            id: original.id.clone(),
+            operating_mode: terminals::Mode::Pdv,
+        }])
+        .await
+        .unwrap();
+    let terminal = single(Some(&updated.terminals));
+    assert_eq!(terminal.id, original.id);
+    assert_eq!(terminal.operating_mode, "PDV");
+
+    let body = json!({
+        "type":"point","external_reference":"point-01",
+        "transactions":{"payments":[{"amount":"19.80"}]},
+        "config":{"point":{"terminal_id":terminal.id,"print_on_terminal":"no_ticket"}}
+    });
+    let draft: order::Create = serde_json::from_value(body.clone()).unwrap();
+    let created = orders.create(&draft, &key("new-point")).await.unwrap();
+    assert_eq!(created.status.as_deref(), Some("created"));
+    assert_eq!(created.kind.as_deref(), Some("point"));
+    let event = order::Events {
+        status: "processed".into(),
+        status_detail: Some("accredited".into()),
+        payment_method_type: Some("credit_card".into()),
+        payment_method_id: Some("visa".into()),
+        installments: Some(1),
+    };
+    orders
+        .events(&created.id, &event, &key("simulate-paid"))
+        .await
+        .unwrap();
+    let current = orders.get(&created.id).await.unwrap();
+    assert_eq!(current.id, created.id);
+    assert_eq!(current.external_reference, draft.external_reference);
+    assert_eq!(current.status.as_deref(), Some("processed"));
+    assert_eq!(current.status_detail, event.status_detail);
+    let config = current.config.as_ref().unwrap().point.as_ref().unwrap();
+    assert_eq!(config.terminal_id.as_deref(), Some(terminal.id.as_str()));
+    let tx = point_payment(&current);
+    assert_eq!(
+        tx.id.as_ref().unwrap(),
+        point_payment(&created).id.as_ref().unwrap()
+    );
+    assert_eq!(tx.paid_amount, point_payment(&created).amount);
+    assert_eq!(tx.paid_amount.as_ref().unwrap().as_str(), "19.80");
+    assert_eq!(tx.paid_amount, current.total_paid_amount);
+    let method = tx.payment_method.as_ref().unwrap();
+    assert_eq!(method.kind, event.payment_method_type);
+    assert_eq!(method.id.as_ref().unwrap().as_str(), "visa");
+    assert_eq!(method.installments, event.installments);
+
+    let refund: order::Events = serde_json::from_value(json!({"status":"refunded"})).unwrap();
+    orders
+        .events(&current.id, &refund, &key("simulate-refund"))
+        .await
+        .unwrap();
+    let returned = orders.get(&current.id).await.unwrap();
+    assert_eq!(returned.id, current.id);
+    assert_eq!(returned.status.as_deref(), Some("refunded"));
+    assert_eq!(point_payment(&returned).id, tx.id);
+    assert_eq!(point_payment(&returned).refunded_amount, tx.paid_amount);
+
+    let requests = server.await.unwrap();
+    let [list, setup, create, simulate, get, refund, last] = requests.as_slice() else {
+        panic!("expected seven requests");
+    };
+    read(list, "/terminals/v1/list?pos_id=71");
+    check(
+        setup,
+        "PATCH",
+        "/terminals/v1/setup",
+        None,
+        Some(json!({"terminals":[{"id":"TEST__01","operating_mode":"PDV"}]})),
+    );
+    check(create, "POST", "/v1/orders", Some("new-point"), Some(body));
+    check(
+        simulate,
+        "POST",
+        "/v1/orders/ORD01/events",
+        Some("simulate-paid"),
+        Some(json!({
+            "status":"processed","status_detail":"accredited","payment_method_type":"credit_card",
+            "payment_method_id":"visa","installments":1
+        })),
+    );
+    read(get, "/v1/orders/ORD01");
+    check(
+        refund,
+        "POST",
+        "/v1/orders/ORD01/events",
+        Some("simulate-refund"),
+        Some(json!({"status":"refunded"})),
+    );
+    read(last, "/v1/orders/ORD01");
+}
+
+#[tokio::test]
+async fn point_cancel_conflict_is_reconciled_before_explicit_terminal_cancellation() {
+    let (client, listener) = common::listener();
+    let canceled =
+        r#"{"id":"ORD02","type":"point","status":"canceled","status_detail":"canceled_by_api"}"#;
+    let server = tokio::spawn(sequence::serve(
+        listener,
+        vec![
+            (409, r#"{"error":"cannot_cancel_order"}"#.into()),
+            (
+                200,
+                r#"{"id":"ORD02","type":"point","status":"at_terminal"}"#.into(),
+            ),
+            (200, canceled.into()),
+            (200, canceled.into()),
+        ],
+    ));
+    let id = "ORD02".parse().unwrap();
+    let orders = client.order();
+    let error = orders
+        .cancel(&id, &key("cancel-pending"))
+        .await
+        .unwrap_err();
+    assert!(error.is_indeterminate());
+    assert!(matches!(
+        error,
+        Error::Request {
+            kind: Failure::Conflict,
+            ..
+        }
+    ));
+    let current = orders.get(&id).await.unwrap();
+    assert_eq!(current.id, id);
+    assert_eq!(current.kind.as_deref(), Some("point"));
+    assert_eq!(current.status.as_deref(), Some("at_terminal"));
+    let receipt = orders
+        .cancel_at_terminal(&current.id, &key("cancel-terminal"))
+        .await
+        .unwrap();
+    assert_eq!(receipt.id, id);
+    assert_eq!(receipt.status.as_deref(), Some("canceled"));
+    let confirmed = orders.get(&receipt.id).await.unwrap();
+    assert_eq!(confirmed.id, id);
+    assert_eq!(confirmed.status, receipt.status);
+    assert_eq!(confirmed.status_detail.as_deref(), Some("canceled_by_api"));
+
+    let requests = server.await.unwrap();
+    let [initial, get, override_request, last] = requests.as_slice() else {
+        panic!("expected four requests")
+    };
+    check(
+        initial,
+        "POST",
+        "/v1/orders/ORD02/cancel",
+        Some("cancel-pending"),
+        None,
+    );
+    check(
+        override_request,
+        "POST",
+        "/v1/orders/ORD02/cancel",
+        Some("cancel-terminal"),
+        None,
+    );
+    assert_eq!(
+        override_request.headers["x-allow-cancelable-status"],
+        "at_terminal"
+    );
+    for req in [get, last] {
+        read(req, "/v1/orders/ORD02");
+    }
+    for req in [initial, get, last] {
+        assert!(!req.headers.contains_key("x-allow-cancelable-status"));
+    }
+}
+
+#[tokio::test]
+async fn point_print_uses_listed_terminal_and_cancels_a_still_pending_action() {
+    let (client, listener) = common::listener();
+    let api = client.terminals();
+    let server = tokio::spawn(sequence::serve(listener, vec![
+        (200, r#"{"data":{"terminals":[{"id":"TEST__02","operating_mode":"PDV"}]}}"#.into()),
+        (201, r#"{"id":"ACT1","status":"created"}"#.into()),
+        (200, r#"{"id":"ACT1","type":"print","status":"created","external_reference":"print-01","config":{"point":{"terminal_id":"TEST__02","subtype":"custom"}}}"#.into()),
+        (200, String::new()),
+    ]));
+    let page = api.list(&Default::default()).await.unwrap();
+    let terminal = single(Some(&page.data.terminals));
+    let content = "{center}{b}Synthetic ticket{/b}{br}This is an offline print fixture.{br}No payment was made.{br}{/center}";
+    let print = terminals::Print::custom(terminal.id.clone(), "print-01", content).unwrap();
+    let created = api.create_action(&print, &key("print")).await.unwrap();
+    let current = api.get_action(&created.id).await.unwrap();
+    assert_eq!(current.id, created.id);
+    assert_eq!(current.kind.as_deref(), Some("print"));
+    assert_eq!(current.external_reference.as_deref(), Some("print-01"));
+    assert_eq!(current.config.unwrap().point.terminal_id, terminal.id);
+    assert_eq!(current.status, "created");
+    api.cancel_action(&current.id, &key("cancel-print"))
+        .await
+        .unwrap();
+
+    let requests = server.await.unwrap();
+    let [list, create, get, cancel] = requests.as_slice() else {
+        panic!("expected four requests")
+    };
+    read(list, "/terminals/v1/list");
+    check(
+        create,
+        "POST",
+        "/terminals/v1/actions",
+        Some("print"),
+        Some(json!({
+            "type":"print","external_reference":"print-01",
+            "config":{"point":{"terminal_id":"TEST__02","subtype":"custom"}},"content":content
+        })),
+    );
+    read(get, "/terminals/v1/actions/ACT1");
+    check(
+        cancel,
+        "POST",
+        "/terminals/v1/actions/ACT1/cancel",
+        Some("cancel-print"),
+        None,
+    );
+}
+
+#[tokio::test]
+async fn legacy_point_receipt_and_events_match_the_cancelled_device_intent() {
+    let (client, listener) = common::listener();
+    let api = client.point();
+    let canceled = json!({"status":"CANCELED","created_on":"2026-04-12T12:34:00Z"});
+    let server = tokio::spawn(sequence::serve(listener, vec![
+        (200, r#"{"devices":[{"id":"TEST__03","store_id":"44","pos_id":17,"operating_mode":"STANDALONE"}]}"#.into()),
+        (200, r#"{"operating_mode":"PDV"}"#.into()),
+        (201, r#"{"id":"INT1","device_id":"TEST__03","amount":1980,"state":"OPEN"}"#.into()),
+        (200, r#"{"id":"INT1","device_id":"TEST__03","state":"OPEN","amount":1980,"additional_info":{"external_reference":"legacy-01"}}"#.into()),
+        (200, r#"{"id":"INT1"}"#.into()),
+        (200, r#"{"events":[{"payment_intent_id":"INT2","status":"OPEN"},{"payment_intent_id":"INT1","status":"CANCELED","created_on":"2026-04-12T12:34:00Z"}]}"#.into()),
+        (200, canceled.to_string()),
+    ]));
+    let devices = api
+        .get_devices(&point::DeviceSearch {
+            store_id: Some("44".into()),
+            pos_id: Some("17".into()),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    let device = single(devices.devices.as_deref());
+    assert_eq!(device.operating_mode.as_deref(), Some("STANDALONE"));
+    assert_eq!(device.pos_id, Some(17));
+    let id = device.id.as_ref().unwrap();
+    let mode = point::ChangeDeviceOperatingMode {
+        operating_mode: Some("PDV".into()),
+    };
+    let updated = api
+        .change_device_operating_mode(id, &mode, &key("legacy-mode"))
+        .await
+        .unwrap();
+    assert_eq!(updated.operating_mode, "PDV");
+    let intent = point::CreatePaymentIntent {
+        amount: Some(1980),
+        additional_info: Some(point::AdditionalInfo {
+            external_reference: Some("legacy-01".into()),
+            print_on_terminal: Some(false),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let created = api
+        .create_payment_intent(id, &intent, &key("legacy-create"))
+        .await
+        .unwrap();
+    assert_eq!(created.amount, intent.amount);
+    assert_eq!(created.device_id.as_deref(), Some(id.as_str()));
+    let current = api.search_payment_intent(&created.id).await.unwrap();
+    assert_eq!(current.id, created.id);
+    assert_eq!(current.device_id, created.device_id);
+    assert_eq!(current.amount, intent.amount);
+    assert_eq!(current.state.as_deref(), Some("OPEN"));
+    assert_eq!(
+        current.additional_info.unwrap().external_reference,
+        intent.additional_info.unwrap().external_reference
+    );
+    let receipt = api
+        .cancel_payment_intent(id, &current.id, &key("legacy-cancel"))
+        .await
+        .unwrap();
+    assert_eq!(receipt.id, created.id);
+    let feed = api
+        .get_payment_intent_list(&point::IntentSearch {
+            start_date: Some("2026-04-12T12:00:00Z".into()),
+            end_date: Some("2026-04-12T13:00:00Z".into()),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    let events = feed.events.unwrap();
+    let event = events
+        .iter()
+        .find(|e| e.payment_intent_id.as_deref() == Some(receipt.id.as_str()))
+        .unwrap();
+    let status = api.get_payment_intent_status(&receipt.id).await.unwrap();
+    assert_eq!(status.status.as_deref(), Some("CANCELED"));
+    assert_eq!(status.status, event.status);
+    assert_eq!(status.created_on.as_deref(), Some("2026-04-12T12:34:00Z"));
+    assert_eq!(status.created_on, event.created_on);
+
+    let requests = server.await.unwrap();
+    let [devices, change, create, current, cancel, list, status] = requests.as_slice() else {
+        panic!("expected seven requests")
+    };
+    read(
+        devices,
+        "/point/integration-api/devices?store_id=44&pos_id=17",
+    );
+    check(
+        change,
+        "PATCH",
+        "/point/integration-api/devices/TEST__03",
+        Some("legacy-mode"),
+        Some(json!({"operating_mode":"PDV"})),
+    );
+    check(
+        create,
+        "POST",
+        "/point/integration-api/devices/TEST__03/payment-intents",
+        Some("legacy-create"),
+        Some(json!({
+            "amount":1980,"additional_info":{"external_reference":"legacy-01","print_on_terminal":false}
+        })),
+    );
+    read(current, "/point/integration-api/payment-intents/INT1");
+    check(
+        cancel,
+        "DELETE",
+        "/point/integration-api/devices/TEST__03/payment-intents/INT1",
+        Some("legacy-cancel"),
+        None,
+    );
+    read(
+        list,
+        "/point/integration-api/payment-intents/events?startDate=2026-04-12T12%3A00%3A00Z&endDate=2026-04-12T13%3A00%3A00Z",
+    );
+    read(status, "/point/integration-api/payment-intents/INT1/events");
+}
+
+#[tokio::test]
+async fn partner_capture_sets_release_date_and_refunds_only_the_selected_disbursement() {
+    let (client, listener) = common::listener();
+    let partner = client
+        .with_options(Options {
+            platform_id: Some("platform-fixture".into()),
+            integrator_id: Some("integrator-fixture".into()),
+            corporation_id: Some("corporation-fixture".into()),
+            ..Default::default()
+        })
+        .unwrap();
+    let payments = partner.advanced_payment();
+    let release = "2026-05-31T18:00:00Z";
+    let schedule = r#"{"id":43,"disbursements":[
+        {"id":411,"collector_id":81,"amount":40.00,"application_fee":0.20,"money_release_date":"2026-05-31T18:00:00Z"},
+        {"id":412,"collector_id":82,"amount":60.10,"application_fee":0.30,"money_release_date":"2026-05-31T18:00:00Z"}
+    ]}"#;
+    let refund = r#"{"id":766,"advanced_payment_id":43,"disbursement_id":412,"amount":2.30,"status":"approved"}"#;
+    let server = tokio::spawn(sequence::serve(listener, vec![
+        (201, r#"{"id":43,"status":"authorized","external_reference":"split_01","capture":false}"#.into()),
+        (200, r#"{"id":43,"status":"approved","external_reference":"split_01","capture":true}"#.into()),
+        (200,schedule.into()), (201,refund.into()),
+        (200,format!(r#"[{{"id":765,"advanced_payment_id":43,"disbursement_id":411,"amount":1.00}},{refund}]"#)),
+    ]));
+    let body = r#"{
+        "application_id":"75","external_reference":"split_01","capture":false,
+        "payments":[{"payment_method_id":"visa","token":"fixture","installments":1,"transaction_amount":100.10}],
+        "disbursements":[
+            {"collector_id":81,"amount":40.00,"application_fee":0.20},
+            {"collector_id":82,"amount":60.10,"application_fee":0.30}
+        ],
+        "payer":{"type":"guest","email":"buyer@example.invalid"}
+    }"#;
+    let input: advanced_payment::Create = serde_json::from_str(body).unwrap();
+    let held = payments
+        .create(&input, &key("split-reserve"))
+        .await
+        .unwrap();
+    assert_eq!(held.status.as_deref(), Some("authorized"));
+    assert_eq!(held.external_reference, input.external_reference);
+    assert_eq!(held.capture, Some(false));
+    let paid = payments
+        .capture(&held.id, &key("split-capture"))
+        .await
+        .unwrap();
+    assert_eq!(paid.id, held.id);
+    assert_eq!(paid.external_reference, held.external_reference);
+    assert_eq!(paid.status.as_deref(), Some("approved"));
+    assert_eq!(paid.capture, Some(true));
+    let scheduled = payments
+        .update_release_date(&paid.id, release, &key("split-release"))
+        .await
+        .unwrap();
+    assert_eq!(scheduled.id, paid.id);
+    let issued = scheduled.disbursements.unwrap();
+    let expected = input.disbursements.unwrap();
+    assert_eq!(issued.len(), 2);
+    for allocation in &expected {
+        let actual = issued
+            .iter()
+            .find(|d| d.collector_id == allocation.collector_id)
+            .unwrap();
+        assert_eq!(actual.amount, allocation.amount);
+        assert_eq!(actual.application_fee, allocation.application_fee);
+        assert_eq!(actual.money_release_date.as_deref(), Some(release));
+    }
+
+    let selected = issued.iter().find(|d| d.collector_id == Some(82)).unwrap();
+    let id = selected.id.unwrap().to_string().parse().unwrap();
+    let partial = disbursement_refund::Create {
+        amount: "2.30".parse().unwrap(),
+    };
+    let receipt = partner
+        .disbursement_refund()
+        .create(&paid.id, &id, &partial, &key("split-refund"))
+        .await
+        .unwrap();
+    assert_eq!(
+        receipt.advanced_payment_id.unwrap().to_string(),
+        paid.id.as_str()
+    );
+    assert_eq!(receipt.disbursement_id, selected.id);
+    assert_eq!(receipt.amount.as_ref(), Some(&partial.amount));
+    let list = client
+        .disbursement_refund()
+        .list_all(&paid.id)
+        .await
+        .unwrap();
+    let refunds = list.refunds.unwrap();
+    let current = refunds.iter().find(|item| item.id == receipt.id).unwrap();
+    assert_eq!(current.advanced_payment_id, receipt.advanced_payment_id);
+    assert_eq!(current.disbursement_id, selected.id);
+    assert_eq!(current.amount, receipt.amount);
+    assert_eq!(current.status.as_deref(), Some("approved"));
+
+    let requests = server.await.unwrap();
+    let [create, capture, update, refund, list] = requests.as_slice() else {
+        panic!("expected five requests")
+    };
+    for (name, value) in [
+        ("x-platform-id", "platform-fixture"),
+        ("x-integrator-id", "integrator-fixture"),
+        ("x-corporation-id", "corporation-fixture"),
+    ] {
+        for request in [create, capture, update, refund] {
+            assert_eq!(request.headers[name], value);
+        }
+        assert!(!list.headers.contains_key(name));
+    }
+    check(
+        create,
+        "POST",
+        "/v1/advanced_payments",
+        Some("split-reserve"),
+        Some(serde_json::from_str(body).unwrap()),
+    );
+    check(
+        capture,
+        "PUT",
+        "/v1/advanced_payments/43",
+        Some("split-capture"),
+        Some(json!({"capture":true})),
+    );
+    check(
+        update,
+        "POST",
+        "/v1/advanced_payments/43/disburses",
+        Some("split-release"),
+        Some(json!({"money_release_date":release})),
+    );
+    check(
+        refund,
+        "POST",
+        "/v1/advanced_payments/43/disbursements/412/refunds",
+        Some("split-refund"),
+        Some(serde_json::from_str(r#"{"amount":2.30}"#).unwrap()),
+    );
+    read(list, "/v1/advanced_payments/43/refunds");
+}
+
+#[tokio::test]
+async fn pending_advanced_payment_is_located_patched_and_reconciled_after_ambiguous_cancel() {
+    let (client, listener) = common::listener();
+    let server = tokio::spawn(sequence::serve(listener, vec![
+        (200, r#"{"results":[{"id":44,"external_reference":"split_02","status":"pending","capture":false}]}"#.into()),
+        (200, r#"{"id":44,"status":"pending","capture":false,"description":"Updated"}"#.into()),
+        (503, r#"{"error":"temporarily_unavailable"}"#.into()),
+        (200, r#"{"id":44,"status":"cancelled","external_reference":"split_02","capture":false}"#.into()),
+    ]));
+    let client = client
+        .with_options(Options {
+            read_retry: Some(cobrizo::ReadRetry {
+                max_retries: 1,
+                ..Default::default()
+            }),
+            ..Default::default()
+        })
+        .unwrap();
+    let api = client.advanced_payment();
+    let query = advanced_payment::Search {
+        external_reference: Some("split_02".into()),
+        status: Some("pending".into()),
+        ..Default::default()
+    };
+    let page = api.search(&query).await.unwrap();
+    let held = single(page.results.as_deref());
+    assert_eq!(held.external_reference, query.external_reference);
+    assert_eq!(held.status, query.status);
+    assert_eq!(held.capture, Some(false));
+    let update = advanced_payment::Update {
+        description: Field::Value("Updated".into()),
+        ..Default::default()
+    };
+    let revised = api
+        .update(&held.id, &update, &key("split-description"))
+        .await
+        .unwrap();
+    assert_eq!(revised.id, held.id);
+    assert_eq!(revised.description.as_deref(), Some("Updated"));
+    assert_eq!(revised.status, held.status);
+    let error = api
+        .cancel(&revised.id, &key("split-cancel"))
+        .await
+        .unwrap_err();
+    assert!(error.is_indeterminate());
+    assert!(matches!(
+        error,
+        Error::Request {
+            kind: Failure::Server,
+            status: Some(503),
+            ..
+        }
+    ));
+    let current = api.get(&revised.id).await.unwrap();
+    assert_eq!(current.id, held.id);
+    assert_eq!(current.external_reference, held.external_reference);
+    assert_eq!(current.capture, Some(false));
+    assert_eq!(current.status.as_deref(), Some("cancelled"));
+
+    let requests = server.await.unwrap();
+    let [search, update, cancel, current] = requests.as_slice() else {
+        panic!("expected four requests")
+    };
+    read(
+        search,
+        "/v1/advanced_payments/search?external_reference=split_02&status=pending&limit=30&offset=0",
+    );
+    check(
+        update,
+        "PUT",
+        "/v1/advanced_payments/44",
+        Some("split-description"),
+        Some(json!({"description":"Updated"})),
+    );
+    check(
+        cancel,
+        "PUT",
+        "/v1/advanced_payments/44",
+        Some("split-cancel"),
+        Some(json!({"status":"cancelled"})),
+    );
+    read(current, "/v1/advanced_payments/44");
+}
+
+#[tokio::test]
+async fn oauth_pkce_exchange_and_rotation_keep_the_pooled_client_isolated() {
+    use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+    use sha2::{Digest, Sha256};
+    use std::collections::BTreeMap;
+
+    // Deterministic fixtures only. No external navigation, sign-in or token use.
+    let verifier = "EXAMPLE-offline-authorization-code-verifier_0123456789";
+    let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
+    let request = oauth::Authorization {
+        client_id: Some("76".into()),
+        state: Some("fixture&scope=extra".into()),
+        redirect_uri: Some("https://example.invalid/return".into()),
+        code_challenge: Some(challenge.clone()),
+        code_challenge_method: Some("S256".into()),
+    };
+    let url = request.url().unwrap();
+    let parsed = url::Url::parse(url.as_str()).unwrap();
+    assert_eq!(
+        parsed.origin().ascii_serialization(),
+        "https://auth.mercadopago.com"
+    );
+    assert_eq!(parsed.path(), "/authorization");
+    let fields = parsed.query_pairs().collect::<BTreeMap<_, _>>();
+    assert_eq!(fields.len(), 7);
+    assert_eq!(fields["code_challenge"], challenge);
+    assert_eq!(fields["code_challenge_method"], "S256");
+    assert_eq!(fields["response_type"], "code");
+    assert_eq!(fields["platform_id"], "mp");
+    assert_eq!(fields["state"], "fixture&scope=extra");
+    assert_eq!(fields["client_id"], "76");
+    assert_eq!(fields["redirect_uri"], "https://example.invalid/return");
+    assert!(!format!("{url:?}").contains("fixture"));
+
+    let (client, listener) = common::listener();
+    let server = tokio::spawn(sequence::serve(listener, vec![
+        (200, r#"{"access_token":"fixture-access-a","refresh_token":"fixture-rotate-a","user_id":51,"live_mode":false}"#.into()),
+        (200, r#"{"access_token":"fixture-access-b","refresh_token":"fixture-rotate-b","user_id":51,"live_mode":false}"#.into()),
+        (200, r#"{"data":{"terminals":[]}}"#.into()),
+    ]));
+    let code = oauth::Create {
+        client_id: request.client_id,
+        client_secret: Some("fixture-client".into()),
+        test_token: Some(true),
+        code: Some("fixture-code".into()),
+        redirect_uri: request.redirect_uri,
+        code_verifier: Some(verifier.into()),
+    };
+    let grants = client.oauth();
+    let first = grants.create(&code, &key("exchange")).await.unwrap();
+    assert_eq!(first.user_id, Some(51));
+    assert_eq!(first.live_mode, Some(false));
+    let renewal = oauth::Refresh {
+        client_id: code.client_id.clone(),
+        client_secret: code.client_secret.clone(),
+        refresh_token: first.refresh_token.clone(),
+        test_token: code.test_token,
+    };
+    let rotated = grants.refresh(&renewal, &key("renew")).await.unwrap();
+    assert_eq!(rotated.user_id, first.user_id);
+    assert_eq!(rotated.live_mode, Some(false));
+    assert_eq!(rotated.refresh_token.as_deref(), Some("fixture-rotate-b"));
+    assert_ne!(rotated.access_token, first.access_token);
+    let debug = format!("{code:?} {first:?} {renewal:?} {rotated:?}");
+    assert!(!debug.contains("fixture"));
+    assert!(!debug.contains(verifier));
+    client.terminals().list(&Default::default()).await.unwrap();
+
+    let requests = server.await.unwrap();
+    let [exchange, refresh, ordinary] = requests.as_slice() else {
+        panic!("expected three requests")
+    };
+    check(
+        exchange,
+        "POST",
+        "/oauth/token",
+        Some("exchange"),
+        Some(json!({
+            "client_id":"76","client_secret":"fixture-client","grant_type":"authorization_code",
+            "code":"fixture-code","redirect_uri":"https://example.invalid/return",
+            "code_verifier":verifier,"test_token":true
+        })),
+    );
+    check(
+        refresh,
+        "POST",
+        "/oauth/token",
+        Some("renew"),
+        Some(json!({
+            "client_id":"76","client_secret":"fixture-client","grant_type":"refresh_token",
+            "refresh_token":"fixture-rotate-a","test_token":true
+        })),
+    );
+    read(ordinary, "/terminals/v1/list");
+}
+
+#[tokio::test]
+async fn aggregate_refunds_distinguish_explicit_amounts_from_full_balance() {
+    let (client, listener) = common::listener();
+    let api = client.disbursement_refund();
+    let partial = r#"{"id":100,"advanced_payment_id":60,"amount":4.70,"status":"approved"}"#;
+    let full = r#"{"id":101,"advanced_payment_id":61,"amount":70.00,"status":"approved"}"#;
+    let server = tokio::spawn(sequence::serve(
+        listener,
+        vec![
+            (201, partial.into()),
+            (200, format!(r#"{{"refunds":[{partial}]}}"#)),
+            (201, full.into()),
+            (200, format!(r#"{{"refunds":[{full}]}}"#)),
+        ],
+    ));
+    let first = "60".parse().unwrap();
+    let zero = disbursement_refund::CreateAll {
+        amount: "0.00".parse().unwrap(),
+    };
+    assert!(matches!(
+        api.create_all(&first, &zero, &key("reject-zero")).await,
+        Err(Error::InvalidInput(_))
+    ));
+    let amount = disbursement_refund::CreateAll {
+        amount: "4.70".parse().unwrap(),
+    };
+    let receipt = api
+        .create_all(&first, &amount, &key("partial-all"))
+        .await
+        .unwrap();
+    assert_eq!(receipt.amount.as_ref(), Some(&amount.amount));
+    let list = api.list_all(&first).await.unwrap();
+    let entry = single(list.refunds.as_deref());
+    assert_eq!(entry.id, receipt.id);
+    assert_eq!(entry.advanced_payment_id, Some(60));
+    assert_eq!(entry.amount, receipt.amount);
+
+    let second = "61".parse().unwrap();
+    let receipt = api.total_all(&second, &key("total-all")).await.unwrap();
+    let list = api.list_all(&second).await.unwrap();
+    let entry = single(list.refunds.as_deref());
+    assert_eq!(entry.id, receipt.id);
+    assert_eq!(entry.advanced_payment_id, Some(61));
+    assert_eq!(entry.amount, receipt.amount);
+    assert_eq!(entry.amount.as_ref().unwrap().as_str(), "70.00");
+
+    let requests = server.await.unwrap();
+    let [partial, first, full, second] = requests.as_slice() else {
+        panic!("expected four requests")
+    };
+    check(
+        partial,
+        "POST",
+        "/v1/advanced_payments/60/refunds",
+        Some("partial-all"),
+        Some(serde_json::from_str(r#"{"amount":4.70}"#).unwrap()),
+    );
+    read(first, "/v1/advanced_payments/60/refunds");
+    check(
+        full,
+        "POST",
+        "/v1/advanced_payments/61/refunds",
+        Some("total-all"),
+        Some(json!({})),
+    );
+    read(second, "/v1/advanced_payments/61/refunds");
+}

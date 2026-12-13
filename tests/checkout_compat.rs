@@ -1,0 +1,342 @@
+//! Synthetic variants of the documented Checkout Pro response fields.
+//! Keep requests strict even when a nested type is shared with a response.
+mod common;
+
+use cobrizo::{Error, Failure, merchant_order, payment, preference};
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
+
+fn read(request: common::Request, path: &str) {
+    assert_eq!(request.method, "GET");
+    assert_eq!(request.target, path);
+    assert_eq!(request.headers["authorization"], "Bearer fixture");
+    assert!(!request.headers.contains_key("x-idempotency-key"));
+    assert!(request.body.is_empty());
+}
+
+#[tokio::test]
+async fn preference_receipts_accept_empty_placeholders_without_changing_the_post() {
+    let request =
+        r#"{"items":[{"title":"Demo","quantity":2,"unit_price":24.50,"currency_id":"ARS"}]}"#;
+    let body = serde_json::from_str::<preference::Create>(request).unwrap();
+    let response = r#"{
+        "id":"pref-1","client_id":"0024","collector_id":7,
+        "items":[{"id":"","title":"Demo","quantity":2,"unit_price":"24.50","currency_id":"ARS"}],
+        "payer":{"phone":{"number":0},"address":{"street_number":""}},
+        "payment_methods":{
+            "excluded_payment_methods":[{"id":""},{"id":"visa"}],
+            "excluded_payment_types":[{"id":""}],
+            "installments":"","default_installments":""
+        },
+        "shipments":{"receiver_address":{"street_number":0}},
+        "sandbox_init_point":"https://example.invalid/checkout"
+    }"#;
+    let (client, rx) = common::mock(201, response);
+    let pref = client
+        .preference()
+        .create(&body, &"intent".parse().unwrap())
+        .await
+        .unwrap();
+    assert_eq!(pref.id.as_str(), "pref-1");
+    assert_eq!(pref.client_id.as_deref(), Some("0024"));
+    let items = pref.items.unwrap();
+    assert!(items[0].id.is_none());
+    assert_eq!(items[0].unit_price.as_ref().unwrap().as_str(), "24.50");
+    let payer = pref.payer.unwrap();
+    assert_eq!(payer.phone.unwrap().number.as_deref(), Some("0"));
+    assert_eq!(payer.address.unwrap().street_number.as_deref(), Some(""));
+    let methods = pref.payment_methods.unwrap();
+    let excluded = methods.excluded_payment_methods.unwrap();
+    assert!(excluded[0].id.is_none());
+    assert_eq!(excluded[1].id.as_ref().unwrap().as_str(), "visa");
+    assert!(methods.excluded_payment_types.unwrap()[0].id.is_none());
+    assert!(methods.installments.is_none() && methods.default_installments.is_none());
+    let address = pref.shipments.unwrap().receiver_address.unwrap();
+    assert_eq!(address.street_number.as_deref(), Some("0"));
+    assert_eq!(
+        pref.sandbox_init_point.as_deref(),
+        Some("https://example.invalid/checkout")
+    );
+    let sent = rx.await.unwrap();
+    assert_eq!(sent.method, "POST");
+    assert_eq!(sent.target, "/checkout/preferences");
+    assert_eq!(sent.headers["x-idempotency-key"], "intent");
+    assert_eq!(
+        serde_json::from_str::<Value>(&sent.body).unwrap(),
+        serde_json::from_str::<Value>(request).unwrap()
+    );
+}
+
+#[tokio::test]
+async fn preference_lookup_and_search_preserve_exact_identifiers_and_amounts() {
+    let (client, rx) = common::mock(
+        200,
+        r#"{
+        "id":"pref-1","client_id":9007199254740993,
+        "items":[{"id":123,"type":"digital","unit_price":9007199254740993.20}],
+        "payer":{"phone":{"number":"00123"},"address":{"street_number":41}},
+        "payment_methods":{"installments":1,"default_installments":null},
+        "shipments":{"cost":0.00,"receiver_address":{"street_number":"3B"}}
+    }"#,
+    );
+    let pref = client
+        .preference()
+        .get(&"pref-1".parse().unwrap())
+        .await
+        .unwrap();
+    assert_eq!(pref.client_id.as_deref(), Some("9007199254740993"));
+    let item = pref.items.unwrap().pop().unwrap();
+    assert_eq!(item.id.unwrap().as_str(), "123");
+    assert_eq!(item.kind.as_deref(), Some("digital"));
+    assert_eq!(item.unit_price.unwrap().as_str(), "9007199254740993.20");
+    let payer = pref.payer.unwrap();
+    assert_eq!(payer.phone.unwrap().number.as_deref(), Some("00123"));
+    assert_eq!(payer.address.unwrap().street_number.as_deref(), Some("41"));
+    let methods = pref.payment_methods.unwrap();
+    assert_eq!(methods.installments, Some(1));
+    assert_eq!(methods.default_installments, None);
+    let shipment = pref.shipments.unwrap();
+    assert_eq!(shipment.cost.unwrap().as_str(), "0.00");
+    assert_eq!(
+        shipment.receiver_address.unwrap().street_number.as_deref(),
+        Some("3B")
+    );
+    read(rx.await.unwrap(), "/checkout/preferences/pref-1");
+
+    let (client, rx) = common::mock(
+        200,
+        r#"{
+        "elements":[{"id":"pref-1","concept_id":"","processing_modes":"","live_mode":false},
+                    {"id":"pref-2","concept_id":0,"processing_modes":["aggregator"]}],
+        "next_offset":2,"total":2
+    }"#,
+    );
+    let page = client
+        .preference()
+        .search(&preference::Search::default())
+        .await
+        .unwrap();
+    let rows = page.elements.unwrap();
+    assert_eq!(rows[0].id.as_ref(), Some(&pref.id));
+    assert_eq!(rows[0].live_mode, Some(false));
+    assert!(rows[0].concept_id.is_none() && rows[0].processing_modes.is_none());
+    assert_eq!(rows[1].concept_id, Some(0));
+    assert_eq!(rows[1].processing_modes.as_ref().unwrap(), &["aggregator"]);
+    read(
+        rx.await.unwrap(),
+        "/checkout/preferences/search?limit=30&offset=0",
+    );
+}
+
+#[tokio::test]
+async fn payment_lookup_and_search_accept_only_documented_empty_optional_ids() {
+    let payload = r#"{"id":37,"sponsor_id":"","differential_pricing_id":"",
+        "collector_id":7,"currency_id":"ARS","transaction_amount":"24.50",
+        "transaction_amount_refunded":0,"live_mode":false,"status":"approved"}"#;
+    let (client, rx) = common::mock(200, payload);
+    let result = client.payment().get(&"37".parse().unwrap()).await.unwrap();
+    assert_eq!(result.id.as_str(), "37");
+    assert!(result.sponsor_id.is_none() && result.differential_pricing_id.is_none());
+    assert_eq!(
+        result.transaction_amount.as_ref().unwrap().as_str(),
+        "24.50"
+    );
+    assert_eq!(result.collector_id, Some(7));
+    read(rx.await.unwrap(), "/v1/payments/37");
+
+    let (client, rx) = common::mock(200, &format!(r#"{{"results":[{payload}]}}"#));
+    let page = client
+        .payment()
+        .search(&payment::Search::default())
+        .await
+        .unwrap();
+    let entry = page.results.unwrap().pop().unwrap();
+    assert_eq!(entry.id.as_ref(), Some(&result.id));
+    assert_eq!(entry.transaction_amount, result.transaction_amount);
+    assert!(entry.sponsor_id.is_none() && entry.differential_pricing_id.is_none());
+    read(rx.await.unwrap(), "/v1/payments/search?limit=30&offset=0");
+
+    let full: payment::PaymentResponse = serde_json::from_str(
+        r#"{"id":38,"sponsor_id":18,"differential_pricing_id":9007199254740993}"#,
+    )
+    .unwrap();
+    assert_eq!(full.sponsor_id, Some(18));
+    assert_eq!(
+        full.differential_pricing_id.unwrap().as_str(),
+        "9007199254740993"
+    );
+}
+
+#[tokio::test]
+async fn merchant_order_reports_cancellation_and_supports_dated_searches() {
+    let payload = r#"{"id":42,"canceled":true,"preference_id":"pref-1",
+        "shipments":[{"shipment_type":"shipping","substatus":"pending","service_id":23,
+        "receiver_address":{"city":{"id":"","name":"City"},"phone":1234,"zip_code":5000,
+        "street_number":0,"latitude":-31.410,"longitude":0}}]}"#;
+    let (client, rx) = common::mock(200, payload);
+    let current = client
+        .merchant_order()
+        .get(&"42".parse().unwrap())
+        .await
+        .unwrap();
+    assert_eq!(current.cancelled, Some(true));
+    let shipment = current.shipments.unwrap().pop().unwrap();
+    assert_eq!(shipment.shipping_type.as_deref(), Some("shipping"));
+    assert_eq!(shipment.shipping_substatus.as_deref(), Some("pending"));
+    assert_eq!(shipment.service_id.as_deref(), Some("23"));
+    let address = shipment.receiver_address.unwrap();
+    assert!(address.city.unwrap().id.is_none());
+    assert_eq!(address.phone.as_deref(), Some("1234"));
+    assert_eq!(address.zip_code.as_deref(), Some("5000"));
+    assert_eq!(address.street_number.as_deref(), Some("0"));
+    assert_eq!(address.latitude.as_deref(), Some("-31.410"));
+    assert_eq!(address.longitude.as_deref(), Some("0"));
+    read(rx.await.unwrap(), "/merchant_orders/42");
+
+    let (client, rx) = common::mock(200, &format!(r#"{{"elements":[{payload}]}}"#));
+    let criteria: merchant_order::Search = serde_json::from_value(json!({
+        "last_udpated_from":"2026-01-01","last_updated_to":"2026-01-02"
+    }))
+    .unwrap();
+    assert_eq!(criteria.last_udpated_from.as_deref(), Some("2026-01-01"));
+    assert_eq!(criteria.last_udpated_to.as_deref(), Some("2026-01-02"));
+    let page = client.merchant_order().search(&criteria).await.unwrap();
+    assert_eq!(page.elements.unwrap()[0].cancelled, Some(true));
+    read(
+        rx.await.unwrap(),
+        concat!(
+            "/merchant_orders/search?last_updated_from=2026-01-01",
+            "&last_updated_to=2026-01-02&limit=30&offset=0"
+        ),
+    );
+    let legacy = json!({"id":"42","cancelled":false,"shipments":[{"shipping_type":"shipping",
+        "shipping_substatus":"pending","service_id":"07","receiver_address":{"latitude":"-31.410"}}]});
+    let order: merchant_order::MerchantOrderResponse =
+        serde_json::from_value(legacy.clone()).unwrap();
+    assert_eq!(serde_json::to_value(order).unwrap(), legacy);
+}
+
+#[track_caller]
+fn rejects<T: DeserializeOwned>(raw: &str) {
+    assert!(serde_json::from_str::<T>(raw).is_err(), "accepted {raw}");
+}
+
+#[test]
+fn response_placeholders_are_not_write_inputs() {
+    for raw in [
+        r#"{"items":[{"id":""}]}"#,
+        r#"{"payer":{"phone":{"number":0}}}"#,
+        r#"{"payer":{"address":{"street_number":5}}}"#,
+        r#"{"payment_methods":{"excluded_payment_methods":[{"id":""}]}}"#,
+        r#"{"payment_methods":{"excluded_payment_types":[{"id":""}]}}"#,
+        r#"{"payment_methods":{"installments":""}}"#,
+        r#"{"payment_methods":{"default_installments":""}}"#,
+        r#"{"shipments":{"receiver_address":{"street_number":4}}}"#,
+        r#"{"processing_modes":""}"#,
+    ] {
+        rejects::<preference::Create>(raw);
+        rejects::<preference::Update>(raw);
+    }
+    for raw in [r#"{"sponsor_id":""}"#, r#"{"differential_pricing_id":""}"#] {
+        rejects::<payment::Create>(raw);
+        rejects::<payment::Update>(raw);
+    }
+    rejects::<merchant_order::Update>(r#"{"shipments":[{"service_id":12}]}"#);
+}
+
+#[test]
+fn malformed_fields_never_turn_into_missing_values_or_valid_amounts() {
+    for raw in [r#"{"id":""}"#, r#"{"id":null}"#, r#"{"id":1.5}"#, "{}"] {
+        rejects::<preference::PreferenceResponse>(raw);
+        rejects::<payment::PaymentResponse>(raw);
+        rejects::<merchant_order::MerchantOrderResponse>(raw);
+    }
+    for raw in [
+        r#"{"id":1,"client_id":1.25}"#,
+        r#"{"id":1,"client_id":-1}"#,
+        r#"{"id":1,"client_id":{"$serde_json::private::Number":"7"}}"#,
+        r#"{"id":1,"items":[{"id":" "}]}"#,
+        r#"{"id":1,"items":[{"id":"","id":"replacement"}]}"#,
+        r#"{"id":1,"items":[{"unit_price":""}]}"#,
+        r#"{"id":1,"items":[{"unit_price":{"$serde_json::private::Number":"7"}}]}"#,
+        r#"{"id":1,"items":[[]]}"#,
+        r#"{"id":1,"payer":{"phone":{"number":true}}}"#,
+        r#"{"id":1,"payment_methods":{"installments":"invalid"}}"#,
+        r#"{"id":1,"payment_methods":{"excluded_payment_types":[{"id":false}]}}"#,
+        r#"{"id":1,"shipments":{"cost":-1}}"#,
+    ] {
+        rejects::<preference::PreferenceResponse>(raw);
+    }
+    rejects::<preference::Elements>(r#"{"processing_modes":"bad"}"#);
+    rejects::<preference::Elements>(r#"{"concept_id":" "}"#);
+    for raw in [
+        r#"{"id":1,"sponsor_id":false}"#,
+        r#"{"id":1,"differential_pricing_id":" "}"#,
+        r#"{"id":1,"transaction_amount":""}"#,
+    ] {
+        rejects::<payment::PaymentResponse>(raw);
+        rejects::<payment::PaymentSearchResult>(raw);
+    }
+    rejects::<merchant_order::MerchantOrderResponse>(
+        r#"{"id":1,"cancelled":false,"canceled":true}"#,
+    );
+    rejects::<merchant_order::MerchantOrderShipment>(r#"{"service_id":[]}"#);
+    rejects::<merchant_order::MerchantOrderReceiverAddress>(r#"{"longitude":{}}"#);
+    rejects::<merchant_order::MerchantOrderReceiverAddressCity>(r#"{"id":false}"#);
+}
+
+#[tokio::test]
+async fn malformed_creation_receipt_still_requires_reconciliation() {
+    let (client, rx) = common::mock(
+        201,
+        r#"{"id":"pref-1","items":[{"id":"","unit_price":"bad"}]}"#,
+    );
+    let error = client
+        .preference()
+        .create(&preference::Create::default(), &"intent".parse().unwrap())
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        error,
+        Error::Request {
+            kind: Failure::Decode,
+            indeterminate: true,
+            status: Some(201),
+            ..
+        }
+    ));
+    assert_eq!(rx.await.unwrap().method, "POST");
+}
+
+#[tokio::test]
+async fn preference_update_with_an_object_instead_of_a_total_is_indeterminate() {
+    // The published PUT example uses {} even for a monetary field. Do not
+    // discard a supplied total or silently treat it as zero.
+    let (client, rx) = common::mock(200, r#"{"id":"pref-1","total_amount":{}}"#);
+    let update = preference::Update {
+        external_reference: cobrizo::Field::Value("demo-1".into()),
+        ..Default::default()
+    };
+    let error = client
+        .preference()
+        .update(
+            &"pref-1".parse().unwrap(),
+            &update,
+            &"update-intent".parse().unwrap(),
+        )
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        error,
+        Error::Request {
+            kind: Failure::Decode,
+            indeterminate: true,
+            status: Some(200),
+            ..
+        }
+    ));
+    let sent = rx.await.unwrap();
+    assert_eq!(sent.method, "PUT");
+    assert_eq!(sent.target, "/checkout/preferences/pref-1");
+    assert_eq!(sent.body, r#"{"external_reference":"demo-1"}"#);
+}

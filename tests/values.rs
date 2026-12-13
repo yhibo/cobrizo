@@ -73,3 +73,27 @@ fn numeric_objects_and_fractional_identifiers_are_not_scalars() {
         assert!(from_str::<Id>(invalid).is_err());
     }
 }
+
+#[test]
+fn minor_units_are_exact_and_never_round_or_wrap() {
+    for (text, scale, expected) in [
+        ("1", 0, Some(1)),
+        ("1", 2, Some(100)),
+        ("1.0", 2, Some(100)),
+        ("1.00", 2, Some(100)),
+        ("1.000", 2, None),
+        ("1.001", 2, None),
+        ("1.001", 3, Some(1_001)),
+        ("0.01", 0, None),
+        ("9007199254740993.01", 2, Some(900_719_925_474_099_301)),
+        ("184467440737095516.15", 2, Some(u64::MAX)),
+        ("184467440737095516.16", 2, None),
+        ("18446744073709551616", 0, None),
+        ("0", u8::MAX, Some(0)),
+        ("1", u8::MAX, None),
+    ] {
+        let amount: Amount = text.parse().unwrap();
+        assert_eq!(amount.to_minor_units(scale), expected);
+        assert_eq!(NumberAmount::from(amount).to_minor_units(scale), expected);
+    }
+}

@@ -56,6 +56,7 @@ pub mod qr;
 
 mod models;
 mod pagination;
+mod response_fields;
 
 /// The Orders and Payments APIs have used both warranty representations.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
