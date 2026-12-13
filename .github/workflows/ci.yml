@@ -27,6 +27,9 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - name: Check documentation links and bilingual examples
+        if: matrix.os == 'ubuntu-24.04' && matrix.rust == 'stable'
+        run: python3 .github/scripts/check_docs.py
       - name: Install Rust
         run: |
           rustup toolchain install "${{ matrix.rust }}" --profile minimal --component clippy,rustfmt

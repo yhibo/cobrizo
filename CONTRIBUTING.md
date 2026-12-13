@@ -9,3 +9,5 @@ Check the [distribution status](docs/licenses.md) before sharing code. Use Engli
 5. Review the patch, all fixtures, file metadata and authorship for private data and licensing. Do not commit network captures, credentials, environment files, tool caches or upstream clones. Use the [security policy](SECURITY.md) for sensitive findings.
 
 CI uses read-only repository access. It runs loopback examples, ordinary tests and formatting, lint, documentation and release checks. It must never use account secrets or run ignored tests.
+
+When you add an example, link it from both READMEs. For documentation changes, run `python3 .github/scripts/check_docs.py` with Python 3.11+ from the checkout. This offline check compares code blocks, validates local paths and checks that the [plain-text index](llms.txt) points to this repository. Review heading anchors and external sources separately.

@@ -1,0 +1,27 @@
+# Cobrizo · Mercado Pago SDK for Rust
+
+> Cobrizo is an independent, unofficial async Rust server SDK. The crate is a source preview available from Git. Offline examples use synthetic data. Argentine QR tests cover a limited set of provider operations.
+
+## Get started
+
+- [English README](https://github.com/yhibo/cobrizo/blob/main/README.md): Cargo installation, a pinned revision and runnable examples.
+- [Español](https://github.com/yhibo/cobrizo/blob/main/README.es.md): instalación y ejemplos para integrar Mercado Pago con Rust.
+- [Português](https://github.com/yhibo/cobrizo/blob/main/docs/pt-BR.md): primeiros passos e limites da verificação por país.
+- [Rust integration FAQ](https://github.com/yhibo/cobrizo/blob/main/docs/faq.md): selecting Checkout Pro, Checkout API, Payments or QR.
+- [Preguntas frecuentes](https://github.com/yhibo/cobrizo/blob/main/docs/faq.es.md): elección de producto, cobros y devoluciones.
+
+## Implementation
+
+- [API map](https://github.com/yhibo/cobrizo/blob/main/docs/coverage.md): Rust modules, methods, routes and matching contract tests.
+- [Checkout Pro](https://github.com/yhibo/cobrizo/blob/main/docs/checkout-pro.md): create and retrieve an ARS preference.
+- [Argentine QR](https://github.com/yhibo/cobrizo/blob/main/docs/qr.md): registers, orders, recovery and partial refunds.
+- [Webhooks](https://github.com/yhibo/cobrizo/blob/main/docs/notifications.md): signature coverage and resource reconciliation.
+- [Migration](https://github.com/yhibo/cobrizo/blob/main/docs/migration.md): moving from other Rust, Go and Node.js clients.
+
+## Evidence and boundaries
+
+- [Product and country matrix](https://github.com/yhibo/cobrizo/blob/main/docs/compatibility.md): documented differences across markets.
+- [External observations](https://github.com/yhibo/cobrizo/blob/main/docs/argentina-tests.md): what was tested with a test seller and what remains open.
+- [Verification](https://github.com/yhibo/cobrizo/blob/main/docs/verification.md): offline reproduction and version-specific results.
+- [Security](https://github.com/yhibo/cobrizo/blob/main/SECURITY.md): credentials and reporting.
+- [Distribution](https://github.com/yhibo/cobrizo/blob/main/docs/licenses.md): third-party notices and status of original work.

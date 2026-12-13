@@ -1,28 +1,37 @@
-<div align="center">
+**English** · [Español](README.es.md) · [Português](docs/pt-BR.md) &nbsp; | &nbsp; [API](docs/coverage.md) · [Examples](#examples) · [FAQ](docs/faq.md)
 
-**English** · [Español](README.es.md) &nbsp; | &nbsp; [QR](docs/qr.md) &nbsp; [API](docs/coverage.md) &nbsp; [Verification](docs/verification.md) &nbsp; [Security](SECURITY.md)
+<img src="docs/assets/cobrizo.png" width="100%" alt="">
 
-</div>
+# Cobrizo · Mercado Pago SDK for Rust
 
-<h1 align="center">
-  <img src="docs/assets/cobrizo.png" width="100%" alt="Cobrizo">
-</h1>
+**Cobrizo is an unofficial async Rust SDK for the Mercado Pago server APIs.** Create Checkout Pro preferences and Argentine QR orders, handle payments and refunds, and verify webhook signatures. The client uses Tokio, reuses connections and preserves decimal amounts without floating-point conversions.
 
-**Cobrizo is an unofficial async Rust SDK for the Mercado Pago server APIs.** Create QR orders, check payments and reconcile refunds with exact decimal amounts and a pooled HTTP client.
+**Preview 0.1.0** · [Install from Git](#install-with-cargo) · [Supported products and countries](docs/compatibility.md) · [Test results](docs/verification.md) · [Security](SECURITY.md)
 
-**0.1.0 · Preview.** The [API map](docs/coverage.md) follows the **[Go SDK 1.17.0](docs/go.md)** across 19 resources and 81 methods. It also tracks the [Node.js 3.7.0 client](docs/node-coverage.md). [Argentine sandbox checks](docs/argentina-tests.md) confirmed creation and cancellation in all three QR modes. Replaying one dynamic request with the same key preserved both the order ID and the payment ID. Buyer payments and refunds remain unverified.
+## Quick start
 
-## Run a QR order locally
-
-Use **Rust 1.90+**, Cargo, a C toolchain and CMake. The HTTPS client uses rustls with AWS-LC. From the SDK checkout, run the [QR example](examples/qr.rs) without credentials.
+Run your first Mercado Pago QR order on a local HTTP simulator. You need **Rust 1.90+**, Cargo, a C toolchain and CMake. No account or token is required.
 
 ```sh
+git clone https://github.com/yhibo/cobrizo.git
+cd cobrizo
 cargo run --locked --example qr
 ```
 
-The example starts a local HTTP simulator, creates a hybrid order for two items at ARS 24.99 each and retrieves the order to check its payment status.
+Expected output is `Local QR order is still awaiting payment.` The [example](examples/qr.rs) creates a hybrid order for two units at ARS 24.99 each and reads it back. The simulator never moves money. See the [QR integration checklist](docs/pos-integration.md) for the IDs and amounts to save before sending an order.
 
-A successful run prints `Local QR order is still awaiting payment.` The simulator returns `created` and never moves money. See the [integration checklist](docs/pos-integration.md) for the IDs and amounts to save before an order leaves your system.
+## Examples
+
+From the checkout, run any of these examples with `cargo run --locked --example NAME`. Each runs on loopback or in memory.
+
+| Name | What you can verify |
+|---|---|
+| [`checkout_pro`](examples/checkout_pro.rs) | [Create and retrieve a Checkout Pro preference](docs/checkout-pro.md) with an exact numeric price. |
+| [`payment`](examples/payment.rs) | Serialize a Payments API request and a partial refund. |
+| [`webhook`](examples/webhook.rs) | [Verify a v1 webhook](docs/notifications.md) and reject a changed resource ID. |
+| [`qr`](examples/qr.rs) | Create an Argentine QR order and read its payment status. |
+| [`qr_recovery`](examples/qr_recovery.rs) | Recover a lost response by reference and order ID. |
+| [`qr_refund`](examples/qr_refund.rs) | Reconcile two partial refunds of the same amount. |
 
 ### Recover a lost reply and verify a refund
 
@@ -36,13 +45,21 @@ cargo run --locked --example qr_refund
 
 Both examples use a local simulator and keep state in memory. See [recovery and limits](docs/qr.md#recovery-and-limits) before adapting them.
 
-## Use the SDK in a Rust application
+## Install with Cargo
 
-The crate is unpublished. With your application next to this checkout, add the following dependencies to its `Cargo.toml`.
+Cobrizo is not published on crates.io. To use a pinned Git revision, add this block to your application's `Cargo.toml`.
 
 ```toml
 [dependencies.cobrizo]
-path = "../mercadopago-rs"
+git = "https://github.com/yhibo/cobrizo"
+rev = "3471641f4bd6ffba765ced688f38215274b870d4"
+```
+
+To use a local checkout next to your application, use the following block **instead**. It includes Tokio for the simulator. If you chose Git, add only the Tokio section to run the async example.
+
+```toml
+[dependencies.cobrizo]
+path = "../cobrizo"
 
 [dependencies.tokio]
 version = "1"
@@ -83,30 +100,36 @@ fn main() -> Result<(), E> {
 }
 ```
 
-For the full request cycle, copy [`examples/qr.rs`](examples/qr.rs) into `src/main.rs` and run `cargo run`. Use `Client::loopback` for a local simulator. **A client built with `Client::new` sends requests to the shared API.** Verify the test environment, application and seller independently before supplying a credential. A token prefix alone cannot establish the environment.
+For the full QR request cycle, copy [`examples/qr.rs`](examples/qr.rs) into `src/main.rs` and run `cargo run`. Use `Client::loopback` for a local simulator. **A client built with `Client::new` sends requests to the shared API.** Verify the test environment, application and seller independently before supplying a credential. A token prefix alone cannot establish the environment.
 
-## Choose an API
+## Which Mercado Pago API should I use?
 
 | Task | Start here |
 |---|---|
 | Create Argentine QR orders and manage stores and registers | [Static, dynamic and hybrid QR](docs/qr.md) |
-| Create payments, issue refunds and manage checkout preferences | [Payment example](examples/payment.rs) and [operation matrix](docs/coverage.md) |
+| Create an online order with Checkout API | [Orders](docs/coverage.md#order) with `client.order()` and `Amount` |
+| Create a Checkout Pro preference | [Preferences guide](docs/checkout-pro.md) |
+| Use the Payments API and issue refunds | [Payment example](examples/payment.rs) and [operations](docs/coverage.md#payment) |
 | Work with customers, cards, subscriptions, OAuth or Point | [API map](docs/coverage.md) and [country support](docs/compatibility.md) |
 | Manage Point terminals or look up installment options | [Additional operations and availability limits](docs/extensions.md) |
 | Verify v1 webhook signatures and reconcile a delivery | [Notifications](docs/notifications.md) |
-| Migrate from Go or Node.js | [Migration guide](docs/migration.md) and [porting decisions](PORTING.md) |
+| Migrate from another Rust SDK, Go or Node.js | [Migration guide](docs/migration.md) and [porting decisions](PORTING.md) |
 
 Use `Amount` for decimal strings on Orders and `NumberAmount` for numeric fields on Payments. Run `cargo run --locked --example payment` to check the exact JSON amounts for a payment and a partial refund in memory.
 
 Check local currency and product rules before constructing a request. Point event simulation applies only to Point test orders.
 
-## Recover from an uncertain write
+## Recover from an uncertain QR order request
 
 1. Persist the request and its idempotency key **before sending**. Use a distinct key for each new operation that accepts one.
 2. If a timeout, cancellation or lost response leaves the result uncertain, retrieve the order with the original seller's client. If creation returned no ID, search by external reference and date, then reconcile the matches. The SDK never automatically retries a write. If a retry is appropriate, reuse the original key and payload.
 3. Before fulfilling a sale, match the seller, reference, currency, amount, payment and refund state. A scan or notification alone cannot confirm payment. Reject missing or invalid signatures on signed routes and reconcile pending orders independently.
 
 Keep tokens, signatures, personal data and QR payloads out of logs. See [troubleshooting](docs/troubleshooting.md) and the [security policy](SECURITY.md).
+
+## What has been tested with Mercado Pago?
+
+The [API map](docs/coverage.md) covers 81 methods across 19 resources from the [Go SDK 1.17.0](docs/go.md) and separately tracks the [Node.js 3.7.0 client](docs/node-coverage.md). [Argentine test seller checks](docs/argentina-tests.md) confirmed creation, retrieval and cancellation of static, dynamic and hybrid QR orders. Mobile buyer payments, notification delivery, signature availability and provider refunds remain unverified.
 
 ## Verify and contribute
 
@@ -115,6 +138,6 @@ cargo test --locked
 cargo doc --locked --no-deps
 ```
 
-Open `target/doc/cobrizo/index.html` to browse the API. The default tests need no account. See the [verification record](docs/verification.md), [CI configuration](.github/workflows/ci.yml) and [contribution guide](CONTRIBUTING.md) for the full checks.
+Open `target/doc/cobrizo/index.html` to browse the API. The default tests need no account. The [plain-text documentation index](llms.txt) links directly to the guides, source evidence and limits. See the [verification record](docs/verification.md), [CI configuration](.github/workflows/ci.yml) and [contribution guide](CONTRIBUTING.md) for the full checks.
 
 Cobrizo is an independent community project with no affiliation with or endorsement by Mercado Pago. Publishing to crates.io is disabled. No redistribution license has been granted for the original work. Review [licenses and notices](docs/licenses.md) before distribution.

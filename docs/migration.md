@@ -1,6 +1,19 @@
-# Migrate from the Go or Node.js SDK
+# Migrate to Cobrizo from a Rust, Go or Node.js Mercado Pago SDK
 
-Start with [the local order](../examples/qr.rs) and [the in-memory payment](../examples/payment.rs). They need no provider access. The crate is an unpublished path dependency called `cobrizo`. See the [application setup](../README.md) and [complete operation index](coverage.md).
+Start with [the local order](../examples/qr.rs) and [the in-memory payment](../examples/payment.rs). They need no provider access. Use the `cobrizo` crate from Git or a local path. See the [application setup](../README.md) and [complete operation index](coverage.md).
+
+## Moving from mercadopago-sdk-rust
+
+The [mercadopago-sdk-rust 0.1.1 documentation](https://docs.rs/mercadopago-sdk-rust/0.1.1/mercadopago_sdk_rust/) describes a separate Rust crate. Cobrizo has its own types and request lifecycle. Keep both clients isolated while comparing synthetic fixtures. Never send duplicate requests to a provider during a migration.
+
+| Existing application | Cobrizo |
+|---|---|
+| `mercadopago_sdk_rust` import | Use the [pinned Git revision](../README.md#install-with-cargo) and import `cobrizo`. |
+| `MercadoPagoSDKBuilder` | Build one [`Client`](../src/client.rs) per seller. Start with `Client::loopback` for HTTP tests. |
+| `CheckoutProPreferences` and `create_preferences_checkout_pro` | Build `preference::Create` with `preference::Items`, then use `client.preference().create(&request, &key)`. [Run the preference example](checkout-pro.md). |
+| Payment DTOs | Map fields explicitly to [`payment::Create`](../src/payment/models.rs). Inspect the JSON types with the [amount example](../examples/payment.rs). |
+
+## Moving from Go or Node.js
 
 | Source habit | Cobrizo equivalent |
 |---|---|
@@ -37,4 +50,13 @@ cargo test --locked --test go --test go_models --test wire --test safety --test 
 
 Before switching a consumer, compare saved synthetic request fixtures, including exact types, product eligibility and keys. Keep pending intents under a single writer during cutover. Reconcile them with the original seller and reference. Never send a second live payment for comparison.
 
-The prerelease working name in early local commits predates Cobrizo. Existing local consumers should use `cobrizo` in Cargo and Rust imports and `COBRIZO_TEST_` for the optional readback configuration. The checkout directory can remain `mercadopago-rs`.
+## Updating an existing checkout
+
+The GitHub repository moved from `yhibo/mercadopago-rs` to [`yhibo/cobrizo`](https://github.com/yhibo/cobrizo). The package and import name remain `cobrizo`. Existing HTTPS clones can update the remote in place.
+
+```sh
+git remote set-url origin https://github.com/yhibo/cobrizo.git
+git fetch origin
+```
+
+For SSH, use `git@github.com:yhibo/cobrizo.git`. If you rename your local directory, update any Cargo path dependencies. For Git dependencies, update the URL in the manifest and keep the reviewed revision. Run `cargo check` to refresh the lockfile, then inspect its diff before committing. The optional readback still uses the `COBRIZO_TEST_` prefix.

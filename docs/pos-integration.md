@@ -4,7 +4,7 @@ The first local QR checkpoint is `a9f5c379b92d189f3f000b03b417b430654bd735` in t
 
 ```toml
 [dependencies]
-cobrizo = { path = "../mercadopago-rs" }
+cobrizo = { path = "../cobrizo" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util"] }
 ```
 

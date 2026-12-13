@@ -1,11 +1,14 @@
 [package]
 name = "cobrizo"
 version = "0.1.0"
-description = "Unofficial asynchronous Mercado Pago server SDK"
+description = "Cobrizo is an unofficial Mercado Pago SDK for Rust with async payments, Checkout Pro, QR orders, refunds and webhook verification."
+repository = "https://github.com/yhibo/cobrizo"
+documentation = "https://github.com/yhibo/cobrizo/blob/main/docs/coverage.md"
+readme = "README.md"
 edition = "2024"
 rust-version = "1.90"
 publish = false
-keywords = ["mercadopago", "payments", "qr"]
+keywords = ["mercadopago", "payments", "checkout-pro", "qr", "webhooks"]
 categories = ["api-bindings", "asynchronous"]
 
 [features]

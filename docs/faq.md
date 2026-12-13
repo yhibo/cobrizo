@@ -1,0 +1,44 @@
+[Quick start](../README.md) · [Español](faq.es.md) · [Português](pt-BR.md) · [API map](coverage.md)
+
+# Integrating Mercado Pago with Rust · Cobrizo FAQ
+
+## Is Cobrizo an official Mercado Pago SDK?
+
+Cobrizo is an independent, unofficial Rust client for Mercado Pago's server APIs. It uses Tokio and a pooled HTTP client. The [provider's SDK directory](https://www.mercadopago.com.ar/developers/en/docs/sdks-library/overview) lists its own libraries. Cobrizo tracks the [Go SDK](go.md) as its primary reference and documents [Node.js differences](node-coverage.md) separately.
+
+## How do I install Cobrizo with Cargo?
+
+Use the [pinned Git dependency or a local path](../README.md#install-with-cargo). The Rust import is `cobrizo`. The crate is a source preview with publication disabled on crates.io. Check the [rights and notices](licenses.md) before redistribution. If your project imports `mercadopago_sdk_rust`, see the [migration notes](migration.md#moving-from-mercadopago-sdk-rust).
+
+## How do Checkout Pro, Checkout API, Payments and QR differ?
+
+- For **Checkout Pro**, use `client.preference()` to create a preference. Save the preference ID and let the buyer proceed through checkout. [Try the local preference example](checkout-pro.md).
+- For **Checkout API with Orders**, use `client.order()` and decimal strings with `Amount`. See [the Orders operations](coverage.md#order) and the [product guide](https://www.mercadopago.com.ar/developers/en/docs/checkout-api-orders/overview).
+- For **Payments**, use `client.payment()` and the numeric `NumberAmount` type. The [payment example](../examples/payment.rs) checks serialization in memory.
+- For **in-person QR in Argentina**, create a `qr::CreateOrder` with the register's external ID and priced items. Use `client.qr()` to submit and read the order. [Compare static, dynamic and hybrid QR](qr.md).
+
+A successful creation response alone cannot establish that funds were credited.
+
+## Can I put a receipt or individual items in the QR?
+
+Include the line items in the order. Encode the dynamic string from `Order::qr_data()` unchanged. Render the receipt separately from your saved order. The wallet controls which details it displays. The [QR request model](../src/qr/orders.rs) computes the total using checked cents and accepts one to ten items.
+
+## How do I verify a Mercado Pago webhook in Rust?
+
+Read the original `x-signature`, `x-request-id` and query `data.id` values. Verify the manifest with `webhook::Delivery`, bind it to the stored resource and retrieve that resource under the expected seller. The signature does not authenticate the JSON body or payment outcome. [Run the signed example](../examples/webhook.rs) and check the [product-specific limits](notifications.md).
+
+## What if a payment request times out?
+
+Keep the original intent, payload and idempotency key. Cobrizo never retries writes automatically. For QR orders, the [lost response example](../examples/qr_recovery.rs) uses a bounded reference search and direct read. If the search is incomplete or the two reads disagree, leave the case unresolved. For other products use their own lookup path in the [API map](coverage.md).
+
+## How can I distinguish two refunds of the same amount?
+
+Compare refund IDs, payment transaction IDs, amounts and the prior history against a fresh read. A stale response can contain the previous refund alone. [The partial QR refund example](../examples/qr_refund.rs) reproduces this with two equal amounts. A lost refund ID requires reconciliation before another write.
+
+## Can I use subscriptions or connect multiple sellers?
+
+Use [pre-approvals](../src/pre_approval.rs) and [subscription plans](../src/pre_approval_plan.rs) for recurring payments. For a marketplace, [OAuth](../src/oauth.rs) supplies the server operations for authorization and token refresh. Keep credentials separate per seller. Check [product availability](compatibility.md) before integration.
+
+## What can I verify without a Mercado Pago account?
+
+All [six examples](../README.md#examples) and the default tests use synthetic data. The [Argentine provider checks](argentina-tests.md) cover a separate test seller. They verified QR creation, lookup and cancellation. Mobile buyer payments, notification delivery, signature availability and provider refunds remain unverified.

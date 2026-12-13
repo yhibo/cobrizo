@@ -2,6 +2,8 @@
 
 ## 0.1.0 · Unreleased
 
+- Aligned the repository with the Cobrizo crate name. Added a [checkout migration guide](docs/migration.md#updating-an-existing-checkout), [Checkout Pro example](examples/checkout_pro.rs) and [webhook example](examples/webhook.rs).
+
 - Added offline examples for recovering a QR order after a lost response and reconciling partial refunds by ID against the full payment history.
 - Added typed Rust clients for the Go 1.17.0 server resources, with additional Node.js 3.7.0 helpers and card aliases.
 - Added an Argentine QR workflow, store and register APIs, Point terminal operations and installment quotes.

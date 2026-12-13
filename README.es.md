@@ -1,28 +1,37 @@
-<div align="center">
+[English](README.md) · **Español** · [Português](docs/pt-BR.md) &nbsp; | &nbsp; [API](docs/coverage.md) · [Ejemplos](#ejemplos) · [Preguntas frecuentes](docs/faq.es.md)
 
-[English](README.md) · **Español** &nbsp; | &nbsp; [QR](docs/qr.md) &nbsp; [API](docs/coverage.md) &nbsp; [Verificación](docs/verification.md) &nbsp; [Seguridad](SECURITY.md)
+<img src="docs/assets/cobrizo.png" width="100%" alt="">
 
-</div>
+# Cobrizo · SDK de Mercado Pago para Rust
 
-<h1 align="center">
-  <img src="docs/assets/cobrizo.png" width="100%" alt="Cobrizo">
-</h1>
+**Cobrizo es un SDK no oficial de Rust para las API de servidor de Mercado Pago.** Creá preferencias de Checkout Pro y órdenes QR argentinas, gestioná pagos y devoluciones y verificá firmas de webhooks. El cliente asíncrono usa Tokio, reutiliza conexiones y conserva los importes decimales sin convertirlos a punto flotante.
 
-**Cobrizo es un SDK no oficial de Rust para las API de servidor de Mercado Pago.** Creá órdenes QR, consultá pagos y conciliá devoluciones con importes decimales exactos y un cliente HTTP asíncrono que reutiliza las conexiones.
+**Versión preliminar 0.1.0** · [Instalación desde Git](#instalación-con-cargo) · [Productos y países](docs/compatibility.md) · [Resultados de pruebas](docs/verification.md) · [Seguridad](SECURITY.md)
 
-**0.1.0 · Versión preliminar.** El [mapa de la API](docs/coverage.md) toma como referencia el **[SDK de Go 1.17.0](docs/go.md)**, con 19 recursos y 81 métodos. También incluye el [cliente de Node.js 3.7.0](docs/node-coverage.md). Las [verificaciones en el entorno de prueba argentino](docs/argentina-tests.md) confirmaron la creación y la cancelación en las tres modalidades de QR. Al repetir una solicitud dinámica con la misma clave, se conservaron los identificadores de la orden y del pago. Falta verificar los pagos del comprador y las devoluciones.
+## Primeros pasos
 
-## Probá una orden QR localmente
-
-Necesitás **Rust 1.90 o posterior**, Cargo, un compilador de C y CMake. El cliente HTTPS usa rustls con AWS-LC. Desde la carpeta del SDK, ejecutá el [ejemplo de QR](examples/qr.rs) sin credenciales.
+Probá tu primera orden QR de Mercado Pago con un simulador HTTP local. Necesitás **Rust 1.90 o posterior**, Cargo, un compilador de C y CMake. Podés empezar sin cuenta ni credenciales.
 
 ```sh
+git clone https://github.com/yhibo/cobrizo.git
+cd cobrizo
 cargo run --locked --example qr
 ```
 
-El ejemplo inicia un simulador HTTP local, crea una orden híbrida por dos unidades de ARS 24,99 cada una y vuelve a consultar la orden para comprobar el estado del pago.
+Si ves `Local QR order is still awaiting payment.`, la orden está pendiente de pago. El [ejemplo](examples/qr.rs) crea una orden híbrida por dos unidades de ARS 24,99 cada una y vuelve a consultarla. El simulador nunca mueve dinero. Consultá la [guía de integración QR](docs/pos-integration.md) para saber qué identificadores e importes guardar antes del envío.
 
-Si ves `Local QR order is still awaiting payment.`, la prueba salió bien y la orden sigue pendiente de pago. El simulador devuelve `created` y nunca mueve dinero. La [guía de integración](docs/pos-integration.md) detalla qué identificadores e importes guardar antes de enviar la orden.
+## Ejemplos
+
+Desde la carpeta del repositorio, ejecutá `cargo run --locked --example NOMBRE` con el nombre que elijas. Los ejemplos usan un servidor local o se ejecutan en memoria.
+
+| Nombre | Qué podés verificar |
+|---|---|
+| [`checkout_pro`](examples/checkout_pro.rs) | [Crear y consultar una preferencia de Checkout Pro](docs/checkout-pro.es.md) con un precio numérico exacto. |
+| [`payment`](examples/payment.rs) | Serializar una solicitud de pago y una devolución parcial. |
+| [`webhook`](examples/webhook.rs) | [Verificar un webhook v1](docs/notifications.md) y rechazar un ID de recurso alterado. |
+| [`qr`](examples/qr.rs) | Crear una orden QR argentina y consultar el estado del pago. |
+| [`qr_recovery`](examples/qr_recovery.rs) | Recuperar una respuesta perdida mediante la referencia y el ID de la orden. |
+| [`qr_refund`](examples/qr_refund.rs) | Conciliar dos devoluciones parciales del mismo importe. |
 
 ### Recuperá una orden y verificá una devolución
 
@@ -36,13 +45,21 @@ cargo run --locked --example qr_refund
 
 Los dos ejemplos usan un simulador local y guardan el estado en memoria. Antes de adaptarlos, revisá la [guía de recuperación y sus límites](docs/qr.md#recovery-and-limits).
 
-## Usá el SDK en una aplicación Rust
+## Instalación con Cargo
 
-El crate todavía no está publicado. Si tu aplicación y este repositorio están en carpetas hermanas, agregá estas dependencias al `Cargo.toml` de tu aplicación.
+Cobrizo todavía no está publicado en crates.io. Para usar una revisión fija desde Git, agregá este bloque al `Cargo.toml` de tu aplicación.
 
 ```toml
 [dependencies.cobrizo]
-path = "../mercadopago-rs"
+git = "https://github.com/yhibo/cobrizo"
+rev = "3471641f4bd6ffba765ced688f38215274b870d4"
+```
+
+Para trabajar con una copia local al lado de tu aplicación, usá **en su lugar** el siguiente bloque. Incluye Tokio para el simulador. Si elegiste Git, agregá sólo la sección de Tokio para ejecutar el ejemplo asíncrono.
+
+```toml
+[dependencies.cobrizo]
+path = "../cobrizo"
 
 [dependencies.tokio]
 version = "1"
@@ -83,30 +100,36 @@ fn main() -> Result<(), E> {
 }
 ```
 
-Para probar el circuito completo, copiá [`examples/qr.rs`](examples/qr.rs) en `src/main.rs` y ejecutá `cargo run`. Usá `Client::loopback` para un simulador local. **Un cliente creado con `Client::new` envía solicitudes a la API compartida.** Antes de usar una credencial, verificá por separado el entorno de prueba, la aplicación y el vendedor. El prefijo del token por sí solo no identifica el entorno.
+Para probar el circuito QR completo, copiá [`examples/qr.rs`](examples/qr.rs) en `src/main.rs` y ejecutá `cargo run`. Usá `Client::loopback` para un simulador local. **Un cliente creado con `Client::new` envía solicitudes a la API compartida.** Antes de usar una credencial, verificá por separado el entorno de prueba, la aplicación y el vendedor. El prefijo del token por sí solo no identifica el entorno.
 
-## Elegí una API
+## ¿Qué API de Mercado Pago me conviene usar?
 
 | Tarea | Por dónde empezar |
 |---|---|
 | Crear órdenes QR argentinas y administrar sucursales y cajas | [QR estático, dinámico e híbrido](docs/qr.md) |
-| Crear pagos, hacer devoluciones y gestionar preferencias de checkout | [Ejemplo de pago](examples/payment.rs) y [matriz de operaciones](docs/coverage.md) |
+| Crear una orden en línea con Checkout API | [Orders](docs/coverage.md#order) con `client.order()` y `Amount` |
+| Crear una preferencia de Checkout Pro | [Guía de preferencias](docs/checkout-pro.es.md) |
+| Usar la API de pagos y hacer devoluciones | [Ejemplo de pago](examples/payment.rs) y [operaciones](docs/coverage.md#payment) |
 | Trabajar con clientes, tarjetas, suscripciones, OAuth o Point | [Mapa de la API](docs/coverage.md) y [disponibilidad por país](docs/compatibility.md) |
 | Administrar terminales Point o consultar cuotas | [Operaciones adicionales y límites de disponibilidad](docs/extensions.md) |
 | Verificar firmas v1 de webhooks y conciliar una notificación | [Notificaciones](docs/notifications.md) |
-| Migrar desde Go o Node.js | [Guía de migración](docs/migration.md) y [decisiones del port](PORTING.md) |
+| Migrar desde otro SDK de Rust, Go o Node.js | [Guía de migración](docs/migration.md) y [decisiones del port](PORTING.md) |
 
 Usá `Amount` para los decimales que Orders recibe como texto y `NumberAmount` para los campos numéricos de Payments. Ejecutá `cargo run --locked --example payment` para comprobar en memoria los importes exactos en el JSON de un pago y una devolución parcial.
 
 Revisá las reglas de la moneda y del producto antes de armar la solicitud. La simulación de eventos de Point solo corresponde a órdenes de prueba de Point.
 
-## Si no sabés si la operación se completó
+## Cómo recuperar una orden QR si se pierde la respuesta
 
 1. Guardá la solicitud y su clave de idempotencia **antes de enviarla**. Usá una clave distinta para cada operación nueva que la admita.
 2. Si se agota el tiempo de espera, se cancela la tarea o se pierde la respuesta, consultá la orden con el cliente del vendedor original. Si no recibiste el ID al crearla, buscala por referencia externa y fecha y conciliá los resultados. El SDK nunca reintenta escrituras automáticamente. Si corresponde reintentar, conservá la clave y el contenido originales.
 3. Antes de entregar la compra, verificá el vendedor, la referencia, la moneda, el importe, el pago y las devoluciones. Un escaneo o una notificación por sí solos no confirman el pago. En las rutas que exigen firma, rechazá los mensajes sin firma válida y conciliá las órdenes pendientes por separado.
 
 Evitá registrar tokens, firmas, datos personales y contenido de códigos QR. Consultá la [guía de problemas frecuentes](docs/troubleshooting.md) y la [política de seguridad](SECURITY.md).
+
+## ¿Qué se probó con Mercado Pago?
+
+El [mapa de la API](docs/coverage.md) cubre los 81 métodos de 19 recursos del [SDK de Go 1.17.0](docs/go.md) y documenta por separado el [cliente de Node.js 3.7.0](docs/node-coverage.md). Las [pruebas con un vendedor argentino de ensayo](docs/argentina-tests.md) confirmaron la creación, consulta y cancelación de órdenes QR estáticas, dinámicas e híbridas. Falta verificar el pago desde el celular, la entrega de notificaciones, la disponibilidad de su firma y la devolución con el proveedor.
 
 ## Verificá el código y colaborá
 
@@ -115,6 +138,6 @@ cargo test --locked
 cargo doc --locked --no-deps
 ```
 
-Abrí `target/doc/cobrizo/index.html` para consultar la API. Las pruebas predeterminadas no requieren cuenta. El [registro de verificación](docs/verification.md), la [configuración de CI](.github/workflows/ci.yml) y la [guía de contribución](CONTRIBUTING.md) detallan los controles.
+Abrí `target/doc/cobrizo/index.html` para consultar la API. Las pruebas predeterminadas no requieren cuenta. El [índice de documentación en texto plano](llms.txt) enlaza las guías, las verificaciones y sus límites. El [registro de verificación](docs/verification.md), la [configuración de CI](.github/workflows/ci.yml) y la [guía de contribución](CONTRIBUTING.md) detallan los controles.
 
 Cobrizo es un proyecto comunitario independiente, sin afiliación ni aval de Mercado Pago. La publicación en crates.io está deshabilitada. Todavía no se otorgó una licencia de redistribución para el trabajo original. Revisá las [licencias y los avisos](docs/licenses.md) antes de distribuirlo.
