@@ -132,7 +132,7 @@ El [mapa de la API](docs/coverage.md) cubre los 81 métodos de 19 recursos del [
 
 | Flujo | Qué se comprobó |
 |---|---|
-| [Checkout Pro con Orders](docs/checkout-pro.es.md) | En el [entorno de prueba de Mercado Pago Argentina](docs/argentina-tests.md#checkout-pro-via-orders) creamos, buscamos y consultamos dos órdenes. La primera abrió el formulario de tarjeta como invitado y siguió devolviendo un enlace pasado el plazo de prueba predeterminado. La segunda lo siguió devolviendo después de confirmar la cancelación por ID. |
+| [Checkout Pro con Orders](docs/checkout-pro.es.md) | [Mercado Pago Argentina acreditó una compra simulada como invitado](docs/argentina-tests.md#guest-card-approval) por ARS 3.153,75 con Visa de crédito en una cuota. Tanto la orden como su único pago devolvieron `processed/accredited`. También verificamos una [orden sin pagos informados](docs/argentina-tests.md#guest-card-form) y una [cancelación antes del pago](docs/argentina-tests.md#cancellation-before-payment). |
 | [Checkout Pro con Preferencias](docs/argentina-tests.md#checkout-pro-via-preferences) | El alta, la consulta y la búsqueda coincidieron en vendedor y preferencia. La búsqueda informó `live_mode: true`. El control de prueba rechazó el resultado y frenamos antes de abrir el checkout. |
 | [Checkout API con Orders](docs/argentina-tests.md#checkout-api-via-orders-with-rapipago) | Verificamos cupones impagos de Rapipago y [Pago Fácil](docs/argentina-tests.md#checkout-api-via-orders-with-pago-fácil). Tras cancelar el de Pago Fácil, la API seguía mostrando un enlace y un código de barras. La [tokenización de tarjeta](docs/argentina-tests.md#checkout-api-card-tokenization) informó `live_mode: true`. Descartamos el resultado antes de enviar una orden con tarjeta. |
 | [Point en Argentina](docs/argentina-tests.md#point-with-a-virtual-terminal) | Verificamos cinco eventos simulados en cuatro órdenes con terminal virtual. Consultamos cada orden y su pago. Una se acreditó y se devolvió por completo. En las demás comprobamos el rechazo por fondos insuficientes, la cancelación y el vencimiento. Quedan por probar la terminal física y las API de cancelación y devolución de Point. |
@@ -150,7 +150,7 @@ cargo test --locked --test platform_flows --test point_response --test node_vari
 cargo test --locked --features sandbox --test sandbox
 ```
 
-Queda por verificar con el proveedor la aprobación de pagos en Checkout Pro, Checkout API y QR, la entrega de webhooks y la API de devoluciones. La [consulta opcional](docs/verification.md#optional-checkout-readback) comprueba una venta de prueba existente sin emitir otro cobro.
+Queda por verificar con el proveedor la aprobación de pagos en Checkout Pro con Preferencias, Checkout API y QR, la entrega de webhooks y la API de devoluciones. La [consulta opcional](docs/verification.md#optional-checkout-readback) comprueba una venta de prueba existente sin emitir otro cobro.
 
 ## Verificá el código y colaborá
 

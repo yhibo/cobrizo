@@ -132,7 +132,7 @@ The [API map](docs/coverage.md) covers 81 methods across 19 resources from the [
 
 | Workflow | Evidence |
 |---|---|
-| [Checkout Pro via Orders](docs/checkout-pro.md) | In [Mercado Pago Argentina’s test environment](docs/argentina-tests.md#checkout-pro-via-orders), we created, found and retrieved two orders. The first opened the guest card form and still returned a link past the default test window. The second still returned a link after we confirmed cancellation by ID. |
+| [Checkout Pro via Orders](docs/checkout-pro.md) | [Mercado Pago Argentina credited a simulated guest purchase](docs/argentina-tests.md#guest-card-approval) for ARS 3,153.75 on a Visa credit card in one installment. The order and its only payment both returned `processed/accredited`. We also checked an [order with no reported payments](docs/argentina-tests.md#guest-card-form) and [cancellation before payment](docs/argentina-tests.md#cancellation-before-payment). |
 | [Checkout Pro via Preferences](docs/argentina-tests.md#checkout-pro-via-preferences) | Creation, GET and search matched the test seller and preference. Search reported `live_mode: true`. The sandbox check rejected it and we stopped before opening checkout. |
 | [Checkout API via Orders](docs/argentina-tests.md#checkout-api-via-orders-with-rapipago) | We verified unpaid Rapipago and [Pago Fácil](docs/argentina-tests.md#checkout-api-via-orders-with-pago-fácil) vouchers. After cancellation, the Pago Fácil payment still included a link and barcode. [Card tokenization](docs/argentina-tests.md#checkout-api-card-tokenization) reported `live_mode: true`. We discarded the result before submitting a card order. |
 | [Point in Argentina](docs/argentina-tests.md#point-with-a-virtual-terminal) | We verified five simulated events on four virtual orders by reading each order and payment. One was credited and fully refunded. The others were declined for insufficient funds, canceled or expired. Hardware and Point's cancel and refund endpoints remain unverified. |
@@ -150,7 +150,7 @@ cargo test --locked --test platform_flows --test point_response --test node_vari
 cargo test --locked --features sandbox --test sandbox
 ```
 
-Buyer approval in Checkout Pro, Checkout API and QR, webhook delivery and the refund endpoint still need external verification. The [optional readback](docs/verification.md#optional-checkout-readback) checks an existing test sale without creating another charge.
+Buyer approval in Checkout Pro via Preferences, Checkout API and QR, webhook delivery and the refund endpoint still need external verification. The [optional readback](docs/verification.md#optional-checkout-readback) checks an existing test sale without creating another charge.
 
 ## Verify and contribute
 

@@ -108,7 +108,7 @@ fn pro_created(order: &OrderResponse, cents: u64) -> bool {
             .is_none_or(Vec::is_empty)
 }
 
-// This single-attempt simulation checks reported approval. Omitted reversal
+// This simulation checks approval for one reported payment. Omitted reversal
 // fields cannot establish a zero refund balance or authorize fulfillment.
 // https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/payment-management/status/order-status
 // https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro/get-order/get
@@ -815,6 +815,52 @@ async fn pro_accredited_reads_only_the_expected_test_seller_and_order() {
         .await;
         assert_eq!(calls.len(), 2);
         assert_eq!(calls[1].target, "/v1/orders/ORDTST1");
+    }
+}
+
+#[tokio::test]
+async fn pro_accredited_distinguishes_retry_permission_from_payment_attempts() {
+    use serde_json::json;
+
+    // The hosted test returned this setting after approval, even though
+    // creation omitted it. A permission does not count payment attempts.
+    let mut receipt = pro_visa();
+    receipt["config"] = json!({"online":{"retries":{"allowed":true}}});
+    receipt["transactions"]["payments"][0]["attempt_number"] = json!(1);
+    let parsed: OrderResponse = serde_json::from_value(receipt.clone()).unwrap();
+    assert_eq!(
+        parsed
+            .config
+            .and_then(|config| config.online)
+            .and_then(|online| online.retries)
+            .and_then(|retries| retries.allowed),
+        Some(true)
+    );
+    let product = || Product::order("pro_accredited", "81", "processed").unwrap();
+    simulate(
+        fixture("ORDTST1"),
+        product(),
+        &[USER, &receipt.to_string()],
+        Ok(()),
+    )
+    .await;
+
+    for (key, value) in [
+        ("attempt_number", json!(0)),
+        ("attempt_number", json!(2)),
+        ("attempts", json!([{"status":"failed"}])),
+        ("status", json!("action_required")),
+        ("live_mode", json!(true)),
+    ] {
+        let mut changed = receipt.clone();
+        changed["transactions"]["payments"][0][key] = value;
+        simulate(
+            fixture("ORDTST1"),
+            product(),
+            &[USER, &changed.to_string()],
+            Err("unexpected checkout test receipt"),
+        )
+        .await;
     }
 }
 

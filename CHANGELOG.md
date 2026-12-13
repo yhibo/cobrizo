@@ -2,7 +2,7 @@
 
 ## 0.1.0 · Unreleased
 
-- Added [`pro_accredited`](docs/verification.md#optional-checkout-readback) for a single simulated Visa payment. The check rejected the [Argentine order still in `created`](docs/argentina-tests.md#guest-card-form) with no payments listed. The positive case uses local data.
+- Added [`pro_accredited`](docs/verification.md#optional-checkout-readback) for a single simulated Visa payment. The check rejected the [Argentine order still in `created`](docs/argentina-tests.md#guest-card-form) with no payments listed. It passed twice on a [separate Argentine guest purchase](docs/argentina-tests.md#guest-card-approval). A new regression distinguishes retry permission from additional reported attempts.
 - Added optional `live_mode` fields to Orders and QR responses. The sandbox readers reject explicit production signals in the order or any payment. See [migration notes](docs/migration.md#order-response-fields) for exhaustive structs and invalid wire values.
 
 - Verified [the original Checkout Pro test cart](docs/argentina-tests.md#guest-card-form) with `pro_created`. A late read still returned a link. The [Orders example](examples/checkout_pro_orders.rs) now withholds it after a fixed window measured from the first attempt.
@@ -17,7 +17,7 @@
 - Accept numeric strings for selected installments on order responses. Keep numeric counts on requests and presets.
 - Verified a [two-line Checkout Pro cancellation](docs/argentina-tests.md#cancellation-before-payment) with a separate Argentine test cart. Added a local regression for a canceled order that still returns a checkout link.
 
-- Verified [Checkout Pro via Orders in Argentina](docs/argentina-tests.md#checkout-pro-via-orders) through the guest card form. Preserved unreported paid totals in the example and added local checks for search summaries, contradictory payment activity and cancellation after an uncertain response.
+- Verified [Checkout Pro via Orders in Argentina](docs/argentina-tests.md#checkout-pro-via-orders) through the guest card form on the first cart. Preserved unreported paid totals in the example and added local checks for search summaries, contradictory payment activity and cancellation after an uncertain response.
 
 - Added a runnable [Checkout Pro Orders example](examples/checkout_pro_orders.rs) and verified the separate Preferences redirect field `init_point` locally. Extended the optional readback to include expired orders, processing, failures, disputes and chargebacks.
 - Added [multi-request tests](docs/flows.md) for hosted and API checkout, cash vouchers, subscriptions, customer cards, OAuth, Point, partners and chargebacks, plus an [opt-in readback](docs/verification.md#optional-checkout-readback) for existing test sales.

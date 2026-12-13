@@ -47,7 +47,7 @@ The [examples](../README.md#examples) and default tests use synthetic data. You 
 
 - [QR](argentina-tests.md#observed-results) covered creation, lookup, cancellation and expiry. A mobile buyer purchase remains open.
 - [Point](argentina-tests.md#point-with-a-virtual-terminal) confirmed simulated accreditation and refund of the same payment on a virtual terminal through API reads.
-- [Checkout Pro](argentina-tests.md#checkout-pro-via-orders) reached the guest card form. A separate order retained its checkout link after cancellation.
+- [Checkout Pro via Orders](argentina-tests.md#guest-card-approval) confirmed a simulated guest Visa payment in one installment. Both the order and the payment reported `processed/accredited`. A separate order retained its link after cancellation.
 - [Rapipago](argentina-tests.md#checkout-api-via-orders-with-rapipago) and [Pago Fácil](argentina-tests.md#checkout-api-via-orders-with-pago-fácil) issued unpaid vouchers. After cancellation, the Pago Fácil payment still included a link and barcode.
 
-[Preferences search](argentina-tests.md#checkout-pro-via-preferences) and [tokenization of a fictional card](argentina-tests.md#checkout-api-card-tokenization) reported `live_mode: true` in separate checks. We stopped both cases before payment. Buyer approval, notification delivery, signature availability and the refund endpoint remain unverified.
+[Preferences search](argentina-tests.md#checkout-pro-via-preferences) and [tokenization of a fictional card](argentina-tests.md#checkout-api-card-tokenization) reported `live_mode: true` in separate checks. We stopped both cases before payment. Buyer approval in those two flows, notification delivery, signature availability and the refund endpoint remain unverified.

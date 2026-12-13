@@ -1,6 +1,6 @@
 # Cobrizo · Mercado Pago SDK for Rust
 
-> Cobrizo is an unofficial async Rust server SDK for Mercado Pago, available as a source preview from Git. Argentine tests cover QR order setup, cancellation and expiry, the Checkout Pro guest card form, unpaid Rapipago and Pago Fácil vouchers, and five Point simulations on virtual orders. A Preferences search and a separate browser card tokenization returned live_mode true in test workflows. Both checks stopped before payment. Buyer approval and the refund endpoint remain unverified.
+> Cobrizo is an unofficial async Rust server SDK for Mercado Pago, available as a source preview from Git. Argentine tests cover QR order setup, cancellation and expiry, a simulated Checkout Pro via Orders guest Visa approval, unpaid Rapipago and Pago Fácil vouchers, and five Point simulations on virtual orders. A Preferences search and a separate browser card tokenization returned live_mode true in test workflows. Both checks stopped before payment. QR buyer payments, buyer approval via Preferences or Checkout API, external webhook delivery and the refund endpoint remain unverified.
 
 ## Get started
 
@@ -20,6 +20,7 @@
 
 ## Evidence and boundaries
 
+- [Checkout Pro guest approval](https://github.com/yhibo/cobrizo/blob/main/docs/argentina-tests.md#guest-card-approval) records one simulated payment confirmed by order ID, the email validation step and the limits of retry settings.
 - [Point simulator](https://github.com/yhibo/cobrizo/blob/main/docs/argentina-tests.md#point-with-a-virtual-terminal) covers processing, full refund, insufficient funds, cancellation and expiry with order and payment reads. The Point cancel and refund endpoints remain unverified externally.
 - [Checkout API voucher check](https://github.com/yhibo/cobrizo/blob/main/docs/argentina-tests.md#checkout-api-via-orders-with-pago-fácil) covers the unpaid Pago Fácil ticket and retained instructions after cancellation.
 

@@ -47,7 +47,7 @@ Los [ejemplos](../README.es.md#ejemplos) y las pruebas predeterminadas usan dato
 
 - [QR](argentina-tests.md#observed-results) cubre alta, consulta, cancelación y vencimiento. Una compra desde el celular sigue pendiente.
 - [Point](argentina-tests.md#point-with-a-virtual-terminal) confirmó por API la acreditación y la devolución simuladas del mismo pago en una terminal virtual.
-- [Checkout Pro](argentina-tests.md#checkout-pro-via-orders) llegó al formulario de tarjeta como invitado. Otra orden conservó el enlace tras la cancelación.
+- [Checkout Pro con Orders](argentina-tests.md#guest-card-approval) confirmó una compra simulada como invitado con Visa en una cuota. La orden y el pago devolvieron `processed/accredited`. Otra orden conservó el enlace tras la cancelación.
 - [Rapipago](argentina-tests.md#checkout-api-via-orders-with-rapipago) y [Pago Fácil](argentina-tests.md#checkout-api-via-orders-with-pago-fácil) emitieron cupones impagos. Tras cancelar el cupón de Pago Fácil, la API seguía devolviendo un enlace y un código de barras.
 
-La [búsqueda de Preferencias](argentina-tests.md#checkout-pro-via-preferences) y la [tokenización de una tarjeta ficticia](argentina-tests.md#checkout-api-card-tokenization) informaron `live_mode: true` en pruebas separadas. Frenamos ambos casos antes de pagar. Siguen pendientes la aprobación de un pago de comprador, la entrega de notificaciones, la disponibilidad de su firma y el endpoint de devoluciones.
+La [búsqueda de Preferencias](argentina-tests.md#checkout-pro-via-preferences) y la [tokenización de una tarjeta ficticia](argentina-tests.md#checkout-api-card-tokenization) informaron `live_mode: true` en pruebas separadas. Frenamos ambos casos antes de pagar. Siguen pendientes la aprobación de un pago en esos dos flujos, la entrega de notificaciones, la disponibilidad de su firma y el endpoint de devoluciones.
