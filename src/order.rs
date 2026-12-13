@@ -139,11 +139,14 @@ impl<'a> Api<'a> {
             .await
     }
 
-    /// `POST /v1/orders/{id}/events`. Only for Point test orders. Never use this for QR.
+    /// `POST /v1/orders/{id}/events`. Only for Point test orders.
+    /// A simulated QR payment method on Point is distinct from a QR order.
+    /// Never send events to standalone QR orders.
     ///
     /// HTTP 204 acknowledges the event. Use [`Self::get`] to check the same order
     /// and payment. Early reads can still show `created` or `at_terminal`.
-    /// Allow time for the transition instead of sending the event again.
+    /// The client sends an idempotency key, but the event endpoint documents
+    /// no deduplication guarantee. Wait for the transition without replaying it.
     /// # Errors
     /// Returns a local validation failure or a redacted request error.
     pub async fn events(

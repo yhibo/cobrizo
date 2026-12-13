@@ -166,6 +166,18 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn empty_search_keeps_the_lost_write_unresolved() -> super::Result<()> {
+        let page = json!({
+            "data": [],
+            "paging": {"total":"0","offset":"0","limit":"30","total_pages":"0"}
+        });
+        let (client, server) = simulate(vec![Step::get(SEARCH_PATH, page)]).await?;
+        assert_eq!(recover(&client, &SALE, WINDOW).await?, None);
+        server.await??;
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn live_search_result_stops_before_the_order_lookup() -> super::Result<()> {
         for path in [
             "/data/0/live_mode",

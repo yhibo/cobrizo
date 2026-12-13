@@ -164,6 +164,27 @@ async fn simulate(order: &Value) -> Result<()> {
 }
 
 #[tokio::test]
+async fn expired_qr_matches_identity_but_fails_accreditation() {
+    let mut expired = receipt();
+    expired["status"] = json!("expired");
+    expired["status_detail"] = json!("expired");
+    expired.as_object_mut().unwrap().remove("total_paid_amount");
+    let payment = &mut expired["transactions"]["payments"][0];
+    payment["status"] = json!("expired");
+    payment["status_detail"] = json!("expired");
+    payment.as_object_mut().unwrap().remove("paid_amount");
+
+    assert_eq!(
+        super::read_fixtures(&[USER, POS, &expired.to_string()]).await,
+        Ok(())
+    );
+    assert_eq!(
+        simulate(&expired).await,
+        Err("QR accreditation not established")
+    );
+}
+
+#[tokio::test]
 async fn qr_approval_requires_payment_evidence_even_with_the_right_identity() {
     let mut paid = receipt();
     assert_eq!(simulate(&paid).await, Ok(()));
