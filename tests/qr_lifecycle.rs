@@ -170,7 +170,9 @@ fn consistent_expiry(order: &Order) -> bool {
     let [payment] = order.transactions.payments.as_slice() else {
         return false;
     };
-    order.status == "expired"
+    !order.reports_live_mode()
+        && order.status == "expired"
+        && order.status_detail.as_deref() == Some("expired")
         && payment.status == "expired"
         && payment.status_detail.as_deref() == Some("expired")
         && order.transactions.refunds.is_empty()
@@ -185,6 +187,61 @@ fn consistent_expiry(order: &Order) -> bool {
                 .as_ref()
                 .is_none_or(|v| v.to_minor_units(2) == Some(0))
         })
+}
+
+#[tokio::test]
+async fn hybrid_discount_survives_a_delayed_expiry_without_changing_the_payment_amount() {
+    let (client, listener) = common::listener();
+    let offer = |status, detail| {
+        let mut row: Value = serde_json::from_str(&snapshot(status, detail)).unwrap();
+        row["config"]["qr"]["mode"] = json!("hybrid");
+        row["expiration_time"] = json!("PT30S");
+        row["discounts"] = json!({"payment_methods":[
+            {"type":"account_money","new_total_amount":"22.23"}
+        ]});
+        (200, row.to_string())
+    };
+    // Simulate a read after the requested lifetime and a later read of the same ID.
+    let server = tokio::spawn(sequence::serve(
+        listener,
+        vec![
+            offer("created", "ready_to_process"),
+            offer("expired", "expired"),
+        ],
+    ));
+    let id = "ORD1".parse().unwrap();
+    for (status, detail, expired) in [
+        ("created", "ready_to_process", false),
+        ("expired", "expired", true),
+    ] {
+        let order = client.qr().get(&id).await.unwrap();
+        assert_eq!(order.id, id);
+        assert_eq!(order.status, status);
+        assert_eq!(order.expiration_time.as_deref(), Some("PT30S"));
+        assert_eq!(
+            order.config.as_ref().unwrap().qr.mode.as_deref(),
+            Some("hybrid")
+        );
+        let [payment] = order.transactions.payments.as_slice() else {
+            panic!("expected the original payment");
+        };
+        assert_eq!(payment.id.as_str(), "PAY1");
+        assert_eq!(payment.status, status);
+        assert_eq!(payment.status_detail.as_deref(), Some(detail));
+        assert_eq!(payment.amount.to_minor_units(2), Some(2470));
+        assert_eq!(order.total_amount.as_ref(), Some(&payment.amount));
+        let prices = &order.discounts.as_ref().unwrap().payment_methods;
+        assert!(
+            matches!(prices.as_slice(), [price] if price.kind == "account_money"
+            && price.new_total_amount.to_minor_units(2) == Some(2223))
+        );
+        assert_eq!(consistent_expiry(&order), expired);
+    }
+    let requests = server.await.unwrap();
+    assert_eq!(requests.len(), 2);
+    for request in &requests {
+        check_request(request, "GET", "/v1/orders/ORD1", None);
+    }
 }
 
 #[tokio::test]
@@ -312,6 +369,19 @@ fn expired_status_does_not_override_payment_or_refund_evidence() {
     let mut order: Value = serde_json::from_str(&snapshot("expired", "expired")).unwrap();
     let consistent = |v: Value| consistent_expiry(&serde_json::from_value(v).unwrap());
     assert!(consistent(order.clone()));
+    for (field, value) in [
+        ("/status_detail", json!("created")),
+        ("/transactions/payments/0/status_detail", Value::Null),
+    ] {
+        let mut changed = order.clone();
+        *changed.pointer_mut(field).unwrap() = value;
+        assert!(!consistent(changed), "{field}");
+    }
+    for field in ["", "/transactions/payments/0"] {
+        let mut changed = order.clone();
+        changed.pointer_mut(field).unwrap()["live_mode"] = json!(true);
+        assert!(!consistent(changed), "{field}");
+    }
     for field in [
         "/total_paid_amount",
         "/transactions/payments/0/paid_amount",
