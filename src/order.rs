@@ -5,6 +5,13 @@
 //! complete `checkout_url` from creation. Check the current state before
 //! offering the link. A canceled order can still carry a checkout URL.
 //! Reconcile against an authenticated read by ID before fulfillment.
+//!
+//! For Argentine cash vouchers, the ticket URL and barcode can also survive
+//! cancellation. Offer them only for the expected unpaid ticket while both
+//! the order and its payment report `action_required` and `waiting_payment`.
+//! In Point simulations, check the payment amount when the order omits
+//! `total_amount`. A paid total can persist after a refund. Reconcile
+//! `refunded_amount` with the refund linked to the original payment.
 mod models;
 use crate::{Client, Error};
 pub use models::{

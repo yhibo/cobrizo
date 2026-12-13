@@ -1,4 +1,15 @@
 //! CardToken API. See the operation matrix for product and country restrictions.
+//!
+//! A token's `active` status describes its lifecycle. For a test-only flow,
+//! check the application and seller independently and require
+//! [`CardTokenResponse::live_mode`] to be `Some(false)`. A missing value
+//! leaves the environment unknown. Stop before creating a payment if any
+//! signal conflicts. Never log a token or a URL containing its ID.
+//!
+//! For [Checkout API with cards](https://www.mercadopago.com.ar/developers/es/docs/checkout-api-orders/payment-integration/websites/cards),
+//! use the provider's secure fields in the browser. Validate the tokenization
+//! result there before forwarding a token. The server client cannot infer
+//! its environment from an opaque token string.
 mod models;
 use crate::{Client, Error};
 pub use models::{CardTokenResponse, Create, CustomerCardCardholder, Identification};

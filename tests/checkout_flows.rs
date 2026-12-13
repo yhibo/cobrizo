@@ -86,6 +86,37 @@ fn cents(amount: &Option<Amount>) -> Option<u64> {
     amount.as_ref()?.to_minor_units(2)
 }
 
+#[tokio::test]
+async fn active_card_token_preserves_the_reported_environment() {
+    // Exercise the server response model on loopback. A browser token is
+    // separate, and no follow-up operation should depend on status alone.
+    for (mode, expected) in [
+        (Some(json!(false)), Some(false)),
+        (Some(json!(true)), Some(true)),
+        (Some(Value::Null), None),
+        (None, None),
+    ] {
+        let mut body = json!({"id":"fixture-token","status":"active"});
+        if let Some(value) = mode {
+            body["live_mode"] = value;
+        }
+        let (client, request) = common::mock(200, &body.to_string());
+        let token = client
+            .card_token()
+            .get(&"fixture-token".parse().unwrap())
+            .await
+            .unwrap();
+        assert_eq!(token.status.as_deref(), Some("active"));
+        assert_eq!(token.live_mode, expected);
+        assert!(!format!("{token:?}").contains("fixture-token"));
+        read(&request.await.unwrap(), "/v1/card_tokens/fixture-token");
+    }
+    for invalid in [json!("false"), json!(0)] {
+        let body = json!({"id":"fixture-token","live_mode":invalid});
+        assert!(serde_json::from_value::<cobrizo::card_token::CardTokenResponse>(body).is_err());
+    }
+}
+
 #[track_caller]
 fn check_online_order(receipt: &order::OrderResponse, draft: &order::Create, id: &str) {
     assert_eq!(receipt.id.as_str(), id);
