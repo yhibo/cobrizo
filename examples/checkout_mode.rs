@@ -201,11 +201,16 @@ mod tests {
             );
             assert_eq!(review.first_blocker(), Some(Source::PreferenceSearch));
         }
-        let mut review = Review::default();
-        review.payment_search_after_reported_payment(
-            &serde_json::from_str(r#"{"paging":{"total":0},"results":[]}"#).unwrap(),
-        );
-        assert_eq!(review.first_blocker(), Some(Source::PaymentCandidate));
+        for body in [
+            r#"{"paging":{"total":0},"results":[]}"#,
+            r#"{"paging":{"total":1},"results":[{"live_mode":false}]}"#,
+            r#"{"paging":{"total":2},"results":[{"id":702,"live_mode":false}]}"#,
+            r#"{"paging":{"total":1},"results":[{"id":702}]}"#,
+        ] {
+            let mut review = Review::default();
+            review.payment_search_after_reported_payment(&serde_json::from_str(body).unwrap());
+            assert_eq!(review.first_blocker(), Some(Source::PaymentCandidate));
+        }
     }
 
     #[test]

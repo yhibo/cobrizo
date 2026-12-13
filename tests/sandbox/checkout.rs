@@ -337,10 +337,14 @@ impl Sale {
         }
         // A matching seller tagged test_user is insufficient. In Argentina
         // search returned live_mode=true on a matching test-panel preference.
-        if hit.live_mode != Some(false) {
-            return Err("preference search did not confirm test mode");
+        match hit.live_mode {
+            Some(false) => Ok(()),
+            Some(true) if p.live_mode == Some(false) => {
+                Err("preference lookup reported test mode but search reported live mode")
+            }
+            Some(true) => Err("preference lookup omitted mode and search reported live mode"),
+            None => Err("preference search did not report mode"),
         }
-        Ok(())
     }
 }
 
@@ -553,7 +557,7 @@ async fn direct_preference_mode_can_veto_but_cannot_replace_search() {
         (HIT.to_owned(), Ok(())),
         (
             HIT.replace("false", "true"),
-            Err("preference search did not confirm test mode"),
+            Err("preference lookup reported test mode but search reported live mode"),
         ),
     ] {
         simulate(
@@ -568,8 +572,15 @@ async fn direct_preference_mode_can_veto_but_cannot_replace_search() {
 
 #[tokio::test]
 async fn matched_preference_requires_explicit_nonlive_search_result() {
+    let calls = simulate(
+        fixture("pref-3"),
+        Product::Preference("81"),
+        &[USER, PREF, &HIT.replace("false", "true")],
+        Err("preference lookup omitted mode and search reported live mode"),
+    )
+    .await;
+    assert_eq!(calls.len(), 3);
     for body in [
-        HIT.replace("false", "true"),
         HIT.replace("false", "null"),
         HIT.replace(r#","live_mode":false"#, ""),
     ] {
@@ -577,7 +588,7 @@ async fn matched_preference_requires_explicit_nonlive_search_result() {
             fixture("pref-3"),
             Product::Preference("81"),
             &[USER, PREF, &body],
-            Err("preference search did not confirm test mode"),
+            Err("preference search did not report mode"),
         )
         .await;
     }
