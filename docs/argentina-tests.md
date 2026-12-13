@@ -16,6 +16,7 @@ All data submitted for orders and store fixtures was for integration testing. Th
 | `qr().create_register`, `get_register`, `search_registers` | HTTP 201, 200 and 200 with POS v2. Matched the seller, store and external register. The attended register reported `pdv` and included a static QR payload. |
 | `qr().update_register`, `delete_register` | Name change returned 200. Search showed the change. Removal returned 204. A later search by store returned zero registers before the temporary branch was deleted. |
 | `qr().create`, `get`, `cancel` | Static, dynamic and hybrid orders each returned 201, 200 and 200. A further GET returned 200 and confirmed `canceled` for each order and its sole payment. Each order was for ARS 100.00 of test value. |
+| Expired dynamic cart | A bounded `order().search` and a fresh `qr().get` both returned HTTP 200. The same order and payment showed `expired`. The description and all three lines matched by title, quantity and exact unit price. The total was ARS 5,500.00. No positive payment or refund amount appeared. This check cannot establish what the mobile app displays. |
 | Dynamic order replay | Repeating the identical create request with its original key returned 201 with the **same order ID and payment ID**. A GET confirmed the original order was still open before cancellation. One immediate replay does not establish a retention period. |
 | `order().get`, `order().search` | HTTP 200 for the general client as well. A bounded UTC date window and the original external reference recovered the same canceled QR order. |
 | `identification_type().list`, `payment_method().get` | HTTP 200 for each catalog. Verified the presence of DNI and a nonempty payment method catalog with type and status. This does not establish Checkout eligibility. |
@@ -33,7 +34,7 @@ The temporary setup used to check updates and removal was separate from the regi
 
 ## Reproduce safely
 
-Run the six-request [loopback regression](../tests/qr_lifecycle.rs) and conflict case without credentials.
+Run the six-request [loopback regression](../tests/qr_lifecycle.rs), conflict case and expired cart recovery without credentials.
 
 ```sh
 cargo test --locked --test qr_lifecycle
@@ -48,6 +49,8 @@ External writes were performed in a separately controlled test run. The reposito
 4. For the replay check only, repeat the same successful create with identical bytes and key. Compare both IDs. Read the original order again. Do not perform this experiment after a timeout or unknown result.
 5. Cancel only an independently matched test order still in `created` with its payment open. Use the cancellation key and retrieve the order again to check both states. If an assertion fails, reconcile the known order first. Never cancel an unrelated order. Use separate intents for static and hybrid runs.
 6. Check recovery by searching only the expected reference within a narrow [RFC 3339 date range](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-api/search-order/get). Verify the full identity again before acting. Run the [private readback](verification.md#optional-sandbox-readback) while the register still exists. Remove only temporary fixtures whose ownership and lack of outstanding orders are established.
+
+For an [expiry check](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/get-order/get), use a separate unpaid dynamic order with a short lifetime. After the deadline, search within the creation window and read the order again. Match the original cart and identifiers. Check the order and its payment independently. Elapsed time alone cannot prove either state.
 
 Use a separate order and a different Argentine test buyer for a mobile purchase. A successful scan alone cannot establish a payment. Verify the payment, any refunds and [notifications](notifications.md) independently. Point event simulation only applies to Point orders.
 

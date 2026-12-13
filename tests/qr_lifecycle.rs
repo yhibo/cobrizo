@@ -163,3 +163,87 @@ async fn qr_create_preserves_conflict_for_reconciliation() {
         Some("create-01"),
     );
 }
+
+#[tokio::test]
+async fn expired_cart_matches_the_payment_found_by_order_search() {
+    let (client, listener) = common::listener();
+    let expired = json!({
+        "id":"ORD2","type":"qr","external_reference":"cart_02","status":"expired",
+        "country_code":"ARG","currency":"ARS","total_amount":"52.20",
+        "description":"Stationery",
+        "items":[
+            {"title":"Notebook","unit_price":"12.35","quantity":2,"unit_measure":"unit"},
+            {"title":"Pen","unit_price":"7.5","quantity":1,"unit_measure":"unit"},
+            {"title":"Folder","unit_price":"20","quantity":1,"unit_measure":"unit"}
+        ],
+        "transactions":{"payments":[{
+            "id":"PAY2","amount":"52.20","status":"expired","status_detail":"expired"
+        }]}
+    });
+    let page = json!({"data":[expired]});
+    let task = tokio::spawn(sequence::serve(
+        listener,
+        vec![(200, page.to_string()), (200, expired.to_string())],
+    ));
+    let search = cobrizo::order::Search {
+        begin_date: Some("2026-01-01T01:00:00.000Z".into()),
+        end_date: Some("2026-01-01T01:10:00.000Z".into()),
+        external_reference: Some("cart_02".into()),
+        limit: Some(2),
+        ..Default::default()
+    };
+    let page = client.order().search(&search).await.unwrap();
+    let Some([hit]) = page.data.as_deref() else {
+        panic!("expected one search hit");
+    };
+    assert_eq!(hit.external_reference, search.external_reference);
+    assert_eq!(hit.status.as_deref(), Some("expired"));
+    let order = client.qr().get(&hit.id).await.unwrap();
+    assert_eq!(order.id, hit.id);
+    assert_eq!(order.external_reference, hit.external_reference);
+    assert_eq!(order.status, "expired");
+    assert_eq!(order.description.as_deref(), Some("Stationery"));
+    let lines: Vec<_> = order
+        .items
+        .iter()
+        .map(|item| {
+            (
+                item.title.as_str(),
+                item.quantity,
+                item.unit_price.to_minor_units(2).unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        lines,
+        [("Notebook", 2, 1235), ("Pen", 1, 750), ("Folder", 1, 2000)]
+    );
+    let total = lines
+        .iter()
+        .map(|(_, n, cents)| u64::from(*n) * cents)
+        .sum::<u64>();
+    assert_eq!(order.total_amount.unwrap().to_minor_units(2), Some(total));
+    let Some([found]) = hit
+        .transactions
+        .as_ref()
+        .and_then(|t| t.payments.as_deref())
+    else {
+        panic!("expected a payment in the search hit");
+    };
+    let [payment] = order.transactions.payments.as_slice() else {
+        panic!("expected a single payment on the order");
+    };
+    assert_eq!(found.id.as_ref(), Some(&payment.id));
+    assert_eq!(found.status.as_deref(), Some("expired"));
+    assert_eq!(payment.status, "expired");
+    assert_eq!(payment.status_detail.as_deref(), Some("expired"));
+    assert_eq!(payment.amount.to_minor_units(2), Some(total));
+    let requests = task.await.unwrap();
+    let [lookup, read] = requests.as_slice() else {
+        panic!("only two reads expected")
+    };
+    let path = "/v1/orders?begin_date=2026-01-01T01%3A00%3A00.000Z\
+        &end_date=2026-01-01T01%3A10%3A00.000Z&external_reference=cart_02&limit=2&offset=0";
+    check_request(lookup, "GET", path, None);
+    check_request(read, "GET", "/v1/orders/ORD2", None);
+}

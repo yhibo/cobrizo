@@ -137,7 +137,7 @@ The [API map](docs/coverage.md) covers 81 methods across 19 resources from the [
 | [Checkout API and Payments](tests/checkout_flows.rs) | Local HTTP checks for creation, capture, uncertain responses, holds, rejection, pending cash vouchers and partial refunds. |
 | [Customers and subscriptions](tests/recurring_flows.rs) | Local HTTP checks for tokenized cards, plans, pause, resume, cancellation and the payment behind an installment. |
 | [Point, OAuth, partners and chargebacks](tests/platform_flows.rs) | Local HTTP checks for terminals, events, token refresh, advanced payments and seller-scoped reads. |
-| [Argentine QR and catalogs](docs/argentina-tests.md) | Mercado Pago test seller checks for stores, registers, static, dynamic and hybrid orders through cancellation, payment methods and an installment quote. |
+| [Argentine QR and catalogs](docs/argentina-tests.md) | Mercado Pago test seller checks for stores, registers, static, dynamic and hybrid orders through cancellation, dynamic cart expiry, payment methods and an installment quote. |
 
 Repeat the Checkout cases without credentials.
 

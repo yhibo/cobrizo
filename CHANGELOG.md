@@ -14,6 +14,6 @@
 - Added an Argentine QR workflow, store and register APIs, Point terminal operations and installment quotes.
 - Added exact decimal representations, explicit patch states, isolated request options, caller-owned idempotency keys and optional bounded read retries.
 - Added webhook signature verification, a local simulator, synthetic contract tests, fuzz targets and independent upstream comparisons.
-- Confirmed the Argentine QR test lifecycle through cancellation and recorded the [external checks](docs/argentina-tests.md).
+- Confirmed the Argentine QR test lifecycle through cancellation and dynamic cart expiry and recorded the [external checks](docs/argentina-tests.md).
 - Accepted single values alongside arrays for three payment catalog fields while retaining exact identifiers.
 - Adopted Cobrizo as the package and import name during local development. No previous release or public migration is implied.

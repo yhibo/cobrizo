@@ -137,7 +137,7 @@ El [mapa de la API](docs/coverage.md) cubre los 81 métodos de 19 recursos del [
 | [Checkout API y Payments](tests/checkout_flows.rs) | Por HTTP local, creación, captura, recuperación de respuestas inciertas, reservas, rechazos, cupones pendientes y devoluciones parciales. |
 | [Clientes y suscripciones](tests/recurring_flows.rs) | Por HTTP local, tarjetas tokenizadas, planes, pausa, reactivación, cancelación y consulta del pago asociado a una cuota. |
 | [Point, OAuth, socios y contracargos](tests/platform_flows.rs) | Por HTTP local, terminales, eventos, renovación de acceso, pagos avanzados y consultas por vendedor. |
-| [QR argentino y catálogos](docs/argentina-tests.md) | Con Mercado Pago en prueba, sucursales, cajas, órdenes estáticas, dinámicas e híbridas hasta la cancelación, consultas de medios de pago y cotización de cuotas. |
+| [QR argentino y catálogos](docs/argentina-tests.md) | Con Mercado Pago en prueba, sucursales, cajas, órdenes estáticas, dinámicas e híbridas hasta la cancelación, vencimiento de una orden dinámica con tres productos, consultas de medios de pago y cotización de cuotas. |
 
 Podés repetir los casos de Checkout sin credenciales.
 
