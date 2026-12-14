@@ -619,6 +619,89 @@ async fn virtual_point_order_uses_total_refund_after_confirming_the_simulated_pa
     read(last, "/v1/orders/ORD03");
 }
 
+#[tokio::test]
+async fn point_total_refund_412_preserves_http_status_and_retries_only_the_follow_up_read() {
+    let (client, listener) = common::listener();
+    let client = client
+        .with_options(Options {
+            read_retry: Some(cobrizo::ReadRetry {
+                max_retries: 1,
+                initial_delay: std::time::Duration::ZERO,
+                ..Default::default()
+            }),
+            ..Default::default()
+        })
+        .unwrap();
+    let orders = client.order();
+    let paid = json!({
+        "id":"ORD04","type":"point","external_reference":"point-04",
+        "status":"processed","status_detail":"accredited","currency":"ARS",
+        "transactions":{"payments":[{
+            "id":"PAY04","amount":"2740.50","status":"processed","status_detail":"accredited"
+        }]}
+    });
+    // Both the conflicting body and the later snapshot are synthetic. HTTP 412
+    // alone identifies neither the reason for rejection nor the order's state.
+    let rejection = json!({"status":409,"message":"synthetic-private-detail"});
+    let mut latest = paid.clone();
+    latest["transactions"]["payments"][0]["paid_amount"] = json!("2740.50");
+    let server = tokio::spawn(sequence::serve(
+        listener,
+        vec![
+            (200, paid.to_string()),
+            (412, rejection.to_string()),
+            (503, String::new()),
+            (200, latest.to_string()),
+        ],
+    ));
+
+    let before = orders.get(&"ORD04".parse().unwrap()).await.unwrap();
+    assert_eq!(before.status.as_deref(), Some("processed"));
+    assert_eq!(before.status_detail.as_deref(), Some("accredited"));
+    assert!(point_payment(&before).paid_amount.is_none());
+    let intent = "point-total-refund-04";
+    let error = orders
+        .refund_total(&before.id, &key(intent))
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        error,
+        Error::Request {
+            kind: Failure::UnexpectedStatus,
+            status: Some(412),
+            ..
+        }
+    ));
+    let diagnostic = format!("{error:?} {error}");
+    assert!(!diagnostic.contains("synthetic-private-detail"));
+    assert!(!diagnostic.contains(intent));
+
+    let current = orders.get(&before.id).await.unwrap();
+    check_point_order(&current, &before, 274_050);
+    assert_eq!(current.status.as_deref(), Some("processed"));
+    assert_eq!(current.status_detail.as_deref(), Some("accredited"));
+    assert_eq!(
+        point_payment(&current).paid_amount,
+        point_payment(&before).amount
+    );
+
+    let requests = server.await.unwrap();
+    let [initial, refund, follow_up, retry] = requests.as_slice() else {
+        panic!("expected one refund and three reads");
+    };
+    for request in [initial, follow_up, retry] {
+        read(request, "/v1/orders/ORD04");
+    }
+    check(
+        refund,
+        "POST",
+        "/v1/orders/ORD04/refund",
+        Some(intent),
+        None,
+    );
+    assert!(!refund.headers.contains_key("transfer-encoding"));
+}
+
 // The GET response describes the payment independently of the event request.
 struct PointDecline {
     method: Value,
