@@ -33,3 +33,15 @@ Keep the comparison program and temporary project outside this repository. The R
 6. Separately share a configuration between order cancellation with request-specific options and payment cancellation with no overrides. Compare against an isolated Rust options view followed by its parent and a distinct second intent key.
 
 The fixture tokens and test key are local stand-ins. Never reuse a test key across distinct real intents.
+
+## Orders and payment expansion
+
+On December 13, 2026 we checked ten additional requests from the verified npm package with synthetic data, fresh clients, retries disabled and an in-memory fetch replacement. These observations are separate from the method counts above.
+
+| Request | Observed in Node 3.7.0 | Rust coverage |
+|---|---|---|
+| Three Orders searches | Sent the supplied dates, page parameters or offset parameters without adding the other pagination scheme. | [Orders queries](../tests/node_variants.rs) omit automatic offset and limit when a page parameter is present. Cobrizo keeps Go defaults when no pagination is supplied. |
+| Six Orders refunds | A single split with a UUID or decimal string as `receiver_id`, or a numeric `user_id`, could omit the amount. Two partial cases included `"amount":"2.00"`. A whole-order refund omitted the body. | [Single-participant tests](../tests/split_refund.rs) keep an explicit target even when the amount is absent. |
+| One Payments create | The request used `X-Expand-Responde-Nodes`. | [Payment expansion](../tests/expanded_payment.rs) checks the documented `X-Expand-Response-Nodes` spelling and preserves both response formats. |
+
+The comparison checks serialization. It cannot establish merchant eligibility, a processor response or payment approval.

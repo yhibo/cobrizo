@@ -52,8 +52,10 @@ Cobrizo todavía no está publicado en crates.io. Para usar una revisión fija d
 ```toml
 [dependencies.cobrizo]
 git = "https://github.com/yhibo/cobrizo"
-rev = "ad31e38d2312d2610f3bf077eae66e16b3bb0a49"
+rev = "a1ce3345c010b8036faa1f4e9b49b35018870762"
 ```
+
+Si ya usás Cobrizo, revisá [qué cambió en órdenes, suscripciones y cobros recurrentes](docs/migration.md#orders-and-recurring-payments) antes de actualizar.
 
 Para trabajar con una copia local al lado de tu aplicación, usá **en su lugar** el siguiente bloque. Incluye Tokio para el simulador. Si elegiste Git, agregá sólo la sección de Tokio para ejecutar el ejemplo asíncrono.
 

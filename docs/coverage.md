@@ -190,6 +190,7 @@ For Argentina, use `client.chargeback().for_seller(seller_id)?` for both [search
 
 | Client | Methods | Evidence |
 |---|---|---|
+| `order()` | `refund_split_total` refunds one participant in full | [Split refund tests](../tests/split_refund.rs) and [identifier formats](migration.md#orders-and-recurring-payments) |
 | `qr()` | `create`, `get`, `cancel`, `refund` specialize Orders for Argentine QR | [QR contracts](qr.md) and [HTTP tests](../tests/qr.rs) |
 | `qr()` | `create_store`, `get_store`, `search_stores`, `update_store`, `delete_store` | [Stores](../src/qr/stores.rs) and [HTTP tests](../tests/qr.rs) |
 | `qr()` | `create_register`, `get_register`, `search_registers`, `update_register`, `delete_register` | [Registers](../src/qr/registers.rs) and [HTTP tests](../tests/qr.rs) |

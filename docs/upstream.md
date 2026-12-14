@@ -14,6 +14,12 @@ These stable tags matched each default branch tip at inspection. Dates are Git c
 | [Ruby 3.6.0](https://github.com/mercadopago/sdk-ruby/tree/e5d63cf95dd89f743994e09934bddd744eb204a9) | 2026-12-04 | MIT | 29 | tests/ Ruby paths containing test below that directory |
 | [.NET 3.8.0](https://github.com/mercadopago/sdk-dotnet/tree/fe5ff0fc80b50e187316eac09e32fe346245c5d1) | 2026-12-03 | MIT | 31 | MercadoPago.Tests C# paths containing test below that directory |
 
+## Go and Node check on December 13, 2026
+
+The default branches matched the pinned releases in both directions. [Go 1.17.0](https://github.com/mercadopago/sdk-go/releases/tag/1.17.0) matched `main` at `a6faa10`. [Node 3.7.0](https://github.com/mercadopago/sdk-nodejs/releases/tag/3.7.0) matched `master` at `5215c03` and the npm package. Neither comparison showed a new commit. The Go baseline and Node inventory remain unchanged.
+
+[Node proposal 496](https://github.com/mercadopago/sdk-nodejs/pull/496) was outside that release. We checked automatic payments against the [Argentine guide](https://www.mercadopago.com.ar/developers/es/docs/automatic-payments/recurring-charges). It supports the corrected expansion header and Mastercard link identifier. See the [additional request comparisons](differential.md#orders-and-payment-expansion) and [migration notes](migration.md#orders-and-recurring-payments).
+
 ## Reproducing the Node comparison
 
 The [inventory](upstream.json) records the npm archive URL, integrity, commit and publication date, root runtime exports, type-only exports, client methods, signatures and test locations. The declaration map includes internal modules shipped under dist, including helper functions. The package entry point defines the Node comparison. Source case names identify tests and occasionally misdescribe their HTTP verb. The recorded method comes from the package itself.

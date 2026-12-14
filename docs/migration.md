@@ -2,6 +2,27 @@
 
 Start with [the local order](../examples/qr.rs) and [the in-memory payment](../examples/payment.rs). They need no provider access. Use the `cobrizo` crate from Git or a local path. See the [application setup](../README.md) and [complete operation index](coverage.md).
 
+## Orders and recurring payments
+
+**Choose the refund scope explicitly.** Use the original allocation to identify the participant. Persist a distinct idempotency key for each intent. If the response is lost, reconcile the original order before taking further action.
+
+| Intent | Call on `client.order()` | Body |
+|---|---|---|
+| Whole order | `refund_total(&id, &key)` | No body |
+| One participant in full | `refund_split_total(&id, target, &key)` | Exactly one entry in `splits`, without an amount |
+| Specified amounts | `refund(&id, &request, &key)` | Positive amounts in either `splits` or `transactions` |
+
+For [Checkout API 1:N](https://www.mercadopago.com.ar/developers/es/docs/checkout-api-orders/resources/split-payments-1-n), use `order::SplitTarget::Receiver(receiver_id)` with the original string. For [Checkout Pro user IDs](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro/refund-order/post), use `order::SplitTarget::User(user_id)` with a positive integer. A batch must use a single identifier kind and distinct targets. Empty receiver IDs, whitespace or control characters in a receiver ID, and zero user IDs fail before dispatch. See the [local request tests](../tests/split_refund.rs).
+
+**Pick one pagination scheme.** For [Checkout API](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-api/search-order/get), use `page` and `page_size` with RFC 3339 dates spanning at most 30 days. Either page field now suppresses automatic offset and limit. For [Checkout Pro](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro/search-orders/get), use the dedicated `offset` and `limit` fields. Explicit values still apply. A zero limit selects the Go default of 30. Product-specific date limits remain the caller's responsibility.
+
+**Update Rust types and fixtures.**
+
+- In `pre_approval::PreApprovalUpdateResponse` and `PreApprovalResults`, `external_reference`, `date_created`, `last_modified` and `next_payment_date` changed from `Option<Id>` to `Option<String>`. Use `.as_deref()` to read them. The [subscription tests](../tests/recurring_flows.rs) preserve leading zeros in text and convert unsigned integer references to decimal text. Dates require strings when present. Parse them before comparing instants.
+- `payment::GatewayReference` adds `network_transaction_link_id`. Include it in exhaustive literals or use `..Default::default()`. Allow `..` in patterns. `Options::expand_response_nodes` now sends the documented `X-Expand-Response-Nodes` header. Update HTTP fixtures that used `Responde`.
+- Send `gateway.reference` for the [first recurring charge](https://www.mercadopago.com.ar/developers/es/docs/automatic-payments/recurring-charges). For a subsequent authorized charge, map the approved response's `expanded.gateway.reference.network_transaction_id` to `point_of_interaction.transaction_data.network_data.transaction_id`. Map Mastercard's `network_transaction_link_id` to `transaction_link_id` in the same object. The [payment tests](../tests/expanded_payment.rs) preserve legacy nested data separately. Reconcile conflicting identifiers before use.
+- Supply JSON objects with field names for [QR and discount records](../tests/qr_receipt_shape.rs), refund requests and expanded gateway references. Positional arrays now fail to decode. Collections of objects still use arrays.
+
 ## Moving from mercadopago-sdk-rust
 
 The [mercadopago-sdk-rust 0.1.1 documentation](https://docs.rs/mercadopago-sdk-rust/0.1.1/mercadopago_sdk_rust/) describes a separate Rust crate. Cobrizo has its own types and request lifecycle. Keep both clients isolated while comparing synthetic fixtures. Never send duplicate requests to a provider during a migration.

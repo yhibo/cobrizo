@@ -2,6 +2,9 @@
 
 ## 0.1.0 · Unreleased
 
+- Added [full refunds for one split participant](docs/migration.md#orders-and-recurring-payments). Orders search now omits automatic offset and limit for page-based queries. QR, discount and refund records require named fields.
+- Corrected the expansion header and preserved Mastercard network link IDs. Subscription update and search results now use strings for references and dates. Review the [source compatibility changes](docs/migration.md#orders-and-recurring-payments) and [Go and Node comparison](docs/upstream.md#go-and-node-check-on-december-13-2026).
+
 - Rejected positional arrays that could supply a test-mode flag, seller ID or QR code without named fields. The [migration notes](docs/migration.md#named-checkout-and-qr-records) cover the affected records and order items. The offline Checkout example now holds Payments search results with an inconsistent offset or limit for review.
 
 - Fixed an ambiguous Preferences lookup. A visible row with `total: 1` could pass the test check despite `paging.total: 2`. [`single_result()`](docs/migration.md#preference-response-fields) checks both counts. Search rejects positional arrays and malformed pagination. See the [mode comparison with Go](docs/go-differential.md#checkout-mode-decoding).
