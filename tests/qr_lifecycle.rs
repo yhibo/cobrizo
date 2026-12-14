@@ -2,7 +2,7 @@
 
 mod common;
 
-use cobrizo::qr::{CreateOrder, Item, Mode, Order};
+use cobrizo::qr::{CreateOrder, Item, Mode, Order, Refund};
 use cobrizo::{Error, Failure, IdempotencyKey};
 use common::Request;
 use serde_json::{Value, json};
@@ -162,6 +162,92 @@ async fn qr_create_preserves_conflict_for_reconciliation() {
         "/v1/orders",
         Some("create-01"),
     );
+}
+
+#[tokio::test]
+async fn qr_full_refund_reconciles_processing_by_id_without_reposting() {
+    let (client, listener) = common::listener();
+    let mut paid: Value = serde_json::from_str(&snapshot("processed", "accredited")).unwrap();
+    paid["transactions"]["payments"][0]["paid_amount"] = json!("24.70");
+    let record = |status: &str| {
+        json!({
+            "id": "REF1", "transaction_id": "PAY1", "amount": "24.70", "status": status
+        })
+    };
+    // The QR refund reference shows a refunded order with a still-processing refund.
+    let receipt = json!({
+        "id": "ORD1", "status": "refunded", "status_detail": "refunded",
+        "transactions": {"refunds": [record("processing")]}
+    });
+    let mut pending = paid.clone();
+    pending["transactions"]["refunds"] = json!([record("processing")]);
+    let mut settled: Value = serde_json::from_str(&snapshot("refunded", "refunded")).unwrap();
+    settled["transactions"]["payments"][0]["paid_amount"] = json!("24.70");
+    settled["transactions"]["payments"][0]["refunded_amount"] = json!("24.70");
+    settled["transactions"]["refunds"] = json!([record("processed")]);
+    let server = tokio::spawn(sequence::serve(
+        listener,
+        vec![
+            (200, paid.to_string()),
+            (201, receipt.to_string()),
+            (200, pending.to_string()),
+            (200, pending.to_string()),
+            (200, settled.to_string()),
+        ],
+    ));
+
+    let qr = client.qr();
+    let id = "ORD1".parse().unwrap();
+    let paid = qr.get(&id).await.unwrap();
+    check_order(&paid, "processed", "accredited");
+    assert!(paid.transactions.refunds.is_empty());
+    let original = &paid.transactions.payments[0];
+    assert_eq!(original.paid_amount.as_ref(), Some(&original.amount));
+
+    let key = "refund-01".parse().unwrap();
+    let ack = qr.refund(&id, &Refund::Full, &key).await.unwrap();
+    assert_eq!(ack.id, id);
+    assert_eq!(ack.status, "refunded");
+    assert!(ack.transactions.payments.is_empty());
+    let [accepted] = ack.transactions.refunds.as_slice() else {
+        panic!("expected one refund acknowledgement");
+    };
+    assert_eq!(accepted.id.as_str(), "REF1");
+    assert_eq!(accepted.transaction_id, original.id);
+    assert_eq!(accepted.amount, original.amount);
+    assert_eq!(accepted.status, "processing");
+
+    for status in ["processing", "processing", "processed"] {
+        let order = qr.get(&id).await.unwrap();
+        let [refund] = order.transactions.refunds.as_slice() else {
+            panic!("expected the acknowledged refund");
+        };
+        assert_eq!(refund.id, accepted.id);
+        assert_eq!(refund.transaction_id, original.id);
+        assert_eq!(refund.amount, accepted.amount);
+        assert_eq!(refund.status, status);
+        if status == "processing" {
+            check_order(&order, "processed", "accredited");
+            assert!(order.transactions.payments[0].refunded_amount.is_none());
+        } else {
+            check_order(&order, "refunded", "refunded");
+            assert_eq!(
+                order.transactions.payments[0].refunded_amount,
+                original.paid_amount
+            );
+        }
+    }
+
+    let requests = server.await.unwrap();
+    let [before, write, first, second, last] = requests.as_slice() else {
+        panic!("expected four reads and one refund request");
+    };
+    check_request(write, "POST", "/v1/orders/ORD1/refund", Some("refund-01"));
+    assert!(write.body.is_empty());
+    for read in [before, first, second, last] {
+        check_request(read, "GET", "/v1/orders/ORD1", None);
+        assert!(read.body.is_empty());
+    }
 }
 
 // An absent optional amount differs from a reported zero. Neither contradicts
