@@ -1,5 +1,7 @@
 # Implementation ledger
 
+- The [executable API map](coverage.md#executable-examples) covers all 19 Go packages and the additional QR, Point, pricing and webhook examples. [External reads](verification.md#provider-readbacks) are a smaller opt-in set.
+- The [Point installment preset](argentina-tests.md#point-installment-preset) returned HTTP 400. A separate [catalog check](argentina-tests.md#point-catalog-check) stopped before quoting. Neither confirms a payment.
 - The first Argentine QR slice was recorded at `a9f5c37`. Use the [current integration handoff](pos-integration.md) for the Cobrizo name, examples and recovery contract.
 - The primary Go 1.17.0 implementation checkpoint is `b1bcad1`. Follow-up `6ebfe94` protects capture amounts, transaction receipts and order recovery. The [coverage index](coverage.md) records 81 methods, plus the supplemental Node compatibility cases and additional API families.
 - [Local evidence](verification.md) includes package verification, synthetic HTTP and parser regressions, Go and Node request comparisons, webhook vectors and dependency checks. Consult the product notes for legacy limitations and deliberate differences.

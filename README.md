@@ -22,16 +22,45 @@ Expected output is `Local QR order is still awaiting payment.` The [example](exa
 
 ## Examples
 
-From the checkout, run any of these examples with `cargo run --locked --example NAME`. Each runs on loopback or in memory.
+All 25 examples run without credentials, using synthetic data in memory or on `127.0.0.1`. Run them from the repository root.
 
-- [`checkout_pro`](examples/checkout_pro.rs) · [Create and retrieve a Checkout Pro preference](docs/checkout-pro.md) with an exact numeric price.
-- [`checkout_pro_orders`](examples/checkout_pro_orders.rs) · Open a Checkout Pro order, verify the checkout link and check how the order reports the paid total.
-- [`checkout_mode`](examples/checkout_mode.rs) · Replay conflicting `live_mode` signals in Checkout Pro and Checkout API without credentials.
-- [`payment`](examples/payment.rs) · Serialize a Payments API request and a partial refund.
-- [`webhook`](examples/webhook.rs) · [Verify a v1 webhook](docs/notifications.md) and reject a changed resource ID.
-- [`qr`](examples/qr.rs) · Create an Argentine QR order and read its payment status.
-- [`qr_recovery`](examples/qr_recovery.rs) · Recover a lost response by reference and order ID.
-- [`qr_refund`](examples/qr_refund.rs) · Reconcile two partial refunds of the same amount.
+```sh
+cargo run --locked --example qr_cart
+cargo run --locked --example checkout_api
+cargo run --locked --example webhook_axum
+```
+
+Replace `qr_cart` with any name below. The merchant displays the ticket. The [buyer’s app](docs/argentina-tests.md#qr-preview-checks) controls which lines appear after scanning.
+
+| Example | What it demonstrates |
+|---|---|
+| [`qr`](examples/qr.rs) | Create an Argentine QR order and check the unpaid state. |
+| [`qr_cart`](examples/qr_cart.rs) | Show a three-line ticket, four wallet offers and cancellation in static, dynamic and hybrid modes. |
+| [`qr_stores`](examples/qr_stores.rs) | Create, find, edit and retire a branch and an attended register. |
+| [`qr_recovery`](examples/qr_recovery.rs) | Recover a lost reply without creating the order twice. |
+| [`qr_refund`](examples/qr_refund.rs) | Distinguish two partial refunds of the same amount. |
+| [`qr_full_refund`](examples/qr_full_refund.rs) | Follow one full refund from processing to confirmation by ID. |
+| [`point`](examples/point.rs) | Reconcile six event types, pending cancellation and a rejected installment preset. |
+| [`terminals`](examples/terminals.rs) | List and configure terminals, then check print actions. |
+| [`point_legacy`](examples/point_legacy.rs) | Inspect devices, payment intents and events on the original Point API. |
+| [`checkout_pro`](examples/checkout_pro.rs) | Create and read a [Checkout Pro preference](docs/checkout-pro.md). |
+| [`checkout_pro_orders`](examples/checkout_pro_orders.rs) | Check a hosted checkout URL and reconcile the order. |
+| [`checkout_api`](examples/checkout_api.rs) | Process a card token, edit transactions, capture and refund, including one split recipient. |
+| [`vouchers`](examples/vouchers.rs) | Check unpaid Rapipago and Pago Fácil vouchers, then cancel Pago Fácil. |
+| [`checkout_mode`](examples/checkout_mode.rs) | Detect conflicting `live_mode` signals before proceeding. |
+| [`merchant_orders`](examples/merchant_orders.rs) | Recover a preference and match the merchant order to its payment. |
+| [`payment`](examples/payment.rs) | Inspect exact payment and partial refund serialization. |
+| [`payments`](examples/payments.rs) | Authorize, search, capture, cancel and refund through Payments. |
+| [`catalog`](examples/catalog.rs) | Check seller, documents, methods, installment quotes and a read retry. |
+| [`customers`](examples/customers.rs) | Manage customers, synthetic card tokens and saved cards. |
+| [`subscriptions`](examples/subscriptions.rs) | Follow plans, recurring agreements, invoices and payments. |
+| [`marketplace`](examples/marketplace.rs) | Split an advanced payment and refund disbursements. |
+| [`chargebacks`](examples/chargebacks.rs) | Look up chargebacks scoped to the seller and handle a forbidden request. |
+| [`oauth`](examples/oauth.rs) | Build a PKCE authorization URL and rotate mock tokens. |
+| [`webhook`](examples/webhook.rs) | Verify a [v1 signature](docs/notifications.md) and reject an altered ID. |
+| [`webhook_axum`](examples/webhook_axum.rs) | Serve a local Axum endpoint, reject invalid deliveries and process duplicates once. |
+
+[Run the entire set](docs/verification.md#run-every-example) or browse the [API map](docs/coverage.md#executable-examples). The [optional provider reads](docs/verification.md#provider-readbacks) require an independently verified test environment. The examples never switch to the external API.
 
 ### Recover a lost reply and verify a refund
 
@@ -52,7 +81,7 @@ Cobrizo is not published on crates.io. To use a pinned Git revision, add this bl
 ```toml
 [dependencies.cobrizo]
 git = "https://github.com/yhibo/cobrizo"
-rev = "4bcff2216e77643bf08316d8a68141290704cfbc"
+rev = "47f5253d6cbf6104e1cb39f07f567bc4d4fbe041"
 ```
 
 Updating Cobrizo? Check the [Orders, subscription and recurring payment changes](docs/migration.md#orders-and-recurring-payments) before switching revisions.
@@ -139,7 +168,7 @@ The [API map](docs/coverage.md) covers 81 methods across 19 resources from the [
 | [Checkout Pro via Preferences](docs/argentina-tests.md#checkout-pro-via-preferences) | Creation, GET and search matched the test seller and preference. Search reported `live_mode: true`. The sandbox check rejected it and we stopped before opening checkout. |
 | [Checkout API order search](docs/argentina-tests.md#checkout-api-orders-search) | Page 2 with a page size of 1 returned an empty list with offset 1 and limit 1. We used a new synthetic reference. |
 | [Checkout API via Orders](docs/argentina-tests.md#checkout-api-via-orders-with-rapipago) | We verified unpaid Rapipago and [Pago Fácil](docs/argentina-tests.md#checkout-api-via-orders-with-pago-fácil) vouchers. After cancellation, the Pago Fácil payment still included a link and barcode. A [browser catalog lookup](docs/argentina-tests.md#checkout-api-card-catalog) matched Visa, issuer and installment options. [Fields returned `live_mode: true` twice](docs/argentina-tests.md#checkout-environment-diagnostics). In the second check the returned public key exactly matched the test panel. No card order was submitted. |
-| [Point in Argentina](docs/argentina-tests.md#point-with-a-virtual-terminal) | GETs confirmed all six simulated statuses on a virtual terminal, including [a Visa Debit decline](docs/argentina-tests.md#point-debit-decline), [a full refund after a QR simulation](docs/argentina-tests.md#point-qr-method-and-refund-receipt) and [a delayed transition to `action_required`](docs/argentina-tests.md#point-qr-decline-and-terminal-check). We also queried the terminal list and verified [API cancellation](docs/argentina-tests.md#point-api-cancellation) from `created`. A separate [refund request](docs/argentina-tests.md#point-refund-after-simulated-accreditation) returned 412. A later GET still showed the payment as accredited. Hardware and `cancel_at_terminal` remain unverified. |
+| [Point in Argentina](docs/argentina-tests.md#point-with-a-virtual-terminal) | GETs confirmed all six simulated statuses on a virtual terminal, including [a Visa Debit decline](docs/argentina-tests.md#point-debit-decline), [a full refund after a QR simulation](docs/argentina-tests.md#point-qr-method-and-refund-receipt) and [a delayed transition to `action_required`](docs/argentina-tests.md#point-qr-decline-and-terminal-check). We also queried the terminal list and verified [API cancellation](docs/argentina-tests.md#point-api-cancellation) from `created`. A separate [refund request](docs/argentina-tests.md#point-refund-after-simulated-accreditation) returned 412. A later GET still showed the payment as accredited. Hardware and `cancel_at_terminal` remain unverified. A [three-installment preset](docs/argentina-tests.md#point-installment-preset) returned HTTP 400. A [catalog check](docs/argentina-tests.md#point-catalog-check) stopped before requesting a quote. |
 | [Checkout Pro reconciliation](tests/hosted_checkout.rs) | Local tests cover Preferences and Orders, a signed test event, a fresh payment lookup, Merchant Order reconciliation, duplicate delivery and [uncertain cancellation](tests/hosted_cancel.rs). Cobrizo decoded an [Argentine Merchant Orders response](docs/argentina-tests.md#merchant-orders-search) with `elements: null` and an explicit zero total. |
 | [Checkout API and Payments](tests/checkout_flows.rs) | Local HTTP checks for creation, capture, uncertain responses, holds, rejection, pending cash vouchers and partial refunds. |
 | [Customers and subscriptions](tests/recurring_flows.rs) | [In Argentina](docs/argentina-tests.md#matching-a-customer-by-email-and-id), we verified creation, empty and matching email searches and lookup by ID. Profile updates and removal, saved cards, plans and subscriptions have local coverage. |

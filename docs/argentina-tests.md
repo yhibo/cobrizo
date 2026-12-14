@@ -34,7 +34,7 @@ The temporary setup used to check updates and removal was separate from the regi
 
 ## Reproduce safely
 
-Run the [QR lifecycle and recovery checks](../tests/qr_lifecycle.rs), Point simulations and Checkout cases locally without credentials. All four external readbacks are opt-in and remain ignored in this run.
+Run the [QR lifecycle and recovery checks](../tests/qr_lifecycle.rs), Point simulations and Checkout cases locally without credentials. All seven external readbacks are opt-in and remain ignored in this run.
 
 ```sh
 cargo test --locked --test qr_lifecycle --example qr_recovery
@@ -262,6 +262,16 @@ A later read verified the seller again. A two-minute creation window with the ex
 | Payment method | Visa Debit (`debvisa`), `installments=1` |
 
 The response showed no positive paid, confirmed or refunded amount, authorization code or refund entry. The [local regression](../tests/node_variants.rs) checks that the event omits installments while the receipt retains the reported count. This verifies the simulator and GET response. It does not measure webhook delivery, a real issuer decision or physical hardware.
+
+### Point installment preset
+
+On December 14, 2026, we verified a dedicated Point application in **Prueba**. The seller lookup returned HTTP 200 with the expected identity, country AR, site MLA and test-user tag. We requested one new Point order for ARS 2,501.00 on the standard virtual terminal with a ten-minute lifetime, `no_ticket`, credit card, three installments and `installments_cost=buyer`.
+
+The creation request returned **HTTP 400**. The check retained no provider error body or confirmed order ID. We stopped before cancellation, events or search and did not repeat the POST. The [Point guide](https://www.mercadopago.com.ar/developers/es/docs/mp-point/payment-processing) lists prior commercial enablement for preset installments. The response status alone cannot establish whether enablement caused this rejection. The [local Point example](../examples/point.rs) verifies the preset request and a synthetic 400, plus a separate simulated terminal cancellation. External acceptance and asynchronous cancellation remain open.
+
+### Point catalog check
+
+In a separate read-only check on December 14, 2026, the same application's test seller matched and the identification catalog included DNI. The payment-method list contained a Visa record, but the combined check for a unique, active credit entry failed. That run did not distinguish a duplicate ID, a status mismatch or a payment type mismatch. It stopped before the quote. The [catalog reader](../tests/sandbox/catalog.rs) now distinguishes those conditions locally. No payment, card data or order was submitted by this reader. The earlier [successful quote](#observed-results) was for a different application.
 
 ## Checkout Pro via Orders
 

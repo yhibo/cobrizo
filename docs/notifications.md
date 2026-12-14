@@ -8,6 +8,12 @@ Run the [offline example](../examples/webhook.rs) with `cargo run --locked --exa
 
 The [Rust implementation](../src/webhook.rs) and [regressions](../tests/webhook.rs) cover duplicate inputs, invalid signatures, timestamp handling and binding the event to an expected resource. Use `cargo test --locked --test webhook` to reproduce them. The [local QR example](../examples/qr.rs) separately demonstrates reading an order.
 
+## Run an Axum receiver locally
+
+`cargo run --locked --example webhook_axum` starts an [Axum receiver](../examples/webhook_axum.rs) on a temporary loopback port. A synthetic sender signs a current manifest. Six altered deliveries fail, including duplicate headers, a repeated query key and a mismatched body ID. Two concurrent valid deliveries share one authenticated lookup against the local Orders simulator. The receiver shuts down on completion.
+
+The single-sale lock lasts only for the process lifetime. A deployed consumer needs durable deduplication, trusted routing, bounded processing and recovery after a crash. The fixture uses a public key string for HMAC demonstration only. It cannot establish whether a given QR integration receives signed events. See [product boundaries](#product-boundaries).
+
 ## Handling a delivery
 
 1. Choose the application's Webhook signing key from trusted endpoint configuration. Keep it separate from the API token, OAuth secret and TLS provider. Reject oversized requests before buffering. Preserve every occurrence of the two HTTP headers and decoded query parameter.

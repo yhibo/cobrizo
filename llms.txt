@@ -4,6 +4,10 @@
 
 ## Get started
 
+- [Executable API map](https://github.com/yhibo/cobrizo/blob/main/docs/coverage.md#executable-examples) connects 25 credential-free Rust examples with client operations.
+- [Run every example](https://github.com/yhibo/cobrizo/blob/main/docs/verification.md#run-every-example) covers the same binaries CI runs.
+- [Protected GET checks](https://github.com/yhibo/cobrizo/blob/main/docs/verification.md#provider-readbacks) require a separately verified Argentine test context.
+
 - [English README](https://github.com/yhibo/cobrizo/blob/main/README.md): Cargo installation, a pinned revision and runnable examples.
 - [Español](https://github.com/yhibo/cobrizo/blob/main/README.es.md): instalación y ejemplos para integrar Mercado Pago con Rust.
 - [Português](https://github.com/yhibo/cobrizo/blob/main/docs/pt-BR.md): primeiros passos e limites da verificação por país.

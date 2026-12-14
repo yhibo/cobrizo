@@ -22,16 +22,45 @@ Si ves `Local QR order is still awaiting payment.`, la orden está pendiente de 
 
 ## Ejemplos
 
-Desde la carpeta del repositorio, ejecutá `cargo run --locked --example NOMBRE` con el nombre que elijas. Los ejemplos usan un servidor local o se ejecutan en memoria.
+Los 25 ejemplos funcionan sin credenciales. Usan datos ficticios en memoria o en `127.0.0.1`. Ejecutalos desde la raíz del repositorio.
 
-- [`checkout_pro`](examples/checkout_pro.rs) · [Crear y consultar una preferencia de Checkout Pro](docs/checkout-pro.es.md) con un precio numérico exacto.
-- [`checkout_pro_orders`](examples/checkout_pro_orders.rs) · Crear una orden para Checkout Pro, verificar el enlace de pago y comprobar si se informó el total pagado.
-- [`checkout_mode`](examples/checkout_mode.rs) · Reproducí las señales contradictorias de `live_mode` en Checkout Pro y Checkout API sin credenciales.
-- [`payment`](examples/payment.rs) · Serializar una solicitud de pago y una devolución parcial.
-- [`webhook`](examples/webhook.rs) · [Verificar un webhook v1](docs/notifications.md) y rechazar un ID de recurso alterado.
-- [`qr`](examples/qr.rs) · Crear una orden QR argentina y consultar el estado del pago.
-- [`qr_recovery`](examples/qr_recovery.rs) · Recuperar una respuesta perdida mediante la referencia y el ID de la orden.
-- [`qr_refund`](examples/qr_refund.rs) · Conciliar dos devoluciones parciales del mismo importe.
+```sh
+cargo run --locked --example qr_cart
+cargo run --locked --example checkout_api
+cargo run --locked --example webhook_axum
+```
+
+Reemplazá `qr_cart` por cualquier nombre de la tabla. El ticket lo muestra el comercio. [La app del comprador](docs/argentina-tests.md#qr-preview-checks) controla qué renglones se ven al escanear.
+
+| Ejemplo | Qué podés probar |
+|---|---|
+| [`qr`](examples/qr.rs) | Creá una orden QR argentina y verificá que siga impaga. |
+| [`qr_cart`](examples/qr_cart.rs) | Mostrá un ticket de tres renglones y cuatro ofertas. Cancelá en modo fijo, dinámico e híbrido. |
+| [`qr_stores`](examples/qr_stores.rs) | Creá, buscá, editá y eliminá una sucursal y una caja atendida. |
+| [`qr_recovery`](examples/qr_recovery.rs) | Recuperá una respuesta perdida sin duplicar la orden. |
+| [`qr_refund`](examples/qr_refund.rs) | Distinguí dos devoluciones parciales del mismo importe. |
+| [`qr_full_refund`](examples/qr_full_refund.rs) | Seguí una devolución total en proceso hasta confirmarla por ID. |
+| [`point`](examples/point.rs) | Conciliá los seis tipos de evento, una cancelación pendiente y un rechazo de cuotas preseleccionadas. |
+| [`terminals`](examples/terminals.rs) | Listá y configurá terminales y comprobá las acciones de impresión. |
+| [`point_legacy`](examples/point_legacy.rs) | Consultá dispositivos, intenciones de pago y eventos de la API anterior de Point. |
+| [`checkout_pro`](examples/checkout_pro.rs) | Creá y consultá una [preferencia de Checkout Pro](docs/checkout-pro.es.md). |
+| [`checkout_pro_orders`](examples/checkout_pro_orders.rs) | Verificá un enlace de Checkout Pro y conciliá la orden. |
+| [`checkout_api`](examples/checkout_api.rs) | Procesá un token de tarjeta, editá transacciones, capturá y devolvé incluso a un receptor del pago dividido. |
+| [`vouchers`](examples/vouchers.rs) | Verificá cupones impagos de Rapipago y Pago Fácil. Cancelá el de Pago Fácil. |
+| [`checkout_mode`](examples/checkout_mode.rs) | Detectá señales contradictorias de `live_mode` antes de avanzar. |
+| [`merchant_orders`](examples/merchant_orders.rs) | Recuperá una preferencia y vinculá la orden comercial con su pago. |
+| [`payment`](examples/payment.rs) | Revisá cómo se serializan un pago y una devolución parcial. |
+| [`payments`](examples/payments.rs) | Autorizá, buscá, capturá, cancelá y devolvé con Payments. |
+| [`catalog`](examples/catalog.rs) | Consultá vendedor, documentos, medios y cuotas. Probá un reintento de lectura. |
+| [`customers`](examples/customers.rs) | Gestioná clientes, tokens simulados y tarjetas guardadas. |
+| [`subscriptions`](examples/subscriptions.rs) | Seguí planes, suscripciones, facturas y pagos. |
+| [`marketplace`](examples/marketplace.rs) | Dividí un pago avanzado y devolvé desembolsos. |
+| [`chargebacks`](examples/chargebacks.rs) | Consultá contracargos por vendedor y manejá un acceso denegado. |
+| [`oauth`](examples/oauth.rs) | Generá un enlace de autorización con PKCE y rotá tokens simulados. |
+| [`webhook`](examples/webhook.rs) | Verificá una [firma v1](docs/notifications.md) y rechazá un ID alterado. |
+| [`webhook_axum`](examples/webhook_axum.rs) | Levantá un receptor Axum local, rechazá avisos inválidos y conciliá una sola vez ante duplicados. |
+
+[Ejecutá todo el conjunto](docs/verification.md#run-every-example) o consultá la [cobertura por API](docs/coverage.md#executable-examples). Las [consultas opcionales de Prueba](docs/verification.md#provider-readbacks) requieren un entorno verificado por separado. Los ejemplos nunca cambian a la API externa.
 
 ### Recuperá una orden y verificá una devolución
 
@@ -52,7 +81,7 @@ Cobrizo todavía no está publicado en crates.io. Para usar una revisión fija d
 ```toml
 [dependencies.cobrizo]
 git = "https://github.com/yhibo/cobrizo"
-rev = "4bcff2216e77643bf08316d8a68141290704cfbc"
+rev = "47f5253d6cbf6104e1cb39f07f567bc4d4fbe041"
 ```
 
 Si ya usás Cobrizo, revisá [qué cambió en órdenes, suscripciones y cobros recurrentes](docs/migration.md#orders-and-recurring-payments) antes de actualizar.
@@ -139,7 +168,7 @@ El [mapa de la API](docs/coverage.md) cubre los 81 métodos de 19 recursos del [
 | [Checkout Pro con Preferencias](docs/argentina-tests.md#checkout-pro-via-preferences) | El alta, la consulta y la búsqueda coincidieron en vendedor y preferencia. La búsqueda informó `live_mode: true`. El control de prueba rechazó el resultado y frenamos antes de abrir el checkout. |
 | [Búsqueda de órdenes de Checkout API](docs/argentina-tests.md#checkout-api-orders-search) | Pedimos la página 2 con un resultado por página y una referencia ficticia nueva. Recibimos una lista vacía con `offset=1` y `limit=1`. |
 | [Checkout API con Orders](docs/argentina-tests.md#checkout-api-via-orders-with-rapipago) | Verificamos cupones impagos de Rapipago y [Pago Fácil](docs/argentina-tests.md#checkout-api-via-orders-with-pago-fácil). Tras cancelar el de Pago Fácil, la API seguía mostrando un enlace y un código de barras. Una [consulta de catálogo en el navegador](docs/argentina-tests.md#checkout-api-card-catalog) confirmó Visa, emisor y cuotas. [Fields devolvió `live_mode: true` dos veces](docs/argentina-tests.md#checkout-environment-diagnostics). En la segunda prueba, la clave pública devuelta coincidió exactamente con la del panel de Prueba. No enviamos ninguna orden con tarjeta. |
-| [Point en Argentina](docs/argentina-tests.md#point-with-a-virtual-terminal) | Confirmamos por GET los seis estados simulables en una terminal virtual, entre ellos [un rechazo de Visa Débito](docs/argentina-tests.md#point-debit-decline), [la devolución total tras simular QR en Point](docs/argentina-tests.md#point-qr-method-and-refund-receipt) y [la transición demorada a `action_required`](docs/argentina-tests.md#point-qr-decline-and-terminal-check). También consultamos la lista de terminales y verificamos la [cancelación por API](docs/argentina-tests.md#point-api-cancellation) desde `created`. Otro [pedido de devolución por API](docs/argentina-tests.md#point-refund-after-simulated-accreditation) recibió un 412. Al volver a consultar, el pago seguía acreditado. Quedan por probar la terminal física y `cancel_at_terminal`. |
+| [Point en Argentina](docs/argentina-tests.md#point-with-a-virtual-terminal) | Confirmamos por GET los seis estados simulables en una terminal virtual, entre ellos [un rechazo de Visa Débito](docs/argentina-tests.md#point-debit-decline), [la devolución total tras simular QR en Point](docs/argentina-tests.md#point-qr-method-and-refund-receipt) y [la transición demorada a `action_required`](docs/argentina-tests.md#point-qr-decline-and-terminal-check). También consultamos la lista de terminales y verificamos la [cancelación por API](docs/argentina-tests.md#point-api-cancellation) desde `created`. Otro [pedido de devolución por API](docs/argentina-tests.md#point-refund-after-simulated-accreditation) recibió un 412. Al volver a consultar, el pago seguía acreditado. Quedan por probar la terminal física y `cancel_at_terminal`. Una [preselección de tres cuotas](docs/argentina-tests.md#point-installment-preset) devolvió HTTP 400. Una [consulta de catálogo](docs/argentina-tests.md#point-catalog-check) se detuvo antes de cotizar. |
 | [Conciliación de Checkout Pro](tests/hosted_checkout.rs) | Las pruebas locales cubren Preferencias y Orders, un aviso firmado, la consulta del pago, la conciliación de la orden comercial, avisos duplicados y [cancelación con respuesta incierta](tests/hosted_cancel.rs). Cobrizo interpretó una [respuesta de órdenes comerciales en Argentina](docs/argentina-tests.md#merchant-orders-search) con `elements: null` y un total explícito de cero. |
 | [Checkout API y Payments](tests/checkout_flows.rs) | Por HTTP local, creación, captura, recuperación de respuestas inciertas, reservas, rechazos, cupones pendientes y devoluciones parciales. |
 | [Clientes y suscripciones](tests/recurring_flows.rs) | [En Argentina](docs/argentina-tests.md#matching-a-customer-by-email-and-id) verificamos el alta, la búsqueda por correo con y sin resultados y la consulta por ID. Las pruebas locales cubren cambios y bajas de clientes, tarjetas guardadas, planes y suscripciones. |

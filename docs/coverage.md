@@ -6,6 +6,25 @@ The primary Go release has 81 methods across 19 packages. It includes four autom
 
 Each row below links a Rust module and the synthetic regression for its call shape. Use `cargo test --locked --test wire`, `cargo test --locked --test go` and `cargo test --locked --test go_models`. Run `cargo test --locked --test coverage` to validate the inventories. See [Argentine sandbox observations](argentina-tests.md) for the subset exercised externally. API errors, optional fields and eligibility can vary. See [limitations and design](../PORTING.md).
 
+## Executable examples
+
+Use `cargo run --locked --example NAME` from the checkout. The [full English index](../README.md#examples) and [índice en español](../README.es.md#ejemplos) link each program. These examples exercise the client with synthetic responses or run entirely in memory. They cover the operation families below, including the Go methods in the following tables. See [provider readbacks](verification.md#provider-readbacks) for the narrower set of external checks.
+
+| Client or module | Start here | Scope |
+|---|---|---|
+| `qr` | [qr](../examples/qr.rs), [qr_cart](../examples/qr_cart.rs), [qr_stores](../examples/qr_stores.rs) | Orders in three modes, items, alternative prices, cancellation and the full store and register lifecycle |
+| `qr`, `order` | [qr_recovery](../examples/qr_recovery.rs), [qr_full_refund](../examples/qr_full_refund.rs), [qr_refund](../examples/qr_refund.rs) | Lost replies, full and partial refunds, stale reads and payment links |
+| `order`, `point`, `terminals` | [point](../examples/point.rs), [point_legacy](../examples/point_legacy.rs), [terminals](../examples/terminals.rs) | Virtual events, terminal cancellation, device intents, configuration and print actions |
+| `order` | [checkout_api](../examples/checkout_api.rs), [checkout_pro_orders](../examples/checkout_pro_orders.rs), [vouchers](../examples/vouchers.rs) | Cards, transaction changes, processing, capture, refunds, split targets, hosted checkout and unpaid tickets |
+| `preference`, `merchant_order` | [checkout_pro](../examples/checkout_pro.rs), [merchant_orders](../examples/merchant_orders.rs), [checkout_mode](../examples/checkout_mode.rs) | Creation, lookup, update, search, payment matching and conflicting environment signals |
+| `payment`, `payment_refund` | [payment](../examples/payment.rs), [payments](../examples/payments.rs) | Serialization, search, pagination, updates, capture, cancellation and refunds |
+| `user`, `identification_type`, `payment_method`, `installments` | [catalog](../examples/catalog.rs) | Seller, DNI, Visa quotes and a bounded read retry |
+| `customer`, `customer_card`, `card_token` | [customers](../examples/customers.rs) | Profiles, search, tokens, both card interfaces and removal |
+| `pre_approval_plan`, `pre_approval`, `invoice` | [subscriptions](../examples/subscriptions.rs) | Plans, agreements, pagination and recurring payments |
+| `advanced_payment`, `disbursement_refund` | [marketplace](../examples/marketplace.rs) | Split disbursements, capture, release dates and refunds |
+| `chargeback`, `oauth` | [chargebacks](../examples/chargebacks.rs), [oauth](../examples/oauth.rs) | Seller-specific and legacy queries, authorization URL, PKCE, grant and refresh |
+| `webhook` | [webhook](../examples/webhook.rs), [webhook_axum](../examples/webhook_axum.rs) | Fixed and current clocks, signature binding, duplicate delivery and authenticated order lookup |
+
 ## Go 1.17.0
 
 ### [advancedpayment](../src/advanced_payment.rs)

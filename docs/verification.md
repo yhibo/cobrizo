@@ -75,19 +75,25 @@ cargo test --locked
 cargo test --locked --all-features
 cargo +1.90.0 test --locked --all-features
 RUSTDOCFLAGS="-D warnings" cargo doc --locked --all-features --no-deps
-cargo run --locked --example qr
-cargo run --locked --example qr_recovery
-cargo run --locked --example qr_refund
-cargo run --locked --example payment
-cargo run --locked --example checkout_pro
-cargo run --locked --example checkout_pro_orders
-cargo run --locked --example checkout_mode
-cargo run --locked --example webhook
 cargo build --locked --release --examples
 cargo bench --locked --bench offline
 ```
 
-The [QR order](../examples/qr.rs), [lost reply](../examples/qr_recovery.rs), [partial refund](../examples/qr_refund.rs), [Checkout Pro Preferences](../examples/checkout_pro.rs), [Checkout Pro Orders](../examples/checkout_pro_orders.rs) and [environment diagnostics](../examples/checkout_mode.rs) examples are test targets in the [manifest](../Cargo.toml). The default suite exercises all six main functions and their negative cases. Run them separately with `cargo test --locked --examples`.
+### Run every example
+
+Fetch dependencies once. In Bash, run every binary and stop at the first failure. These programs need no credentials, browser, terminal hardware or external server. They exit automatically. For the method map see [executable examples](coverage.md#executable-examples).
+
+```bash
+set -euo pipefail
+cargo fetch --locked
+for path in examples/*.rs; do
+  name="$(basename "$path" .rs)"
+  cargo run --frozen --example "$name"
+done
+cargo test --frozen --examples
+```
+
+The [workflow](../.github/workflows/ci.yml) discovers every top-level Rust example. The loop executes each main function. The last command runs test functions, including negative cases. The [manifest](../Cargo.toml) enables those checks in the default suite. No example takes an access token from the environment. Sample write keys and resource IDs are synthetic. Generate and persist a unique key for each new real intent.
 
 At an earlier checkpoint with only the eight QR example checks included, Rust 1.100.1 on aarch64-apple-darwin passed 213 tests by default and 218 with all features, with the external readback ignored. Both optimized binaries ran with only a system path in the environment. A clean checkout of the staged sources also passed both examples and their eight checks on Rust 1.90.0.
 
@@ -116,17 +122,41 @@ cargo deny --locked check
 cargo deny --config deny.toml --manifest-path fuzz/Cargo.toml --locked check
 ```
 
-On 2026-12-12 cargo-audit scanned 169 primary and 163 fuzz lockfile dependencies against 1,641 advisories with no reported vulnerability. The two cargo-deny checks passed for advisories, bans, licenses and sources. The all-target graph includes two major versions of the procedural macro parser syn. The LLVM fuzz exception is unused in the main graph. These warnings remain visible. The native host duplicate check was empty. Feature inspection found AWS-LC and no active OpenSSL or ring dependency in the native graph. [Design](../PORTING.md) and [rights](licenses.md) describe the provider and license decisions.
+On 2026-12-14 cargo-audit scanned 174 primary and 163 fuzz lockfile dependencies against 1,645 advisories with no reported vulnerability. The two cargo-deny checks passed for advisories, bans, licenses and sources. The all-target graph includes two major versions of the procedural macro parser syn. The LLVM fuzz exception is unused in the main graph. These warnings remain visible. The native host duplicate check was empty. Feature inspection found AWS-LC and no active OpenSSL or ring dependency in the native graph. [Design](../PORTING.md) and [rights](licenses.md) describe the provider and license decisions.
 
 ## Order environment checks
 
 The Checkout and QR test readers require the expected seller, site `MLA` and tag `test_user`. A reported seller country must agree with Argentina. The [Orders GET reference](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro/get-order/get) does not promise a `live_mode` field. The SDK preserves a boolean when supplied on an order or a payment. Both [`order::OrderResponse`](../src/order.rs) and [`qr::Order`](../src/qr/orders.rs) expose `reports_live_mode()`. This method returns true when the order or any payment explicitly reports live mode. The sandbox readers and the local QR and Checkout Pro examples stop on this signal. Missing fields and `false` cannot replace independent verification in the test panel. The [model compatibility notes](migration.md#order-response-fields) explain how malformed fields are handled.
 
+## Provider readbacks
+
+All seven external checks are ignored by default, including with `--all-features`. They accept only explicit test contexts outside CI. Use the [protected build and execution procedure](#optional-sandbox-readback) for each test. Only the applicable product-specific variables belong in the process. Check the application, country, test seller and **Prueba** selector independently. Never use production credentials. These tests issue GET requests only. A passing simulation or quote cannot establish production eligibility.
+
+| Scenario | Exact test filter after `--ignored --exact` |
+|---|---|
+| [QR identity](#optional-sandbox-readback) | `isolated_qr_readback` |
+| [QR accreditation](#qr-payment-accreditation) | `qr_accredited::isolated_qr_accredited_readback` |
+| [Full QR refund](#qr-full-refund-readback) | `qr_accredited::isolated_qr_refunded_readback` |
+| [Partial QR refund](#qr-partial-refund-readback) | `qr_accredited::isolated_qr_partially_refunded_readback` |
+| [Checkout](#optional-checkout-readback) | `checkout::isolated_checkout_readback` |
+| [Catalog](#catalog-and-installments) | `catalog::isolated_catalog_readback` |
+| [Point](#point-cancellation) | `point::isolated_point_readback` |
+
+### Catalog and installments
+
+Use [the catalog test](../tests/sandbox/catalog.rs) with only `COBRIZO_TEST_ACCESS_TOKEN`, `COBRIZO_TEST_SELLER` and `COBRIZO_TEST_CONTEXT=confirmed-dedicated-mla-catalog-test`. Supply the seller as 1–20 positive decimal digits, without leading zeros. The seller must match, with MLA, AR and the test-user tag. The remaining checks require DNI, exactly one Visa record with credit type and active status, and a quote for ARS 1,000.00 that includes a single installment at that price. No BIN, issuer or card details are sent. A mismatch stops later requests. This check cannot independently identify the application. See the [Point application result](argentina-tests.md#point-catalog-check).
+
+### Point cancellation
+
+Use [the Point test](../tests/sandbox/point.rs) only for a previously canceled test order on the standard virtual terminal. Set `COBRIZO_TEST_CONTEXT=confirmed-dedicated-mla-point-cancellation`. Supply `COBRIZO_TEST_ACCESS_TOKEN`, `COBRIZO_TEST_APPLICATION` and `COBRIZO_TEST_SELLER` from Prueba. Supply `COBRIZO_TEST_ORDER`, `COBRIZO_TEST_PAYMENT`, `COBRIZO_TEST_EXTERNAL_REFERENCE` and `COBRIZO_TEST_CENTS` from the original intent. The order ID starts with `ORDTST` and the payment ID with `PAY`. Each has a nonempty suffix of uppercase ASCII letters or digits, with a maximum of 64 bytes including the prefix. The original reference allows 1–64 ASCII letters, digits, underscores or hyphens. Use a positive integer amount in ARS cents without leading zeros and distinct positive decimal seller and application IDs.
+
+The two reads require a test seller, the expected virtual terminal, ARS, `no_ticket`, the original order and its only payment. The payment must show `canceled_by_api`. This check cannot cancel anything. It models the [previously observed synchronous outcome](argentina-tests.md#point-api-cancellation). The new reader has local test coverage only.
+
 ## Optional sandbox readback
 
 **The identity check passed separately on 2026-12-12.** The [operation record](argentina-tests.md) distinguishes this readback from separately authorized writes and the later [payment check](#qr-payment-accreditation). No production operation belongs in this test suite.
 
-Run the synthetic checks with `cargo test --locked --features sandbox --test sandbox`. They exercise identity mismatches and a local HTTP server. The external test remains ignored.
+Run the synthetic checks with `cargo test --locked --features sandbox --test sandbox`. They exercise identity mismatches and a local HTTP server. External checks remain ignored.
 
 1. Build **without credentials** so Cargo and dependency build scripts never inherit them. Run `cargo test --locked --features sandbox --test sandbox --no-run` and note the exact executable path Cargo prints for `tests/sandbox.rs`.
 2. Before any API call, verify a dedicated Argentine QR application, test seller, test register and existing test order. In the [QR credentials panel](https://www.mercadopago.com.ar/developers/es/docs/qr-code/create-application), confirm the **Prueba** environment. Both test and production tokens can start with `APP_USR`. The shared API host and token prefix cannot establish the environment.
@@ -166,6 +196,12 @@ The order must show automatic processing and one of the [documented successful Q
 3. Run the compiled sandbox test executable with `--ignored --exact qr_accredited::isolated_qr_refunded_readback`. Check that exactly one test ran. The test refuses to run when `CI` is set.
 
 This check covers a single full-price payment with exactly one full refund and no itemized refund allocations. The order and payment must both report `refunded/refunded`. The refund must be `processed` and reference the original payment. Its amount and the cumulative `refunded_amount` must match the original total. Missing totals, partial refunds and pending responses fail this strict check. See the [Argentine refund timeline](argentina-tests.md#full-refund-of-a-dynamic-qr-order) for the separate write and follow-up reads.
+
+### QR partial refund readback
+
+The [partial reader](../tests/sandbox/qr_accredited.rs) has synthetic coverage only. Start with the [QR purchase inputs](#qr-payment-accreditation) and use `COBRIZO_TEST_CONTEXT=confirmed-dedicated-mla-qr-partial-refund`. Add `COBRIZO_TEST_REFUND` from the original acknowledgement and `COBRIZO_TEST_REFUND_CENTS` from the independent intent. Use a positive integer with no leading zeros, strictly less than `COBRIZO_TEST_CENTS`. Run only `--ignored --exact qr_accredited::isolated_qr_partially_refunded_readback`.
+
+The specific fixture expects one partial refund in `processed`, linked to the payment, and an exact cumulative refund amount. It conservatively expects the order to show `processed/partially_refunded` and payment to show `processed/accredited`. More than one refund or a pending result needs separate reconciliation. For multiple refunds see [the local example](../examples/qr_refund.rs).
 
 ## Optional Checkout readback
 
