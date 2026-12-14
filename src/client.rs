@@ -304,8 +304,10 @@ impl Client {
             request_id: request_id.clone(),
             retry_after,
             invalid_retry_after,
+            // A 402 can report a failed transaction on an already created order.
             indeterminate: write
-                && (!matches!(status, 400..=499) || matches!(status, 408 | 409 | 423 | 424 | 425)),
+                && (!matches!(status, 400..=499)
+                    || matches!(status, 402 | 408 | 409 | 423 | 424 | 425)),
         };
         if !response.status().is_success() {
             return Err(fail(Failure::from_status(status)));

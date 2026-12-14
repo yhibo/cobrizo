@@ -1,4 +1,7 @@
 mod common;
+#[path = "common/sequence.rs"]
+mod sequence;
+
 use cobrizo::{
     Client, Error, Failure, Id, IdempotencyKey, Options,
     order::{Events, Refund},
@@ -309,6 +312,52 @@ async fn bounded_read_retries_never_extend_to_writes() {
         *attempts.lock().unwrap(),
         [(1, Failure::Server), (2, Failure::RateLimited)]
     );
+}
+
+#[tokio::test]
+async fn payment_failure_can_leave_an_order_created_without_replaying_the_write() {
+    let (client, listener) = common::listener();
+    let client = client
+        .with_options(Options {
+            read_retry: Some(cobrizo::ReadRetry {
+                max_retries: 1,
+                on_retry: Some(std::sync::Arc::new(|_, _| panic!("unexpected 402 retry"))),
+                ..Default::default()
+            }),
+            ..Default::default()
+        })
+        .unwrap();
+    let body = r#"{"id":"ORD1","message":"sensitive-response","status":"failed"}"#;
+    let server = tokio::spawn(sequence::serve(listener, vec![(402, body.to_owned()); 2]));
+    let draft = serde_json::from_value(json!({
+        "type":"online", "external_reference":"sensitive-request", "total_amount":"10.00",
+        "transactions":{"payments":[{"amount":"10.00"}]}
+    }))
+    .unwrap();
+    let write = client.order().create(&draft, &key()).await.unwrap_err();
+    let read = client.order().get(&id()).await.unwrap_err();
+
+    let requests = server.await.unwrap();
+    assert_eq!(requests[0].method, "POST");
+    assert_eq!(requests[0].target, "/v1/orders");
+    assert_eq!(requests[0].headers["x-idempotency-key"], "one-intent");
+    assert_eq!(requests[1].method, "GET");
+    assert_eq!(requests[1].target, "/v1/orders/ORD1");
+    for error in [&write, &read] {
+        assert!(matches!(
+            error,
+            Error::Request {
+                kind: Failure::Payment,
+                status: Some(402),
+                ..
+            }
+        ));
+        let rendered = format!("{error:?} {error}");
+        assert!(!rendered.contains("sensitive-"));
+        assert!(!rendered.contains("one-intent"));
+    }
+    assert!(!read.is_indeterminate());
+    assert!(write.is_indeterminate());
 }
 
 #[tokio::test]

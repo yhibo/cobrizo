@@ -84,6 +84,10 @@ pub enum Error {
 }
 impl Error {
     /// Whether a dispatched write might have taken effect.
+    ///
+    /// A write returning HTTP 402 can create an order with a failed transaction.
+    /// Reconcile it by ID or by the original external reference. A `false` result
+    /// cannot rule out effects from an earlier attempt on the same intent.
     pub fn is_indeterminate(&self) -> bool {
         matches!(
             self,

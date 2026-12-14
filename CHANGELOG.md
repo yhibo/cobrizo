@@ -2,6 +2,8 @@
 
 ## 0.1.0 · Unreleased
 
+- Marked HTTP 402 write failures as potentially applied. Checkout can create an order even when one transaction fails. [Reconcile the original intent](docs/troubleshooting.md#reconciliation) before deciding whether to retry.
+
 - Verified [two Argentine mobile QR purchases](docs/argentina-tests.md#mobile-qr-purchase) through their original orders and payments. The first payment reference matched the receipt. The second order [preserved a multiline description](docs/argentina-tests.md#multiline-description-after-payment) that the buyer’s Activity view omitted.
 - Added exact optional minimum and maximum amounts to installment plans. Card settings now accept both documented card number length formats. Quote and card records require named fields. A [separate browser check](docs/argentina-tests.md#checkout-api-card-catalog) confirmed an issuer and installment options without creating a payment.
 
