@@ -33,11 +33,19 @@ fn is_argentine_test_user(user: &cobrizo::user::UserResponse) -> bool {
             .all(|country| country == "AR")
 }
 
-// Both full-price scenarios require a complete item subtotal and no reported adjustments.
+// An accreditation check must reject even a pending refund.
 fn simple_cart(order: &OrderResponse, cents: u64) -> bool {
+    order
+        .transactions
+        .as_ref()
+        .is_none_or(|tx| tx.refunds.as_ref().is_none_or(Vec::is_empty))
+        && full_price_cart(order, cents)
+}
+
+// Callers must check refund history against their expected outcome separately.
+fn full_price_cart(order: &OrderResponse, cents: u64) -> bool {
     let no_other_activity = order.transactions.as_ref().is_none_or(|tx| {
         tx.cash_outs.as_ref().is_none_or(Vec::is_empty)
-            && tx.refunds.as_ref().is_none_or(Vec::is_empty)
             && tx.chargebacks.as_ref().is_none_or(Vec::is_empty)
     });
     // This synthetic cart has no shipping charge, taxes, discounts or fees.

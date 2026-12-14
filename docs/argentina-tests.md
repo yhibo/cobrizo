@@ -34,7 +34,7 @@ The temporary setup used to check updates and removal was separate from the regi
 
 ## Reproduce safely
 
-Run the [QR lifecycle and recovery checks](../tests/qr_lifecycle.rs), Point simulations and Checkout cases locally without credentials. The three external readbacks remain ignored.
+Run the [QR lifecycle and recovery checks](../tests/qr_lifecycle.rs), Point simulations and Checkout cases locally without credentials. All four external readbacks are opt-in and remain ignored in this run.
 
 ```sh
 cargo test --locked --test qr_lifecycle --example qr_recovery
@@ -136,6 +136,8 @@ On December 14, 2026, we refunded the [multiline test purchase](#multiline-descr
 | Request one [full refund](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/refund-order/post) | `qr().refund` sent one POST with `Refund::Full`, a new idempotency key and no body. HTTP 201 returned one refund in `processing` for the full amount, with its own ID and the original payment ID as `transaction_id`. |
 | Check progress | Three GETs returned HTTP 200. The same refund was still `processing`. The payment omitted `refunded_amount`. We kept the request pending and did not repeat the POST. |
 | Reconcile later | A fresh GET returned HTTP 200. Both order and payment showed `refunded/refunded`. The single refund was `processed`, with the same refund ID and payment link as the acknowledgement. Its amount and the payment's `refunded_amount` each matched ARS 5,500.00. |
+
+A separate [read-only refund test](verification.md#qr-full-refund-readback) passed on the same order. It checked the seller and register, then retrieved the order through the general Orders client. The refund ID matched the original acknowledgement. This test cannot issue another refund.
 
 This verifies a full refund through the QR Orders API. We did not measure the transition time or verify a webhook, buyer statement or bank settlement. The [local regression](../tests/qr_lifecycle.rs) uses synthetic intermediate states and a different amount. Buyer payment with `mode=static`, QR declines, notification delivery and partial QR refunds remain open.
 
