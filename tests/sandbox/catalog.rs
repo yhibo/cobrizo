@@ -78,6 +78,9 @@ fn check_quotes(quotes: &[Quote], scope: Scope) -> Result<(), &'static str> {
     if quotes.is_empty() {
         return Err("empty quote list");
     }
+    let offer = matches!(scope, Scope::CreditOffer);
+    let mut has_credit = false;
+    let mut has_credit_plans = false;
     let mut matched = false;
     let mut has_baseline = false;
     let mut has_multiple = false;
@@ -87,13 +90,20 @@ fn check_quotes(quotes: &[Quote], scope: Scope) -> Result<(), &'static str> {
             return Err("different quote method");
         }
         match quote.payment_type_id.as_deref() {
-            Some("credit_card") => {}
+            Some("credit_card") => has_credit = true,
+            // A method-only query can return multiple payment types. An
+            // unrelated row supplies no evidence for a credit offer.
+            _ if offer => continue,
             Some(_) => return Err("different quote type"),
             None => return Err("missing quote type"),
         }
         if quote.payer_costs.is_empty() {
+            if offer {
+                continue;
+            }
             return Err("empty quote plans");
         }
+        has_credit_plans = true;
         // A one-payment plan from one issuer cannot establish the baseline for another.
         let mut baseline = false;
         let mut financed = false;
@@ -123,10 +133,14 @@ fn check_quotes(quotes: &[Quote], scope: Scope) -> Result<(), &'static str> {
         }
         has_baseline |= baseline;
         eligible_multiple |= financed;
-        matched |= baseline && (matches!(scope, Scope::UniformCatalog) || financed);
+        matched |= baseline && (!offer || financed);
     }
     if matched {
         Ok(())
+    } else if !has_credit {
+        Err("no explicit Visa credit quote")
+    } else if !has_credit_plans {
+        Err("empty quote plans")
     } else if !has_baseline {
         Err("no eligible single payment at fixture price")
     } else if !has_multiple {
@@ -460,8 +474,8 @@ async fn offer_requires_explicit_credit_and_multiple_installments_in_the_same_qu
     use serde_json::Value;
     let original: Value = serde_json::from_str(QUOTES).unwrap();
     for (variant, reason) in [
-        "missing quote type",
-        "different quote type",
+        "no explicit Visa credit quote",
+        "no explicit Visa credit quote",
         "single payments only",
         "no multiple payment plan in range",
         "no eligible single payment at fixture price",
@@ -493,6 +507,50 @@ async fn offer_requires_explicit_credit_and_multiple_installments_in_the_same_qu
         assert_eq!(
             simulate_scope(
                 &[USER, DOCUMENTS, METHODS, &quotes.to_string()],
+                Scope::CreditOffer
+            )
+            .await,
+            Err(reason)
+        );
+    }
+}
+
+#[tokio::test]
+async fn only_explicit_credit_quotes_can_supply_either_plan_in_a_mixed_response() {
+    use serde_json::{Value, json};
+    let rows: Value = serde_json::from_str(QUOTES).unwrap();
+    let credit = &rows[0];
+    let mut debit = credit.clone();
+    debit["payment_type_id"] = "debit_card".into();
+    let missing = json!({"payment_method_id":"visa","payer_costs":[]});
+    let empty =
+        json!({"payment_method_id":"visa","payment_type_id":"credit_card","payer_costs":[]});
+    for mixed in [
+        json!([debit, missing, empty, credit]),
+        json!([credit, empty, missing, debit]),
+    ] {
+        let quotes = mixed.to_string();
+        assert_eq!(
+            simulate_scope(&[USER, DOCUMENTS, METHODS, &quotes], Scope::CreditOffer).await,
+            Ok(())
+        );
+        assert!(
+            simulate(&[USER, DOCUMENTS, METHODS, &quotes])
+                .await
+                .is_err()
+        );
+    }
+    let mut single = credit.clone();
+    single["payer_costs"].as_array_mut().unwrap().pop();
+    for (mixed, reason) in [
+        (json!([debit, missing]), "no explicit Visa credit quote"),
+        (json!([empty, debit]), "empty quote plans"),
+        (json!([debit, single]), "single payments only"),
+        (json!([single, debit]), "single payments only"),
+    ] {
+        assert_eq!(
+            simulate_scope(
+                &[USER, DOCUMENTS, METHODS, &mixed.to_string()],
                 Scope::CreditOffer
             )
             .await,
