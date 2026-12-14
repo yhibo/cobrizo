@@ -108,7 +108,7 @@ Neither the create response (201) nor the direct GET (200) supplied an order des
 
 **Unexpected test accreditation.** This separate order was intended for preview only. A follow-up GET still showed `created` with no paid amount reported. The next GET showed the same order in `processed` and its only payment in `processed/accredited`. The [full-price check](verification.md#qr-payment-accreditation) retrieved the same order through the general Orders client and matched the original payment ID and ARS 5,500.00 paid. These reads cannot identify who initiated the payment or establish that scanning alone caused it. We stopped displaying the code. A test QR displayed for inspection can still be paid in the test environment.
 
-Static and hybrid payments, QR declines, notification delivery and the refund endpoint remain unverified.
+Buyer payment with `mode=static`, QR declines, notification delivery and the QR refund endpoint remain unverified.
 
 ### Hybrid QR with two line items
 
@@ -116,7 +116,17 @@ On December 14, 2026, we checked the dedicated Argentine test seller, store and 
 
 The POST returned 201. A GET by ID returned 200 and confirmed the hybrid mode, the description, two tickets at ARS 7,000.00 each and one service charge at ARS 1,500.00. The titles, quantities, unit prices and units matched. Both the order and its only payment were in `created` for ARS 15,500.00.
 
-We displayed the order-specific QR next to the merchant's itemized ticket. The buyer reported that the mobile preview showed only “Compra en local” and the total. Neither item appeared separately. We did not test the reusable register code on the phone. After the scan we checked that the order and payment were still open, canceled the order and retrieved it again. Both states were `canceled`, with no paid amount reported.
+We displayed the order-specific QR next to the merchant's itemized ticket. The buyer reported that the mobile preview showed only “Compra en local” and the total. Neither item appeared separately. After the scan we checked that the order and payment were still open, canceled the order and retrieved it again. Both states were `canceled`, with no paid amount reported.
+
+### Hybrid purchase with the register QR
+
+We used a second hybrid order for the same cart, seller, application, register and 15-minute lifetime. We used a new reference and idempotency key. The register's `qr_response.qr_code` matched before and after creation and differed from this order's `type_response.qr_data`. Only the reusable code appeared next to the ticket. We decoded the QR image at four sizes before display and compared the bytes with the register response.
+
+The buyer reported the same preview as for the order-specific code, with “Compra en local” and the total but no product rows. This comparison covers two Argentine test orders. It cannot establish how a production wallet renders the cart.
+
+The first read confirmed `created`. A later GET showed a processed order and one payment in `processed/accredited` for the entire ARS 15,500.00. A bounded search matched the seller, original reference and order ID. A fresh GET through the general Orders client linked the original payment ID to the same application and register. It confirmed the full amount, a credit card payment, the description and both line items. The response reported no refunds, cash-outs or chargebacks. We did not cancel or refund the purchase.
+
+The general GET omitted `live_mode` on both the order and payment. We verified the [test environment](https://www.mercadopago.com.ar/developers/es/docs/qr-code/test-integration) separately through the test credentials panel and the dedicated Argentine `test_user` seller. The merchant screen displayed only the register code. The API identified the paid hybrid order but did not establish which code initiated payment. The [dynamic-only accreditation test](verification.md#qr-payment-accreditation) remains separate.
 
 ## QR pricing and item categories
 

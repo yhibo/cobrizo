@@ -50,7 +50,7 @@ The [local tests](../tests/qr.rs) check both descriptions independently of the p
 
 Give each line a `title`, `unit_price`, `quantity` and `unit_measure`. Use the order's optional `description` for a short summary. The [QR migration guide](https://www.mercadopago.com.ar/developers/es/docs/qr-code/resources/migrate-dynamic-qr-model-to-orders) lists the old order-level `title` and per-item `description` as removed. Hybrid mode lets the buyer scan the register code or the order-specific code. The [QR creation API](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/create-order/post) has no documented wallet layout setting.
 
-Run the [local cart test](../tests/qr.rs) to check the full request and the retrieved items without credentials. Two tickets at ARS 7,000.00 each plus one service charge at ARS 1,500.00 result in one payment of ARS 15,500.00 in `created`. In the [separate mobile test](argentina-tests.md#hybrid-qr-with-two-line-items), the app showed the description and total without the two lines.
+Run the [local cart test](../tests/qr.rs) to check the full request and the retrieved items without credentials. Two tickets at ARS 7,000.00 each plus one service charge at ARS 1,500.00 result in one payment of ARS 15,500.00 in `created`. In two Argentine hybrid previews, both the [order-specific code](argentina-tests.md#hybrid-qr-with-two-line-items) and the [reusable register code](argentina-tests.md#hybrid-purchase-with-the-register-qr) showed the description and total without the two lines. The second order retained both items after payment.
 
 ```sh
 cargo test --locked --test qr qr_hybrid_ticket_and_service_charge -- --exact

@@ -144,7 +144,7 @@ The [API map](docs/coverage.md) covers 81 methods across 19 resources from the [
 | [Checkout API and Payments](tests/checkout_flows.rs) | Local HTTP checks for creation, capture, uncertain responses, holds, rejection, pending cash vouchers and partial refunds. |
 | [Customers and subscriptions](tests/recurring_flows.rs) | Local HTTP checks for tokenized cards, plans, pause, resume, cancellation and the payment behind an installment. |
 | [Point, OAuth, partners and chargebacks](tests/platform_flows.rs) | Local HTTP checks for terminals, events, token refresh, advanced payments and seller-scoped reads. |
-| [Argentine QR and catalogs](docs/argentina-tests.md) | We checked stores, registers, payment methods and an installment quote. We confirmed cancellation and expiry in all three QR modes. Separate orders retained an [item category and a wallet discount offer](docs/argentina-tests.md#qr-pricing-and-item-categories). The accreditation check rejected an [expired order](docs/argentina-tests.md#dynamic-qr-expiry-and-accreditation) and passed on [two mobile test purchases with dynamic QR](docs/argentina-tests.md#mobile-qr-purchase). Each order had one payment showing `processed/accredited` for the full ARS 5,500.00. |
+| [Argentine QR and catalogs](docs/argentina-tests.md) | We checked stores, registers, payment methods and an installment quote. We confirmed cancellation and expiry in all three QR modes. Separate orders retained an [item category and a wallet discount offer](docs/argentina-tests.md#qr-pricing-and-item-categories). The accreditation check rejected an [expired order](docs/argentina-tests.md#dynamic-qr-expiry-and-accreditation) and passed on [two mobile test purchases with dynamic QR](docs/argentina-tests.md#mobile-qr-purchase). Each order had one payment showing `processed/accredited` for the full ARS 5,500.00. We also verified a [hybrid test purchase with the register QR](docs/argentina-tests.md#hybrid-purchase-with-the-register-qr) for ARS 15,500.00. |
 
 Repeat the local Checkout and Point cases without credentials.
 
@@ -154,7 +154,7 @@ cargo test --locked --test platform_flows --test point_response --test node_vari
 cargo test --locked --features sandbox --test sandbox
 ```
 
-We still need to verify buyer payments through Checkout Pro via Preferences, Checkout API and static or hybrid QR, plus webhook delivery and the refund endpoint. The [optional readback](docs/verification.md#optional-checkout-readback) checks an existing test sale without creating another charge.
+We still need to verify buyer payments through Checkout Pro via Preferences, Checkout API and QR orders using `mode=static`, plus webhook delivery and the refund endpoint. The [optional readback](docs/verification.md#optional-checkout-readback) checks an existing test sale without creating another charge.
 
 ## Verify and contribute
 
