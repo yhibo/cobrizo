@@ -104,7 +104,9 @@ The buyer’s **Activity** screenshot showed approval, the total and a credit ca
 
 For a separate preview, we kept the dynamic mode, test register, three products and ARS 5,500.00 total. We used a fresh reference and idempotency key. The serialized request omitted both `description` and `title` at the order level. Each item retained its own title, quantity and unit price.
 
-Neither the create response (201) nor the direct GET (200) supplied an order description to the SDK. The GET matched all three items and showed the order and its single payment in `created`. The [local test](../tests/qr.rs) checks the distinction between an omitted field and a null value in the request. The API result alone cannot establish what the phone displays.
+Neither the create response (201) nor the direct GET (200) supplied an order description to the SDK. The GET matched all three items and showed the order and its single payment in `created`. The [local test](../tests/qr.rs) checks the distinction between an omitted field and a null value in the request. The buyer reported seeing only “Producto” in the heading and the ARS 5,500 total below it. The preview showed no product rows. Omitting the description did not make the cart visible in this test.
+
+**Unexpected test accreditation.** This separate order was intended for preview only. A follow-up GET still showed `created` with no paid amount reported. The next GET showed the same order in `processed` and its only payment in `processed/accredited`. The [full-price check](verification.md#qr-payment-accreditation) retrieved the same order through the general Orders client and matched the original payment ID and ARS 5,500.00 paid. These reads cannot identify who initiated the payment or establish that scanning alone caused it. We stopped displaying the code. A test QR displayed for inspection can still be paid in the test environment.
 
 Static and hybrid payments, QR declines, notification delivery and the refund endpoint remain unverified.
 
