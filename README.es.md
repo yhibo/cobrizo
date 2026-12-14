@@ -144,7 +144,7 @@ El [mapa de la API](docs/coverage.md) cubre los 81 métodos de 19 recursos del [
 | [Checkout API y Payments](tests/checkout_flows.rs) | Por HTTP local, creación, captura, recuperación de respuestas inciertas, reservas, rechazos, cupones pendientes y devoluciones parciales. |
 | [Clientes y suscripciones](tests/recurring_flows.rs) | Por HTTP local, tarjetas tokenizadas, planes, pausa, reactivación, cancelación y consulta del pago asociado a una cuota. |
 | [Point, OAuth, socios y contracargos](tests/platform_flows.rs) | Por HTTP local, terminales, eventos, renovación de acceso, pagos avanzados y consultas por vendedor. |
-| [QR argentino y catálogos](docs/argentina-tests.md) | Verificamos sucursales, cajas, medios de pago y cuotas. Confirmamos la cancelación y el vencimiento en los tres modos de QR. Órdenes separadas conservaron la [categoría del producto y la oferta de descuento con dinero en cuenta](docs/argentina-tests.md#qr-pricing-and-item-categories). El control de acreditación rechazó una [orden vencida](docs/argentina-tests.md#dynamic-qr-expiry-and-accreditation) y confirmó [dos compras de prueba desde el celular con QR dinámico](docs/argentina-tests.md#mobile-qr-purchase). Cada orden tuvo un solo pago con estado `processed/accredited` por el total de ARS 5.500,00. También verificamos una [compra de prueba con una orden híbrida y el QR fijo de la caja](docs/argentina-tests.md#hybrid-purchase-with-the-register-qr) por ARS 15.500,00. |
+| [QR argentino y catálogos](docs/argentina-tests.md) | Verificamos sucursales, cajas, medios de pago y cuotas. Confirmamos la cancelación y el vencimiento en los tres modos de QR. Órdenes separadas conservaron la [categoría del producto y la oferta de descuento con dinero en cuenta](docs/argentina-tests.md#qr-pricing-and-item-categories). El control de acreditación rechazó una [orden vencida](docs/argentina-tests.md#dynamic-qr-expiry-and-accreditation) y confirmó [dos compras de prueba desde el celular con QR dinámico](docs/argentina-tests.md#mobile-qr-purchase). Cada orden tuvo un solo pago con estado `processed/accredited` por el total de ARS 5.500,00. Tras tres consultas en `processing`, un nuevo GET confirmó la [devolución total del segundo pago](docs/argentina-tests.md#full-refund-of-a-dynamic-qr-order). También verificamos una [compra de prueba con una orden híbrida y el QR fijo de la caja](docs/argentina-tests.md#hybrid-purchase-with-the-register-qr) por ARS 15.500,00. |
 
 Podés repetir los casos locales de Checkout y Point sin credenciales.
 
@@ -154,7 +154,7 @@ cargo test --locked --test platform_flows --test point_response --test node_vari
 cargo test --locked --features sandbox --test sandbox
 ```
 
-Falta verificar con el proveedor los pagos en Checkout Pro con Preferencias, Checkout API y órdenes QR con `mode=static`, además de la entrega de webhooks y la API de devoluciones. La [consulta opcional](docs/verification.md#optional-checkout-readback) comprueba una venta de prueba existente sin emitir otro cobro.
+Falta verificar con el proveedor los pagos en Checkout Pro con Preferencias, Checkout API y órdenes QR con `mode=static`, además de la entrega de webhooks y las devoluciones parciales de QR. La [consulta opcional](docs/verification.md#optional-checkout-readback) comprueba una venta de prueba existente sin emitir otro cobro.
 
 ## Verificá el código y colaborá
 

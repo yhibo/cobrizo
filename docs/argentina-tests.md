@@ -1,6 +1,6 @@
 # Mercado Pago Argentina · QR, Point, Checkout Pro and Checkout API results
 
-[QR](#observed-results) · [Mobile purchase](#mobile-qr-purchase) · [Point](#point-with-a-virtual-terminal) · [Checkout Pro via Orders](#checkout-pro-via-orders) · [Preferences](#checkout-pro-via-preferences) · [Orders search](#checkout-api-orders-search) · [Rapipago](#checkout-api-via-orders-with-rapipago) · [Pago Fácil](#checkout-api-via-orders-with-pago-fácil) · [Manual order](#manual-order-in-the-checkout-api-application) · [Cards](#checkout-api-card-tokenization) · [Environment](#checkout-environment-diagnostics) · [Private readback](verification.md#optional-sandbox-readback) · [API coverage](coverage.md)
+[QR](#observed-results) · [Mobile purchase](#mobile-qr-purchase) · [Full QR refund](#full-refund-of-a-dynamic-qr-order) · [Point](#point-with-a-virtual-terminal) · [Checkout Pro via Orders](#checkout-pro-via-orders) · [Preferences](#checkout-pro-via-preferences) · [Orders search](#checkout-api-orders-search) · [Rapipago](#checkout-api-via-orders-with-rapipago) · [Pago Fácil](#checkout-api-via-orders-with-pago-fácil) · [Manual order](#manual-order-in-the-checkout-api-application) · [Cards](#checkout-api-card-tokenization) · [Environment](#checkout-environment-diagnostics) · [Private readback](verification.md#optional-sandbox-readback) · [API coverage](coverage.md)
 
 On 2026-12-12 an isolated Argentine **Código QR** test application exercised the shared Mercado Pago API. The seller was independently identified in the **Prueba** panel. The API returned the expected ID, site `MLA` and tag `test_user` from `GET /users/me`. The application ID on the test credential panel differed from the parent application's number. The **test** application ID matched the one on the retrieved orders.
 
@@ -72,7 +72,7 @@ We did not present this short-lived QR to a buyer. The image check verifies the 
 
 ## Mobile QR purchase
 
-Two mobile purchases passed the full-price check. We compared the payment reference with the receipt for the first purchase and checked a [multiline description after payment](#multiline-description-after-payment) for the second.
+Two mobile purchases with dynamic QR passed the full-price check. We compared the payment reference with the receipt for the first purchase and checked a [multiline description after payment](#multiline-description-after-payment) for the second.
 
 For the first purchase on December 14, 2026, we used Cobrizo at `6757df0` with the dedicated Argentine QR test application. We verified the seller (`MLA`, `test_user`) and the `pdv` register. This was a new dynamic order, separate from the expired carts.
 
@@ -108,8 +108,6 @@ Neither the create response (201) nor the direct GET (200) supplied an order des
 
 **Unexpected test accreditation.** This separate order was intended for preview only. A follow-up GET still showed `created` with no paid amount reported. The next GET showed the same order in `processed` and its only payment in `processed/accredited`. The [full-price check](verification.md#qr-payment-accreditation) retrieved the same order through the general Orders client and matched the original payment ID and ARS 5,500.00 paid. These reads cannot identify who initiated the payment or establish that scanning alone caused it. We stopped displaying the code. A test QR displayed for inspection can still be paid in the test environment.
 
-Buyer payment with `mode=static`, QR declines, notification delivery and the QR refund endpoint remain unverified.
-
 ### Hybrid QR with two line items
 
 On December 14, 2026, we checked the dedicated Argentine test seller, store and register. A search for QR orders in `created` over the previous 48 hours returned zero matches. We submitted a hybrid order with a fresh reference, a new idempotency key, a 15-minute lifetime and a description distinct from both product titles.
@@ -126,7 +124,20 @@ The buyer reported the same preview as for the order-specific code, with “Comp
 
 The first read confirmed `created`. A later GET showed a processed order and one payment in `processed/accredited` for the entire ARS 15,500.00. A bounded search matched the seller, original reference and order ID. A fresh GET through the general Orders client linked the original payment ID to the same application and register. It confirmed the full amount, a credit card payment, the description and both line items. The response reported no refunds, cash-outs or chargebacks. We did not cancel or refund the purchase.
 
-The general GET omitted `live_mode` on both the order and payment. We verified the [test environment](https://www.mercadopago.com.ar/developers/es/docs/qr-code/test-integration) separately through the test credentials panel and the dedicated Argentine `test_user` seller. The merchant screen displayed only the register code. The API identified the paid hybrid order but did not establish which code initiated payment. This check used the general Orders client. The [opt-in accreditation test](verification.md#qr-payment-accreditation) also supports an explicitly selected hybrid mode.
+The general GET omitted `live_mode` on both the order and payment. We verified the [test environment](https://www.mercadopago.com.ar/developers/es/docs/qr-code/test-integration) separately through the test credentials panel and the dedicated Argentine `test_user` seller. The merchant screen displayed only the register code. The API identified the paid hybrid order but did not establish which code initiated payment. We then ran the [opt-in accreditation test](verification.md#qr-payment-accreditation) with `COBRIZO_TEST_QR_MODE=hybrid`. It verified the seller, register, original order and full payment through three separate GETs.
+
+### Full refund of a dynamic QR order
+
+On December 14, 2026, we refunded the [multiline test purchase](#multiline-description-after-payment) for ARS 5,500.00. The buyer reported using a test credit card. We identified this sale by its original reference, order and payment IDs. Several other orders had the same total.
+
+| Step | Result in the Argentine QR test application |
+|---|---|
+| Verify before writing | The dedicated test seller, application, store, register, dynamic mode and three product lines matched. The [accreditation test](verification.md#qr-payment-accreditation) confirmed one full-price payment. A fresh GET reported no previous refund records. |
+| Request one [full refund](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/refund-order/post) | `qr().refund` sent one POST with `Refund::Full`, a new idempotency key and no body. HTTP 201 returned one refund in `processing` for the full amount, with its own ID and the original payment ID as `transaction_id`. |
+| Check progress | Three GETs returned HTTP 200. The same refund was still `processing`. The payment omitted `refunded_amount`. We kept the request pending and did not repeat the POST. |
+| Reconcile later | A fresh GET returned HTTP 200. Both order and payment showed `refunded/refunded`. The single refund was `processed`, with the same refund ID and payment link as the acknowledgement. Its amount and the payment's `refunded_amount` each matched ARS 5,500.00. |
+
+This verifies a full refund through the QR Orders API. We did not measure the transition time or verify a webhook, buyer statement or bank settlement. The [local regression](../tests/qr_lifecycle.rs) uses synthetic intermediate states and a different amount. Buyer payment with `mode=static`, QR declines, notification delivery and partial QR refunds remain open.
 
 ## QR pricing and item categories
 

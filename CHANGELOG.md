@@ -2,6 +2,7 @@
 
 ## 0.1.0 · Unreleased
 
+- Verified a [full Argentine QR refund](docs/argentina-tests.md#full-refund-of-a-dynamic-qr-order) and added a [local regression](tests/qr_lifecycle.rs) for a refund still processing after acceptance. The [accreditation check](docs/verification.md#qr-payment-accreditation) now matches an explicitly selected QR mode and defaults to `dynamic`.
 - Marked HTTP 402 write failures as potentially applied. Checkout can create an order even when one transaction fails. [Reconcile the original intent](docs/troubleshooting.md#reconciliation) before deciding whether to retry.
 
 - Verified [two Argentine mobile QR purchases](docs/argentina-tests.md#mobile-qr-purchase) through their original orders and payments. The first payment reference matched the receipt. The second order [preserved a multiline description](docs/argentina-tests.md#multiline-description-after-payment) that the buyer’s Activity view omitted.

@@ -679,6 +679,11 @@ impl Qr<'_> {
 
     /// Request a full or partial refund of a processed order.
     ///
+    /// A successful response may still contain a refund in `processing`.
+    /// Persist its ID and use [`Self::get`] on the original order to check the
+    /// [`RefundRecord`] status, payment link and amount before settling it.
+    /// An order marked `refunded` alone does not confirm the individual refund.
+    ///
     /// # Errors
     ///
     /// Rejects invalid partial amounts and returns transport, provider or response errors.
