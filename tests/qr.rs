@@ -553,6 +553,70 @@ fn check_stationery_cart(cart: &Value) {
 }
 
 #[tokio::test]
+async fn qr_hybrid_ticket_and_service_charge() {
+    let items = vec![
+        Item::new("Entrada General", amount("7000.00"), 2, "unit"),
+        Item::new("Cargo por servicio", amount("1500.00"), 1, "unit"),
+    ];
+    let mut draft = CreateOrder::new("PEDIDO-1045", "SUC01CAJA01", Mode::Hybrid, items).unwrap();
+    draft.description = Some("Compra en local".into());
+    let expected = json!({
+        "type":"qr", "external_reference":"PEDIDO-1045", "description":"Compra en local",
+        "config":{"qr":{"external_pos_id":"SUC01CAJA01","mode":"hybrid"}},
+        "items":[
+            {"title":"Entrada General","unit_price":"7000.00","quantity":2,"unit_measure":"unit"},
+            {"title":"Cargo por servicio","unit_price":"1500.00","quantity":1,"unit_measure":"unit"}
+        ],
+        "total_amount":"15500.00",
+        "transactions":{"payments":[{"amount":"15500.00"}]}
+    });
+    let (client, sent) = mock(
+        201,
+        r#"{
+            "id":"ORD1","type":"qr","status":"created","type_response":{"qr_data":"fixture"},
+            "transactions":{"payments":[{"id":"PAY1","status":"created","amount":"15500.00"}]}
+        }"#,
+    );
+    let created = client.qr().create(&draft, &key()).await.unwrap();
+    let request = sent.await.unwrap();
+    check(&request, "POST", "/v1/orders", true);
+    assert_eq!(body(&request), expected);
+    assert_eq!(created.qr_data(), Some("fixture"));
+
+    // The order-specific QR can be absent on retrieval. The cart is independent.
+    let response = json!({
+        "id":"ORD1","type":"qr","status":"created","currency":"ARS",
+        "external_reference":"PEDIDO-1045","description":"Compra en local",
+        "config":expected["config"],"items":expected["items"],"total_amount":"15500.00",
+        "transactions":{"payments":[{"id":"PAY1","status":"created","amount":"15500.00"}]}
+    });
+    let (client, sent) = mock(200, &response.to_string());
+    let found = client.qr().get(&created.id).await.unwrap();
+    check(&sent.await.unwrap(), "GET", "/v1/orders/ORD1", false);
+    assert_eq!(found.id, created.id);
+    assert_eq!(found.external_reference.as_deref(), Some("PEDIDO-1045"));
+    assert_eq!(found.description.as_deref(), Some("Compra en local"));
+    let qr = &found.config.as_ref().unwrap().qr;
+    assert_eq!(qr.mode.as_deref(), Some("hybrid"));
+    assert_eq!(qr.external_pos_id, "SUC01CAJA01");
+    assert_eq!(
+        serde_json::to_value(&found.items).unwrap(),
+        expected["items"]
+    );
+    assert_eq!(found.currency.as_ref().unwrap().as_str(), "ARS");
+    assert_eq!(found.total_amount.as_ref(), Some(draft.total_amount()));
+    for order in [&created, &found] {
+        assert_eq!(order.status, "created");
+        let [payment] = order.transactions.payments.as_slice() else {
+            panic!("the service charge belongs in the cart, expected one payment");
+        };
+        assert_eq!(payment.id.as_str(), "PAY1");
+        assert_eq!(payment.status, "created");
+        assert_eq!(&payment.amount, draft.total_amount());
+    }
+}
+
+#[tokio::test]
 async fn qr_cart_needs_no_order_description() {
     let draft = stationery_cart();
     let (client, sent) = mock(

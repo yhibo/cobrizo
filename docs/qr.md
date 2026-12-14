@@ -48,7 +48,15 @@ The [local tests](../tests/qr.rs) check both descriptions independently of the p
 
 ### When the buyer needs an itemized view
 
-The [migration guide](https://www.mercadopago.com.ar/developers/es/docs/qr-code/resources/migrate-dynamic-qr-model-to-orders) removes the old order-level `title`. The [QR creation API](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/create-order/post) has no documented layout setting. Each `items[].title` identifies a product. In a [test without an order description](argentina-tests.md#products-without-an-order-description), the buyer saw “Producto” and the total, with no product rows. For a precise layout, render the saved cart in the merchant application before payment and offer it as a receipt after reconciling the payment. Keep payment status separate from the product list.
+Give each line a `title`, `unit_price`, `quantity` and `unit_measure`. Use the order's optional `description` for a short summary. The [QR migration guide](https://www.mercadopago.com.ar/developers/es/docs/qr-code/resources/migrate-dynamic-qr-model-to-orders) lists the old order-level `title` and per-item `description` as removed. Hybrid mode lets the buyer scan the register code or the order-specific code. The [QR creation API](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/create-order/post) has no documented wallet layout setting.
+
+Run the [local cart test](../tests/qr.rs) to check the full request and the retrieved items without credentials. Two tickets at ARS 7,000.00 each plus one service charge at ARS 1,500.00 result in one payment of ARS 15,500.00 in `created`. In the [separate mobile test](argentina-tests.md#hybrid-qr-with-two-line-items), the app showed the description and total without the two lines.
+
+```sh
+cargo test --locked --test qr qr_hybrid_ticket_and_service_charge -- --exact
+```
+
+In a [test without an order description](argentina-tests.md#products-without-an-order-description), the buyer saw “Producto” and the total, with no product rows. For a precise layout, render the saved cart in the merchant application before payment and offer it as a receipt after reconciling the payment. Keep payment status separate from the product list.
 
 Other products have different presentation rules. [Checkout Pro Preferences](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/create-preference/post) documents product titles in checkout and activity. [Payment Brick](https://www.mercadopago.com.ar/developers/es/docs/checkout-bricks/payment-brick/advanced-features/add-confirmation-step) offers a web review step with items and amounts. Neither setting configures the in-person QR screen. Choose one payment flow per sale.
 

@@ -110,6 +110,14 @@ Neither the create response (201) nor the direct GET (200) supplied an order des
 
 Static and hybrid payments, QR declines, notification delivery and the refund endpoint remain unverified.
 
+### Hybrid QR with two line items
+
+On December 14, 2026, we checked the dedicated Argentine test seller, store and register. A search for QR orders in `created` over the previous 48 hours returned zero matches. We submitted a hybrid order with a fresh reference, a new idempotency key, a 15-minute lifetime and a description distinct from both product titles.
+
+The POST returned 201. A GET by ID returned 200 and confirmed the hybrid mode, the description, two tickets at ARS 7,000.00 each and one service charge at ARS 1,500.00. The titles, quantities, unit prices and units matched. Both the order and its only payment were in `created` for ARS 15,500.00.
+
+We displayed the order-specific QR next to the merchant's itemized ticket. The buyer reported that the mobile preview showed only “Compra en local” and the total. Neither item appeared separately. We did not test the reusable register code on the phone. After the scan we checked that the order and payment were still open, canceled the order and retrieved it again. Both states were `canceled`, with no paid amount reported.
+
 ## QR pricing and item categories
 
 On December 13, 2026, we used the same dedicated Argentine test register in `pdv` mode. The [QR order reference](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/create-order/post) excludes combining item categories with explicit payment method discounts. We kept the two cases separate. Each requested two units at ARS 1,250.50 each, one payment of ARS 2,501.00 and a 30-second duration. We used distinct references and idempotency keys. We did not display the codes or initiate payment.
