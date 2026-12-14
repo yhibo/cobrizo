@@ -891,3 +891,41 @@ async fn order_page_search_omits_unrequested_offset_defaults() {
         );
     }
 }
+
+#[tokio::test]
+async fn checkout_api_empty_second_page_keeps_the_requested_window() {
+    // Synthetic values for the empty page observed with the Argentine test seller.
+    let response = json!({
+        "data": [],
+        "paging": {"total":"0","total_pages":"0","limit":"1","offset":"1"}
+    });
+    let (client, rx) = common::mock(200, &response.to_string());
+    let criteria = order::Search {
+        begin_date: Some("2026-01-15T12:00:00Z".into()),
+        end_date: Some("2026-01-15T12:01:00Z".into()),
+        external_reference: Some("synthetic-empty".into()),
+        kind: Some("online".into()),
+        page: Some(2),
+        page_size: Some(1),
+        ..Default::default()
+    };
+    let page = client.order().search(&criteria).await.unwrap();
+    check(
+        &rx.await.unwrap(),
+        "GET",
+        concat!(
+            "/v1/orders?begin_date=2026-01-15T12%3A00%3A00Z",
+            "&end_date=2026-01-15T12%3A01%3A00Z&external_reference=synthetic-empty",
+            "&page=2&page_size=1&type=online"
+        ),
+        &Value::Null,
+    );
+    assert!(page.data.as_ref().is_some_and(Vec::is_empty));
+    assert_eq!(serde_json::to_value(page).unwrap(), response);
+
+    // Missing data cannot establish an empty result.
+    for incomplete in [json!({}), json!({"data":null})] {
+        let page: order::OrderSearchResponse = serde_json::from_value(incomplete).unwrap();
+        assert!(page.data.is_none());
+    }
+}

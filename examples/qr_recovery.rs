@@ -58,6 +58,8 @@ async fn recover(
             begin_date: Some(begin.into()),
             end_date: Some(end.into()),
             external_reference: Some(sale.reference.into()),
+            offset: Some(0),
+            limit: Some(30),
             ..Search::default()
         })
         .await?;
@@ -84,7 +86,7 @@ fn candidate<'a>(page: &'a OrderSearchResponse, sale: &Sale<'_>) -> Option<(&'a 
         && paging.total.as_deref()? == "1"
         && paging.total_pages.as_deref()? == "1"
         && paging.offset.as_deref()? == "0"
-        && paging.limit.as_deref()?.parse::<u64>().ok()? > 0
+        && paging.limit.as_deref()? == "30"
         && order.kind.as_deref()? == "qr"
         && order.external_reference.as_deref()? == sale.reference
         && order.user_id.as_ref()?.as_str() == sale.seller
@@ -174,6 +176,18 @@ mod tests {
         let (client, server) = simulate(vec![Step::get(SEARCH_PATH, page)]).await?;
         assert_eq!(recover(&client, &SALE, WINDOW).await?, None);
         server.await??;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_different_page_size_stops_before_the_order_lookup() -> super::Result<()> {
+        for limit in ["1", "31", "+30", "030"] {
+            let mut page = search_fixture();
+            page["paging"]["limit"] = json!(limit);
+            let (client, server) = simulate(vec![Step::get(SEARCH_PATH, page)]).await?;
+            assert!(recover(&client, &SALE, WINDOW).await?.is_none(), "{limit}");
+            server.await??;
+        }
         Ok(())
     }
 
