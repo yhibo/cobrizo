@@ -2,7 +2,7 @@
 
 ## 0.1.0 · Unreleased
 
-- Verified [one Argentine mobile QR purchase](docs/argentina-tests.md#mobile-qr-purchase) through the original order and payment, then matched its payment reference to the receipt.
+- Verified [two Argentine mobile QR purchases](docs/argentina-tests.md#mobile-qr-purchase) through their original orders and payments. The first payment reference matched the receipt. The second order [preserved a multiline description](docs/argentina-tests.md#multiline-description-after-payment) that the buyer’s Activity view omitted.
 - Added exact optional minimum and maximum amounts to installment plans. Card settings now accept both documented card number length formats. Quote and card records require named fields. A [separate browser check](docs/argentina-tests.md#checkout-api-card-catalog) confirmed an issuer and installment options without creating a payment.
 
 - Updated [customer and saved card decoding](docs/migration.md#named-checkout-and-qr-records) to require named records. Added coverage for duplicate IDs and environment flags, embedded cards and an empty email lookup.

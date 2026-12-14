@@ -42,9 +42,15 @@ For a heading and one line per product, you can include line feeds in the same d
 draft.description = Some("Kit escolar\n2 lápices · $300\n1 regla · $300\n1 cuaderno · $900".into());
 ```
 
-In an [Argentine test](argentina-tests.md#qr-preview-checks), both the create response and a later GET preserved the line feeds within a single description. The phone preview showed just the heading with an ellipsis and the total. None of the three subtotals appeared. If every line must be visible, display the itemized ticket next to the code. Encode the original QR payload unchanged.
+In an [Argentine test](argentina-tests.md#qr-preview-checks), both the create response and a later GET preserved the line feeds within a single description. The phone preview showed just the heading with an ellipsis and the total. After payment, the [order still contained the description and items](argentina-tests.md#multiline-description-after-payment). The buyer’s Activity view showed approval and the amount without the description or product lines. If every line must be visible, display the itemized ticket next to the code. Encode the original QR payload unchanged.
 
 The [local tests](../tests/qr.rs) check both descriptions independently of the priced items and distinguish the payment transaction ID from the reference on the buyer's receipt.
+
+### When the buyer needs an itemized view
+
+The [migration guide](https://www.mercadopago.com.ar/developers/es/docs/qr-code/resources/migrate-dynamic-qr-model-to-orders) removes the old order-level `title`. The [QR creation API](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/create-order/post) has no documented layout setting. Each `items[].title` identifies a product. For a precise layout, render the saved cart in the merchant application before payment and offer it as a receipt after reconciling the payment. Keep payment status separate from the product list.
+
+Other products have different presentation rules. [Checkout Pro Preferences](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/create-preference/post) documents product titles in checkout and activity. [Payment Brick](https://www.mercadopago.com.ar/developers/es/docs/checkout-bricks/payment-brick/advanced-features/add-confirmation-step) offers a web review step with items and amounts. Neither setting configures the in-person QR screen. Choose one payment flow per sale.
 
 ## Validate the sale
 

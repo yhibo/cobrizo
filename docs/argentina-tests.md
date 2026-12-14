@@ -72,7 +72,9 @@ We did not present this short-lived QR to a buyer. The image check verifies the 
 
 ## Mobile QR purchase
 
-On December 14, 2026, we used Cobrizo at `6757df0` with the dedicated Argentine QR test application. We verified the seller (`MLA`, `test_user`) and the `pdv` register. This was a new dynamic order, separate from the expired carts.
+Two mobile purchases passed the full-price check. We compared the payment reference with the receipt for the first purchase and checked a [multiline description after payment](#multiline-description-after-payment) for the second.
+
+For the first purchase on December 14, 2026, we used Cobrizo at `6757df0` with the dedicated Argentine QR test application. We verified the seller (`MLA`, `test_user`) and the `pdv` register. This was a new dynamic order, separate from the expired carts.
 
 | Step | Observation |
 |---|---|
@@ -90,7 +92,13 @@ We reused the same three products and total in separate dynamic test orders. Eac
 |---|---|
 | Short summary, first attempt | POST returned 201 and GET returned 200. The buyer missed the scan. A later GET confirmed `expired` on the order and its only payment, with no paid amount reported. |
 | Short summary, new order | The phone displayed the complete description with all three quantities and product names together in the heading. The preview showed the total without separate item rows. A subsequent GET still showed `created` with no paid amount reported. |
-| Heading and three subtotals | The POST response (201) and GET response (200) preserved all three line feeds in `description`. The three structured items also matched. The phone preview showed the heading followed by an ellipsis and the total. It omitted all three [product lines](qr.md#show-the-cart). A GET after the scan still showed `created` with no paid amount reported. How this description appears in the buyer’s activity after payment remains unverified. |
+| Heading and three subtotals | The POST response (201) and GET response (200) preserved all three line feeds in `description`. The three structured items also matched. The phone preview showed the heading followed by an ellipsis and the total. It omitted all three [product lines](qr.md#show-the-cart). A GET after the scan still showed `created` with no paid amount reported. The buyer subsequently completed this test purchase. |
+
+### Multiline description after payment
+
+On December 14, 2026, a new GET of the last order above returned 200. The order was `processed` and its only payment was `processed/accredited`. The description still matched exactly, including the three line feeds. We checked the title, quantity and unit price of each item against the original cart. The [accreditation check](verification.md#qr-payment-accreditation) read the same order again through the general Orders client and confirmed the full ARS 5,500.00 against the original payment ID.
+
+The buyer’s **Activity** screenshot showed approval, the total and a credit card payment method. The screenshot showed neither the order description nor the product lines. The buyer reported using a test card. The accreditation check does not identify the card type. We did not inspect a downloadable receipt for this second purchase. These observations apply to this test and app view.
 
 Static and hybrid payments, QR declines, notification delivery and the refund endpoint remain unverified.
 

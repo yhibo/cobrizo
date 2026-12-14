@@ -23,7 +23,7 @@ A successful creation response alone cannot establish that funds were credited.
 
 Include the line items in the order. You can add a [short summary](qr.md#show-the-cart) of products and quantities in `description` without personal data. Encode the dynamic string from `Order::qr_data()` unchanged. The [QR request model](../src/qr/orders.rs) computes the total using checked cents and accepts one to ten items.
 
-In an [Argentine QR preview](argentina-tests.md#qr-preview-checks), a short summary appeared in full as a single heading. In another test, the API preserved a heading and three product lines separated by `\n` in a single `description` field. Before payment, the phone showed the heading with an ellipsis and the total. It omitted all three product lines. We have yet to verify how that description appears in the buyer’s activity after payment. For a predictable layout, render the itemized ticket from your saved order next to the QR.
+In an [Argentine QR preview](argentina-tests.md#qr-preview-checks), a short summary appeared in full as a single heading. In another test, the API preserved a heading and three product lines separated by `\n` in a single `description` field. Before payment, the phone showed the heading with an ellipsis and the total. It omitted all three product lines. After payment, [Activity showed approval and the amount](argentina-tests.md#multiline-description-after-payment). The description and items remained in the order but were absent from that screen. For a predictable layout, render the itemized ticket from your saved order next to the QR.
 
 ## How do I verify a Mercado Pago webhook in Rust?
 
@@ -47,7 +47,7 @@ The [examples](../README.md#examples) and default tests use synthetic data. You 
 
 ## What did Mercado Pago confirm in Argentina?
 
-- [QR](argentina-tests.md#observed-results) covered creation, lookup, cancellation and expiry. After a [mobile test purchase with dynamic QR](argentina-tests.md#mobile-qr-purchase), the only payment showed `processed/accredited` for the full amount.
+- [QR](argentina-tests.md#observed-results) covered creation, lookup, cancellation and expiry. In [two mobile test purchases with dynamic QR](argentina-tests.md#mobile-qr-purchase), each order had one payment showing `processed/accredited` for the full amount.
 - [Point](argentina-tests.md#point-with-a-virtual-terminal) confirmed simulated accreditation and refund of the same payment on a virtual terminal through API reads. We also [canceled a separate order through the API](argentina-tests.md#point-api-cancellation) and verified its payment detail `canceled_by_api`.
 - [Checkout Pro via Orders](argentina-tests.md#guest-card-approval) reported a guest Visa approval. A separate [Payments search](argentina-tests.md#payments-search-environment-conflict) returned a candidate with `live_mode: true`. Its link to the original payment remains unconfirmed.
 - [Rapipago](argentina-tests.md#checkout-api-via-orders-with-rapipago) and [Pago Fácil](argentina-tests.md#checkout-api-via-orders-with-pago-fácil) issued unpaid vouchers. After cancellation, the Pago Fácil payment still included a link and barcode.

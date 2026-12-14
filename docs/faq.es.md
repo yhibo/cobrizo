@@ -23,7 +23,7 @@ Antes de dar por acreditado el pago, consultá su estado y cotejá el importe co
 
 Enviá los ítems en la orden. Podés agregar un [resumen breve](qr.md#show-the-cart) en `description` con productos y cantidades, sin datos personales. Para el QR dinámico, codificá la cadena de `Order::qr_data()` sin modificarla. El [modelo de orden QR](../src/qr/orders.rs) acepta de uno a diez ítems y controla el cálculo del total en centavos.
 
-En [una prueba de QR en Argentina](argentina-tests.md#qr-preview-checks), el celular mostró el resumen completo como un único título. En otra prueba, la API conservó el título y tres renglones separados por `\n` dentro de un solo campo, `description`. Antes de pagar, el celular mostró el título con puntos suspensivos y el total. Los tres renglones quedaron ocultos. Todavía falta verificar cómo aparece esa descripción en Actividad después del pago. Para que siempre se vea el desglose, armá el ticket con la orden guardada y mostralo al lado del QR.
+En [una prueba de QR en Argentina](argentina-tests.md#qr-preview-checks), el celular mostró el resumen completo como un único título. En otra prueba, la API conservó el título y tres renglones separados por `\n` dentro de un solo campo, `description`. Antes de pagar, el celular mostró el título con puntos suspensivos y el total. Los tres renglones quedaron ocultos. Después del pago, [Actividad mostró la aprobación y el importe](argentina-tests.md#multiline-description-after-payment). La descripción y los productos seguían en la orden, aunque no aparecieron en esa pantalla. Para que siempre se vea el desglose, armá el ticket con la orden guardada y mostralo al lado del QR.
 
 ## ¿Cómo verifico un webhook de Mercado Pago en Rust?
 
@@ -47,7 +47,7 @@ Los [ejemplos](../README.es.md#ejemplos) y las pruebas predeterminadas usan dato
 
 ## ¿Qué se verificó con Mercado Pago en Argentina?
 
-- [QR](argentina-tests.md#observed-results) cubre alta, consulta, cancelación y vencimiento. Tras una [compra de prueba desde el celular con QR dinámico](argentina-tests.md#mobile-qr-purchase), el único pago mostró `processed/accredited` por el total.
+- [QR](argentina-tests.md#observed-results) cubre alta, consulta, cancelación y vencimiento. En [dos compras de prueba desde el celular con QR dinámico](argentina-tests.md#mobile-qr-purchase), cada orden tuvo un solo pago con estado `processed/accredited` por el total.
 - [Point](argentina-tests.md#point-with-a-virtual-terminal) confirmó por API la acreditación y la devolución simuladas del mismo pago en una terminal virtual. También [cancelamos otra orden por API](argentina-tests.md#point-api-cancellation) y verificamos el detalle `canceled_by_api` en el pago.
 - [Checkout Pro con Orders](argentina-tests.md#guest-card-approval) informó una acreditación con Visa como invitado. Una [búsqueda en Payments](argentina-tests.md#payments-search-environment-conflict) devolvió un posible pago con `live_mode: true`. Queda por confirmar si corresponde a la misma transacción.
 - [Rapipago](argentina-tests.md#checkout-api-via-orders-with-rapipago) y [Pago Fácil](argentina-tests.md#checkout-api-via-orders-with-pago-fácil) emitieron cupones impagos. Tras cancelar el cupón de Pago Fácil, la API seguía devolviendo un enlace y un código de barras.
