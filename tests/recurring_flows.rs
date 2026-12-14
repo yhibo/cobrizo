@@ -754,6 +754,33 @@ fn customer_and_card_receipts_reject_duplicate_ids_and_mode_flags() {
 }
 
 #[tokio::test]
+async fn email_only_customer_search_uses_go_defaults_and_preserves_reported_mode() {
+    let email = "Buyer+alias@example.invalid";
+    let query = customer::Search {
+        email: Some(email.into()),
+        ..Default::default()
+    };
+    for results in [
+        vec![],
+        vec![json!({"id":"CU1","email":email})],
+        vec![json!({"id":"CU1","email":email,"live_mode":false})],
+        vec![json!({"id":"CU1","email":email,"live_mode":true})],
+    ] {
+        let response = json!({
+            "paging":{"limit":10,"offset":0,"total":results.len()},
+            "results":results
+        });
+        let (client, rx) = common::mock(200, &response.to_string());
+        let page = client.customer().search(&query).await.unwrap();
+        read(
+            &rx.await.unwrap(),
+            "/v1/customers/search?email=Buyer%2Balias%40example.invalid&limit=30&offset=0",
+        );
+        assert_eq!(serde_json::to_value(page).unwrap(), response);
+    }
+}
+
+#[tokio::test]
 async fn empty_customer_search_preserves_the_exact_email_and_page() {
     let response = json!({"paging":{"limit":1,"offset":0,"total":0},"results":[]});
     let (client, rx) = common::mock(200, &response.to_string());
