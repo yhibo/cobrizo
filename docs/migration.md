@@ -77,6 +77,10 @@ The [Argentine customer update response](https://www.mercadopago.com.ar/develope
 
 Keep arrays for actual lists such as `items` and `payments`. The shared `order::Item` must be an object when importing `order::Create` as well. Valid JSON requests serialize as before. If you store these structs using a binary format that represents records as sequences, migrate those snapshots to named fields before updating. These decoders still accept unknown response fields. If a successful write returns an unreadable receipt, reconcile the original intent before any retry.
 
+## Merchant order search results
+
+The [Merchant Orders search](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/merchant-orders/search-merchant-order/get) now requires a JSON object with an explicit `elements` array. Use `{"elements":[],"total":0}` for an empty fixture with a known total. A missing total remains unknown. If supplied, `total` and `next_offset` must be unsigned integers. Positional arrays for order records, payments and other nested records fail decoding. The [compatibility tests](../tests/checkout_compat.rs) cover exact references, creation windows and empty pages. Request fields are unchanged.
+
 ## Guard against accidental capture
 
 When importing JSON, use snake_case API field names. Payment, advanced payment and order creation reject unknown top-level keys. Patch structs using `Field` also reject unknown top-level fields. Omitting `capture` leaves the provider default in effect. Send `false` explicitly when reserving funds without capture. Null capture flags are invalid.

@@ -1,6 +1,6 @@
 # Mercado Pago Argentina · QR, Point, Checkout Pro and Checkout API results
 
-[QR](#observed-results) · [Mobile purchase](#mobile-qr-purchase) · [Full QR refund](#full-refund-of-a-dynamic-qr-order) · [Point](#point-with-a-virtual-terminal) · [Checkout Pro via Orders](#checkout-pro-via-orders) · [Preferences](#checkout-pro-via-preferences) · [Orders search](#checkout-api-orders-search) · [Rapipago](#checkout-api-via-orders-with-rapipago) · [Pago Fácil](#checkout-api-via-orders-with-pago-fácil) · [Manual order](#manual-order-in-the-checkout-api-application) · [Cards](#checkout-api-card-tokenization) · [Customers](#customers-search-by-email) · [Environment](#checkout-environment-diagnostics) · [Private readback](verification.md#optional-sandbox-readback) · [API coverage](coverage.md)
+[QR](#observed-results) · [Mobile purchase](#mobile-qr-purchase) · [Full QR refund](#full-refund-of-a-dynamic-qr-order) · [Point](#point-with-a-virtual-terminal) · [Point refund request](#point-refund-after-simulated-accreditation) · [Checkout Pro via Orders](#checkout-pro-via-orders) · [Preferences](#checkout-pro-via-preferences) · [Orders search](#checkout-api-orders-search) · [Rapipago](#checkout-api-via-orders-with-rapipago) · [Pago Fácil](#checkout-api-via-orders-with-pago-fácil) · [Manual order](#manual-order-in-the-checkout-api-application) · [Cards](#checkout-api-card-tokenization) · [Customers](#customers-search-by-email) · [Environment](#checkout-environment-diagnostics) · [Private readback](verification.md#optional-sandbox-readback) · [API coverage](coverage.md)
 
 On 2026-12-12 an isolated Argentine **Código QR** test application exercised the shared Mercado Pago API. The seller was independently identified in the **Prueba** panel. The API returned the expected ID, site `MLA` and tag `test_user` from `GET /users/me`. The application ID on the test credential panel differed from the parent application's number. The **test** application ID matched the one on the retrieved orders.
 
@@ -206,7 +206,7 @@ After checking the seller again, we created a fifth order on the standard virtua
 
 All four responses matched the expected application, seller, reference, terminal, order type, currency and payment amount. None reported a positive amount paid or refunded. We saw no `live_mode` flag set to `true`.
 
-This verifies [synchronous cancellation](https://www.mercadopago.com.ar/developers/es/docs/mp-point/payment-processing) from `created`. The Point checks did not exercise `cancel_at_terminal` or `/refund`, use hardware, process a buyer payment or verify webhook delivery.
+This verifies [synchronous cancellation](https://www.mercadopago.com.ar/developers/es/docs/mp-point/payment-processing) from `created`. This cancellation test did not exercise `cancel_at_terminal`, use hardware, process a buyer payment or verify webhook delivery.
 
 ### Point QR decline and terminal check
 
@@ -233,6 +233,19 @@ We created a separate Point test order with one payment of ARS 2,794.25, `PT10M`
 **The requested method and reported method differed.** Both post-event GETs returned `account_money` as the payment method's `type` and `id` and omitted the payment's `provider`. The refund entry had status `processed` and its own ID, distinct from the order and payment IDs. Its `transaction_id` matched the original payment. The [receipt regression](../tests/point_response.rs) uses synthetic identifiers.
 
 The test compared selected JSON fields in memory with the Rust model, including IDs, statuses, method, provider and amounts in centavos. These observations apply to this order only. They do not identify the method on the earlier decline or establish a general mapping. Both simulations used `/events`. We did not call `/refund`, use a buyer app or move real funds.
+
+### Point refund after simulated accreditation
+
+On December 14, 2026, a ninth Point test order used the standard virtual terminal, a ten-minute lifetime, `no_ticket` and one payment of ARS 2,501.00. We checked the dedicated Point **Prueba** panel, the seller, country, site and `test_user` tag. All three POSTs used different idempotency keys and ran once each.
+
+| Step | Observation |
+|---|---|
+| Create and retrieve | HTTP 201 then 200. The order and payment showed `created`. The seller, application, terminal, external reference, currency and amount matched. |
+| Simulate accreditation | The `processed` event returned 204. After 16 seconds, a GET returned 200 with `processed/accredited` for the order and payment, Visa credit in one installment and the full paid amount on both. |
+| [Request a full refund](https://www.mercadopago.com.ar/developers/es/docs/mp-point/payment-processing) | `order().refund_total` sent a bodyless POST to `/v1/orders/{id}/refund`. The service returned **HTTP 412**. We stopped writes. |
+| Read back independently | After rechecking the seller, a two-minute window around creation, `type=point`, the exact external reference and a page size of one returned one matching order. Search and [GET by ID](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/point/orders/get-order/get) both returned 200. The order and its payment still showed `processed/accredited`. The GET reported no refund entry or positive refunded amount. |
+
+**No refund was confirmed.** The [Point refund reference](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/point/orders/refund-order/post) does not identify a cause for 412. The SDK retained the status as `Failure::UnexpectedStatus` and discarded the error body. This case cannot establish a product-wide restriction. The earlier simulation of `refunded` used the [events endpoint](https://www.mercadopago.com.ar/developers/es/docs/mp-point/integration-test). We did not send that event on this order. The [local regression](../tests/platform_flows.rs) checks that a configured read retry never replays the refund POST.
 
 ## Checkout Pro via Orders
 
