@@ -1,21 +1,36 @@
-//! Read-only Argentine catalog check. The only external entry point is ignored.
+//! Read-only Argentine catalog check. Both external entry points are ignored.
 //! A quote for a synthetic amount cannot verify application identity or payment approval.
 #[path = "../../examples/support/catalog.rs"]
 mod selection;
 
 use super::{common, is_argentine_test_user, required, sequence};
 use cobrizo::{
-    Client, Id,
+    Client, Id, NumberAmount,
     installments::{Query, Quote},
+    payment_method::PaymentMethodResponse,
 };
 
-const CONTEXT: &str = "confirmed-dedicated-mla-catalog-test";
+#[derive(Clone, Copy)]
+enum Scope {
+    UniformCatalog,
+    CreditOffer,
+}
+
+impl Scope {
+    fn context(self) -> &'static str {
+        match self {
+            Self::UniformCatalog => "confirmed-dedicated-mla-catalog-test",
+            Self::CreditOffer => "confirmed-dedicated-mla-credit-offer",
+        }
+    }
+}
+
 const METHOD: &str = "visa";
 const AMOUNT: &str = "1000.00";
 const CENTS: u64 = 100_000;
 
-fn check_context(ci: bool, context: &str) -> Result<(), &'static str> {
-    if ci || context != CONTEXT {
+fn check_context(ci: bool, context: &str, scope: Scope) -> Result<(), &'static str> {
+    if ci || context != scope.context() {
         return Err("catalog readback disabled");
     }
     Ok(())
@@ -31,16 +46,42 @@ fn seller_id(value: &str) -> Result<Id, &'static str> {
     value.parse().map_err(|_| "invalid test seller identifier")
 }
 
+// The API accepts a method ID, not a payment type. In a mixed catalog,
+// require evidence for the complete combination on one row before a read.
+// No issuer, settings or price is selected from a duplicate method record.
+fn in_range(min: Option<&NumberAmount>, max: Option<&NumberAmount>) -> bool {
+    min.is_none_or(|amount| amount.to_minor_units(2).is_some_and(|n| n <= CENTS))
+        && max.is_none_or(|amount| amount.to_minor_units(2).is_some_and(|n| n >= CENTS))
+}
+
+fn check_credit_candidate(methods: &[PaymentMethodResponse]) -> Result<(), &'static str> {
+    let mut credit = methods
+        .iter()
+        .filter(|m| {
+            m.id.as_str() == METHOD
+                && m.status.as_deref() == Some("active")
+                && m.payment_type_id.as_deref() == Some("credit_card")
+        })
+        .peekable();
+    if credit.peek().is_none() {
+        return Err("no active Visa credit entry");
+    }
+    if !credit.any(|m| in_range(m.min_allowed_amount.as_ref(), m.max_allowed_amount.as_ref())) {
+        return Err("credit entry outside fixture range");
+    }
+    Ok(())
+}
+
 // Check a one-payment baseline for the requested price. Financed totals can
 // differ. Preserve the provider's rounding instead of multiplying installments.
-fn matching_quotes(quotes: &[Quote]) -> bool {
-    let mut baseline = false;
+fn matching_quotes(quotes: &[Quote], scope: Scope) -> bool {
+    let mut matched = false;
     for quote in quotes {
+        // A one-payment plan from one issuer cannot establish the baseline for another.
+        let mut baseline = false;
+        let mut financed = false;
         if quote.payment_method_id.as_str() != METHOD
-            || quote
-                .payment_type_id
-                .as_deref()
-                .is_some_and(|kind| kind != "credit_card")
+            || quote.payment_type_id.as_deref() != Some("credit_card")
             || quote.payer_costs.is_empty()
         {
             return false;
@@ -55,19 +96,26 @@ fn matching_quotes(quotes: &[Quote]) -> bool {
             if cost.installments == 0 || each == 0 || each > total {
                 return false;
             }
+            let eligible = in_range(
+                cost.min_allowed_amount.as_ref(),
+                cost.max_allowed_amount.as_ref(),
+            );
             if cost.installments == 1 {
                 if total != each {
                     return false;
                 }
-                baseline |= total == CENTS;
+                baseline |= total == CENTS && eligible;
+            } else {
+                financed |= eligible;
             }
         }
+        matched |= baseline && (matches!(scope, Scope::UniformCatalog) || financed);
     }
-    baseline
+    matched
 }
 
 // Only fixed messages enter the test runner, even on a provider failure.
-async fn readback(client: &Client, seller: &Id) -> Result<(), &'static str> {
+async fn readback(client: &Client, seller: &Id, scope: Scope) -> Result<(), &'static str> {
     let user = client
         .user()
         .get()
@@ -93,7 +141,11 @@ async fn readback(client: &Client, seller: &Id) -> Result<(), &'static str> {
         .get()
         .await
         .map_err(|_| "payment method lookup failed")?;
-    let method = selection::active_credit_id(&methods, METHOD)?;
+    if matches!(scope, Scope::UniformCatalog) {
+        selection::active_credit_id(&methods, METHOD)?;
+    }
+    check_credit_candidate(&methods)?;
+    let method = METHOD.parse().map_err(|_| "invalid fixture method")?;
     let query = Query::new(
         method,
         AMOUNT.parse().map_err(|_| "invalid fixture amount")?,
@@ -103,7 +155,7 @@ async fn readback(client: &Client, seller: &Id) -> Result<(), &'static str> {
         .get(&query)
         .await
         .map_err(|_| "installment lookup failed")?;
-    if !matching_quotes(&quotes) {
+    if !matching_quotes(&quotes, scope) {
         return Err("unexpected installment quote");
     }
     Ok(())
@@ -112,14 +164,25 @@ async fn readback(client: &Client, seller: &Id) -> Result<(), &'static str> {
 #[tokio::test]
 #[ignore = "requires independent confirmation of an Argentine test application and seller"]
 async fn isolated_catalog_readback() -> Result<(), &'static str> {
+    external(Scope::UniformCatalog).await
+}
+
+#[tokio::test]
+#[ignore = "requires independent confirmation of an Argentine test application and seller"]
+async fn isolated_credit_offer_readback() -> Result<(), &'static str> {
+    external(Scope::CreditOffer).await
+}
+
+async fn external(scope: Scope) -> Result<(), &'static str> {
     check_context(
         std::env::var_os("CI").is_some(),
         &required("COBRIZO_TEST_CONTEXT")?,
+        scope,
     )?;
     let seller = seller_id(&required("COBRIZO_TEST_SELLER")?)?;
     let client = Client::new(&required("COBRIZO_TEST_ACCESS_TOKEN")?)
         .map_err(|_| "test client initialization failed")?;
-    readback(&client, &seller).await
+    readback(&client, &seller, scope).await
 }
 
 const USER: &str = r#"{"id":42,"site_id":"MLA","country_id":"AR","tags":["test_user"]}"#;
@@ -131,13 +194,17 @@ const QUOTES: &str = r#"[{"payment_method_id":"visa","payment_type_id":"credit_c
 ]}]"#;
 
 async fn simulate(replies: &[&str]) -> Result<(), &'static str> {
+    simulate_scope(replies, Scope::UniformCatalog).await
+}
+
+async fn simulate_scope(replies: &[&str], scope: Scope) -> Result<(), &'static str> {
     let (client, listener) = common::listener();
     let responses = replies
         .iter()
         .map(|body| (200, (*body).to_owned()))
         .collect();
     let server = tokio::spawn(sequence::serve(listener, responses));
-    let result = readback(&client, &seller_id("42")?).await;
+    let result = readback(&client, &seller_id("42")?, scope).await;
     let requests = server.await.expect("local catalog server");
     let paths = [
         "/users/me",
@@ -158,16 +225,20 @@ async fn simulate(replies: &[&str]) -> Result<(), &'static str> {
 
 #[test]
 fn private_configuration_requires_exact_context_and_numeric_seller() {
-    assert!(check_context(false, CONTEXT).is_ok());
-    assert!(check_context(true, CONTEXT).is_err());
-    for value in [
-        "",
-        "confirmed-dedicated-mla-checkout-test",
-        "catalog",
-        "test",
-    ] {
-        assert!(check_context(false, value).is_err());
+    for scope in [Scope::UniformCatalog, Scope::CreditOffer] {
+        assert!(check_context(false, scope.context(), scope).is_ok());
+        assert!(check_context(true, scope.context(), scope).is_err());
+        for value in [
+            "",
+            "confirmed-dedicated-mla-checkout-test",
+            "catalog",
+            "test",
+        ] {
+            assert!(check_context(false, value, scope).is_err());
+        }
     }
+    assert!(check_context(false, Scope::UniformCatalog.context(), Scope::CreditOffer).is_err());
+    assert!(check_context(false, Scope::CreditOffer.context(), Scope::UniformCatalog).is_err());
     for value in ["", "0", "01", "-1", "42 ", "4/2", "123456789012345678901"] {
         assert!(seller_id(value).is_err());
     }
@@ -276,7 +347,7 @@ async fn failures_report_only_the_stage() {
     let (client, request) = common::mock(403, r#"{"message":"private fixture"}"#);
     let seller = seller_id("42").expect("synthetic seller");
     assert_eq!(
-        readback(&client, &seller).await,
+        readback(&client, &seller, Scope::UniformCatalog).await,
         Err("seller lookup failed")
     );
     let request = request.await.expect("local catalog request");
@@ -286,4 +357,87 @@ async fn failures_report_only_the_stage() {
         simulate(&[USER, DOCUMENTS, METHODS, r#"{"message":"private fixture"}"#]).await,
         Err("installment lookup failed")
     );
+}
+
+#[tokio::test]
+async fn mixed_catalog_requires_an_explicit_active_credit_row_in_range() {
+    use serde_json::json;
+    let credit = json!({"id":"visa","status":"active","payment_type_id":"credit_card",
+        "min_allowed_amount":1000,"max_allowed_amount":1000});
+    let debit = json!({"id":"visa","status":"active","payment_type_id":"debit_card"});
+    let unknown = json!({"id":"visa","status":"active"});
+    for rows in [
+        json!([debit, unknown, credit]),
+        json!([credit, debit, unknown]),
+    ] {
+        assert_eq!(
+            simulate_scope(
+                &[USER, DOCUMENTS, &rows.to_string(), QUOTES],
+                Scope::CreditOffer
+            )
+            .await,
+            Ok(())
+        );
+    }
+    let unavailable = json!([debit,unknown,
+        {"id":"master","status":"active","payment_type_id":"credit_card"},
+        {"id":"visa","status":"inactive","payment_type_id":"credit_card"}]);
+    assert_eq!(
+        simulate_scope(
+            &[USER, DOCUMENTS, &unavailable.to_string()],
+            Scope::CreditOffer
+        )
+        .await,
+        Err("no active Visa credit entry")
+    );
+    for limits in [
+        json!({"min_allowed_amount":1000.01}),
+        json!({"max_allowed_amount":999.99}),
+        json!({"min_allowed_amount":0.001}),
+    ] {
+        let mut row = credit.clone();
+        row.as_object_mut()
+            .unwrap()
+            .extend(limits.as_object().unwrap().clone());
+        let rows = json!([row, debit]);
+        assert_eq!(
+            simulate_scope(&[USER, DOCUMENTS, &rows.to_string()], Scope::CreditOffer).await,
+            Err("credit entry outside fixture range")
+        );
+    }
+}
+
+#[tokio::test]
+async fn offer_requires_explicit_credit_and_multiple_installments_in_the_same_quote() {
+    use serde_json::Value;
+    let original: Value = serde_json::from_str(QUOTES).unwrap();
+    for variant in 0..7 {
+        let mut quotes = original.clone();
+        match variant {
+            0 => {
+                quotes[0].as_object_mut().unwrap().remove("payment_type_id");
+            }
+            1 => quotes[0]["payment_type_id"] = "debit_card".into(),
+            2 => {
+                quotes[0]["payer_costs"].as_array_mut().unwrap().pop();
+            }
+            3 => quotes[0]["payer_costs"][1]["max_allowed_amount"] = 999.into(),
+            4 => quotes[0]["payer_costs"][0]["min_allowed_amount"] = 1001.into(),
+            5 => quotes[0]["payment_method_id"] = "master".into(),
+            _ => {
+                let mut other = quotes[0].clone();
+                other["payer_costs"].as_array_mut().unwrap().remove(0);
+                quotes[0]["payer_costs"].as_array_mut().unwrap().pop();
+                quotes.as_array_mut().unwrap().push(other);
+            }
+        }
+        assert_eq!(
+            simulate_scope(
+                &[USER, DOCUMENTS, METHODS, &quotes.to_string()],
+                Scope::CreditOffer
+            )
+            .await,
+            Err("unexpected installment quote")
+        );
+    }
 }
