@@ -100,6 +100,12 @@ On December 14, 2026, a new GET of the last order above returned 200. The order 
 
 The buyer’s **Activity** screenshot showed approval, the total and a credit card payment method. The screenshot showed neither the order description nor the product lines. The buyer reported using a test card. The accreditation check does not identify the card type. We did not inspect a downloadable receipt for this second purchase. These observations apply to this test and app view.
 
+### Products without an order description
+
+For a separate preview, we kept the dynamic mode, test register, three products and ARS 5,500.00 total. We used a fresh reference and idempotency key. The serialized request omitted both `description` and `title` at the order level. Each item retained its own title, quantity and unit price.
+
+Neither the create response (201) nor the direct GET (200) supplied an order description to the SDK. The GET matched all three items and showed the order and its single payment in `created`. The [local test](../tests/qr.rs) checks the distinction between an omitted field and a null value in the request. The API result alone cannot establish what the phone displays.
+
 Static and hybrid payments, QR declines, notification delivery and the refund endpoint remain unverified.
 
 ## QR pricing and item categories

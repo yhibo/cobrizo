@@ -553,6 +553,34 @@ fn check_stationery_cart(cart: &Value) {
 }
 
 #[tokio::test]
+async fn qr_cart_needs_no_order_description() {
+    let draft = stationery_cart();
+    let (client, sent) = mock(
+        201,
+        r#"{"id":"ORD1","status":"created","type_response":{"qr_data":"unmodified"}}"#,
+    );
+    let created = client.qr().create(&draft, &key()).await.unwrap();
+    let req = sent.await.unwrap();
+    check(&req, "POST", "/v1/orders", true);
+    let cart = body(&req);
+    assert!(cart.get("description").is_none());
+    assert!(cart.get("title").is_none());
+    check_stationery_cart(&cart);
+    assert!(created.description.is_none());
+    assert_eq!(created.qr_data(), Some("unmodified"));
+
+    let response = json!({
+        "id": "ORD1", "type": "qr", "status": "created",
+        "items": cart["items"], "total_amount": "1500.00"
+    });
+    let (client, sent) = mock(200, &response.to_string());
+    let found = client.qr().get(&created.id).await.unwrap();
+    check(&sent.await.unwrap(), "GET", "/v1/orders/ORD1", false);
+    assert!(found.description.is_none());
+    assert_eq!(serde_json::to_value(&found.items).unwrap(), cart["items"]);
+}
+
+#[tokio::test]
 async fn qr_description_preserves_line_breaks_on_create_and_get() {
     let mut draft = stationery_cart();
     let description = "Kit escolar\n2 lápices · $300\n1 regla · $300\n1 cuaderno · $900";
