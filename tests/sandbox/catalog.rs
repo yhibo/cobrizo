@@ -74,27 +74,38 @@ fn check_credit_candidate(methods: &[PaymentMethodResponse]) -> Result<(), &'sta
 
 // Check a one-payment baseline for the requested price. Financed totals can
 // differ. Preserve the provider's rounding instead of multiplying installments.
-fn matching_quotes(quotes: &[Quote], scope: Scope) -> bool {
+fn check_quotes(quotes: &[Quote], scope: Scope) -> Result<(), &'static str> {
+    if quotes.is_empty() {
+        return Err("empty quote list");
+    }
     let mut matched = false;
+    let mut has_baseline = false;
+    let mut has_multiple = false;
+    let mut eligible_multiple = false;
     for quote in quotes {
+        if quote.payment_method_id.as_str() != METHOD {
+            return Err("different quote method");
+        }
+        match quote.payment_type_id.as_deref() {
+            Some("credit_card") => {}
+            Some(_) => return Err("different quote type"),
+            None => return Err("missing quote type"),
+        }
+        if quote.payer_costs.is_empty() {
+            return Err("empty quote plans");
+        }
         // A one-payment plan from one issuer cannot establish the baseline for another.
         let mut baseline = false;
         let mut financed = false;
-        if quote.payment_method_id.as_str() != METHOD
-            || quote.payment_type_id.as_deref() != Some("credit_card")
-            || quote.payer_costs.is_empty()
-        {
-            return false;
-        }
         for cost in &quote.payer_costs {
             let (Some(total), Some(each)) = (
                 cost.total_amount.to_minor_units(2),
                 cost.installment_amount.to_minor_units(2),
             ) else {
-                return false;
+                return Err("quote amounts not representable in cents");
             };
             if cost.installments == 0 || each == 0 || each > total {
-                return false;
+                return Err("inconsistent quote amounts or count");
             }
             let eligible = in_range(
                 cost.min_allowed_amount.as_ref(),
@@ -102,16 +113,29 @@ fn matching_quotes(quotes: &[Quote], scope: Scope) -> bool {
             );
             if cost.installments == 1 {
                 if total != each {
-                    return false;
+                    return Err("unequal single payment amounts");
                 }
                 baseline |= total == CENTS && eligible;
             } else {
+                has_multiple = true;
                 financed |= eligible;
             }
         }
+        has_baseline |= baseline;
+        eligible_multiple |= financed;
         matched |= baseline && (matches!(scope, Scope::UniformCatalog) || financed);
     }
-    matched
+    if matched {
+        Ok(())
+    } else if !has_baseline {
+        Err("no eligible single payment at fixture price")
+    } else if !has_multiple {
+        Err("single payments only")
+    } else if !eligible_multiple {
+        Err("no multiple payment plan in range")
+    } else {
+        Err("required plans in separate quotes")
+    }
 }
 
 // Only fixed messages enter the test runner, even on a provider failure.
@@ -155,10 +179,7 @@ async fn readback(client: &Client, seller: &Id, scope: Scope) -> Result<(), &'st
         .get(&query)
         .await
         .map_err(|_| "installment lookup failed")?;
-    if !matching_quotes(&quotes, scope) {
-        return Err("unexpected installment quote");
-    }
-    Ok(())
+    check_quotes(&quotes, scope)
 }
 
 #[tokio::test]
@@ -324,20 +345,42 @@ async fn equivalent_rows_allow_one_method_only_quote_in_either_order() {
 
 #[tokio::test]
 async fn rejects_unrelated_empty_and_inconsistent_quotes() {
-    for quotes in [
-        "[]".to_owned(),
-        r#"[{"payment_method_id":"visa","payer_costs":[]}]"#.to_owned(),
-        QUOTES.replace("visa", "master"),
-        QUOTES.replace("credit_card", "debit_card"),
-        QUOTES.replace("1000", "1100"),
-        QUOTES.replace("1000.00", "999.00"),
-        QUOTES.replace("366.67", "0"),
-        QUOTES.replace("366.67", "366.671"),
-        QUOTES.replace("\"installments\":3", "\"installments\":0"),
+    for (quotes, reason) in [
+        ("[]".to_owned(), "empty quote list"),
+        (
+            r#"[{"payment_method_id":"visa","payment_type_id":"credit_card","payer_costs":[]}]"#
+                .to_owned(),
+            "empty quote plans",
+        ),
+        (QUOTES.replace("visa", "master"), "different quote method"),
+        (
+            QUOTES.replace("credit_card", "debit_card"),
+            "different quote type",
+        ),
+        (
+            QUOTES.replace("1000", "1100"),
+            "no eligible single payment at fixture price",
+        ),
+        (
+            QUOTES.replace("1000.00", "999.00"),
+            "unequal single payment amounts",
+        ),
+        (
+            QUOTES.replace("366.67", "0"),
+            "inconsistent quote amounts or count",
+        ),
+        (
+            QUOTES.replace("366.67", "366.671"),
+            "quote amounts not representable in cents",
+        ),
+        (
+            QUOTES.replace("\"installments\":3", "\"installments\":0"),
+            "inconsistent quote amounts or count",
+        ),
     ] {
         assert_eq!(
             simulate(&[USER, DOCUMENTS, METHODS, &quotes]).await,
-            Err("unexpected installment quote")
+            Err(reason)
         );
     }
 }
@@ -399,6 +442,11 @@ async fn mixed_catalog_requires_an_explicit_active_credit_row_in_range() {
         row.as_object_mut()
             .unwrap()
             .extend(limits.as_object().unwrap().clone());
+        let single = json!([row]);
+        assert_eq!(
+            simulate(&[USER, DOCUMENTS, &single.to_string()]).await,
+            Err("credit entry outside fixture range")
+        );
         let rows = json!([row, debit]);
         assert_eq!(
             simulate_scope(&[USER, DOCUMENTS, &rows.to_string()], Scope::CreditOffer).await,
@@ -411,7 +459,18 @@ async fn mixed_catalog_requires_an_explicit_active_credit_row_in_range() {
 async fn offer_requires_explicit_credit_and_multiple_installments_in_the_same_quote() {
     use serde_json::Value;
     let original: Value = serde_json::from_str(QUOTES).unwrap();
-    for variant in 0..7 {
+    for (variant, reason) in [
+        "missing quote type",
+        "different quote type",
+        "single payments only",
+        "no multiple payment plan in range",
+        "no eligible single payment at fixture price",
+        "different quote method",
+        "required plans in separate quotes",
+    ]
+    .into_iter()
+    .enumerate()
+    {
         let mut quotes = original.clone();
         match variant {
             0 => {
@@ -437,7 +496,7 @@ async fn offer_requires_explicit_credit_and_multiple_installments_in_the_same_qu
                 Scope::CreditOffer
             )
             .await,
-            Err("unexpected installment quote")
+            Err(reason)
         );
     }
 }
