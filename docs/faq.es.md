@@ -21,9 +21,9 @@ Antes de dar por acreditado el pago, consultá su estado y cotejá el importe co
 
 ## ¿Puedo incluir un ticket con el detalle de los productos en el QR?
 
-Enviá los ítems en la orden. Podés agregar un [resumen breve](qr.md#show-the-cart) en `description` con productos y cantidades, sin datos personales. Para el QR dinámico, codificá la cadena de `Order::qr_data()` sin modificarla. Mostrá el ticket por separado a partir de la orden guardada. La billetera decide qué detalles muestra. El [modelo de orden QR](../src/qr/orders.rs) acepta de uno a diez ítems y controla el cálculo del total en centavos.
+Enviá los ítems en la orden. Podés agregar un [resumen breve](qr.md#show-the-cart) en `description` con productos y cantidades, sin datos personales. Para el QR dinámico, codificá la cadena de `Order::qr_data()` sin modificarla. El [modelo de orden QR](../src/qr/orders.rs) acepta de uno a diez ítems y controla el cálculo del total en centavos.
 
-En [una prueba con QR dinámico](argentina-tests.md#mobile-qr-purchase), la API devolvió los tres renglones. El comprador vio solo la descripción y el total en el celular. El texto del comprobante mostraba la fecha y el importe sin el detalle de los ítems.
+En [una prueba de QR en Argentina](argentina-tests.md#qr-preview-checks), el celular mostró el resumen completo como un único título. En otra prueba, la API conservó el título y tres renglones separados por `\n` dentro de un solo campo, `description`. Todavía falta confirmar cómo se ven esos renglones en el celular. Para que siempre se vea el desglose, armá el ticket con la orden guardada y mostralo al lado del QR.
 
 ## ¿Cómo verifico un webhook de Mercado Pago en Rust?
 

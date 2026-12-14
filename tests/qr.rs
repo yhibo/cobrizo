@@ -522,10 +522,8 @@ async fn qr_get_reconciliation_fields() {
     assert!(!format!("{payment:?}").contains("45.00"));
 }
 
-#[tokio::test]
-async fn qr_summary_keeps_the_priced_cart_and_payment_reference_separate() {
-    let summary = "2 lápices, 1 regla, 1 cuaderno";
-    let mut draft = CreateOrder::new(
+fn stationery_cart() -> CreateOrder {
+    CreateOrder::new(
         "cart_1",
         "POS123",
         Mode::Dynamic,
@@ -535,17 +533,10 @@ async fn qr_summary_keeps_the_priced_cart_and_payment_reference_separate() {
             Item::new("Cuaderno", amount("900.00"), 1, "unit"),
         ],
     )
-    .unwrap();
-    draft.description = Some(summary.into());
-    let (client, sent) = mock(
-        201,
-        r#"{"id":"ORD1","status":"created","type_response":{"qr_data":"unmodified"}}"#,
-    );
-    let created = client.qr().create(&draft, &key()).await.unwrap();
-    let req = sent.await.unwrap();
-    check(&req, "POST", "/v1/orders", true);
-    let cart = body(&req);
-    assert_eq!(cart["description"], summary);
+    .unwrap()
+}
+
+fn check_stationery_cart(cart: &Value) {
     assert_eq!(
         cart["items"],
         json!([
@@ -559,6 +550,48 @@ async fn qr_summary_keeps_the_priced_cart_and_payment_reference_separate() {
         json!([{"amount":"1500.00"}])
     );
     assert_eq!(cart["total_amount"], "1500.00");
+}
+
+#[tokio::test]
+async fn qr_description_preserves_line_breaks_on_create_and_get() {
+    let mut draft = stationery_cart();
+    let description = "Kit escolar\n2 lápices · $300\n1 regla · $300\n1 cuaderno · $900";
+    draft.description = Some(description.into());
+    let response = r#"{
+        "id":"ORD1","status":"created","type_response":{"qr_data":"unmodified"},
+        "description":"Kit escolar\n2 lápices · $300\n1 regla · $300\n1 cuaderno · $900"
+    }"#;
+    let (client, sent) = mock(201, response);
+    let created = client.qr().create(&draft, &key()).await.unwrap();
+    let req = sent.await.unwrap();
+    check(&req, "POST", "/v1/orders", true);
+    let cart = body(&req);
+    assert_eq!(cart["description"], description);
+    check_stationery_cart(&cart);
+    assert_eq!(created.description.as_deref(), Some(description));
+    assert_eq!(created.qr_data(), Some("unmodified"));
+
+    let (client, sent) = mock(200, response);
+    let found = client.qr().get(&created.id).await.unwrap();
+    check(&sent.await.unwrap(), "GET", "/v1/orders/ORD1", false);
+    assert_eq!(found.description.as_deref(), Some(description));
+}
+
+#[tokio::test]
+async fn qr_summary_keeps_the_priced_cart_and_payment_reference_separate() {
+    let summary = "2 lápices, 1 regla, 1 cuaderno";
+    let mut draft = stationery_cart();
+    draft.description = Some(summary.into());
+    let (client, sent) = mock(
+        201,
+        r#"{"id":"ORD1","status":"created","type_response":{"qr_data":"unmodified"}}"#,
+    );
+    let created = client.qr().create(&draft, &key()).await.unwrap();
+    let req = sent.await.unwrap();
+    check(&req, "POST", "/v1/orders", true);
+    let cart = body(&req);
+    assert_eq!(cart["description"], summary);
+    check_stationery_cart(&cart);
     assert_eq!(created.qr_data(), Some("unmodified"));
 
     let (client, sent) = mock(

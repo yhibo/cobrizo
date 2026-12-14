@@ -36,7 +36,15 @@ Keep prices and quantities in `items`. If the buyer needs a short summary, set `
 draft.description = Some("2 lápices, 1 regla, 1 cuaderno".into());
 ```
 
-The [local test](../tests/qr.rs) keeps the summary separate from the priced items. Use the original QR payload without adding text. Display the full itemized ticket next to the code. The [mobile test](argentina-tests.md#mobile-qr-purchase) also distinguishes the payment transaction ID from the reference printed on the buyer's receipt.
+For a heading and one line per product, you can include line feeds in the same description. This example uses a fixed test cart. For a variable cart, derive the subtotals from the same quantities and unit prices used for the order.
+
+```rust
+draft.description = Some("Kit escolar\n2 lápices · $300\n1 regla · $300\n1 cuaderno · $900".into());
+```
+
+In an [Argentine test](argentina-tests.md#qr-preview-checks), both the create response and a later GET preserved the line feeds within a single description. We have yet to confirm how the wallet displays those lines on a phone. If every line must be visible, display the itemized ticket next to the code. Encode the original QR payload unchanged.
+
+The [local tests](../tests/qr.rs) check both descriptions independently of the priced items and distinguish the payment transaction ID from the reference on the buyer's receipt.
 
 ## Validate the sale
 

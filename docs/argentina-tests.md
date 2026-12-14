@@ -82,7 +82,15 @@ On December 14, 2026, we used Cobrizo at `6757df0` with the dedicated Argentine 
 
 **Receipt comparison.** A later search used the original external reference, `type=qr`, page 1, page size 1 and a three-minute window around creation. It returned one row with `paging.total` equal to `"1"`. A direct [QR order GET](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/get-order/get) then confirmed `processed/accredited` on both the order and the payment. The number on the buyer's receipt matched `transactions.payments[0].reference_id` exactly. We compared them locally. This is one observation, not a rule for other receipts or products. The check did not call Payments.
 
-**Display check.** We created a second dynamic order with a fresh key and reference. We kept the same cart and used a short description listing all three products and their quantities. The POST returned 201 and GET returned 200. The description, individual prices, quantities and total matched. A later GET confirmed `expired` on both the order and its only payment, with no paid amount reported. The API response cannot establish whether the phone showed the full summary.
+### QR preview checks
+
+We reused the same three products and total in separate dynamic test orders. Each used a fresh reference and idempotency key. We compared the description, quantities, unit prices and total on retrieval.
+
+| Description | Observation |
+|---|---|
+| Short summary, first attempt | POST returned 201 and GET returned 200. The buyer missed the scan. A later GET confirmed `expired` on the order and its only payment, with no paid amount reported. |
+| Short summary, new order | The phone displayed the complete description with all three quantities and product names together in the heading. The preview showed the total without separate item rows. A subsequent GET still showed `created` with no paid amount reported. |
+| Heading and three subtotals | The POST response (201) and GET response (200) preserved all three line feeds in `description`. The three structured items also matched. A later GET still showed `created` with no paid amount reported. We verified the [multiline text](qr.md#show-the-cart) through the API only. The display on the phone remains unconfirmed. |
 
 Static and hybrid payments, QR declines, notification delivery and the refund endpoint remain unverified.
 

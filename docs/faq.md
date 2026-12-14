@@ -21,9 +21,9 @@ A successful creation response alone cannot establish that funds were credited.
 
 ## Can I put a receipt or individual items in the QR?
 
-Include the line items in the order. You can add a [short summary](qr.md#show-the-cart) of products and quantities in `description` without personal data. Encode the dynamic string from `Order::qr_data()` unchanged. Render the receipt separately from your saved order. The wallet controls which details it displays. The [QR request model](../src/qr/orders.rs) computes the total using checked cents and accepts one to ten items.
+Include the line items in the order. You can add a [short summary](qr.md#show-the-cart) of products and quantities in `description` without personal data. Encode the dynamic string from `Order::qr_data()` unchanged. The [QR request model](../src/qr/orders.rs) computes the total using checked cents and accepts one to ten items.
 
-In [one dynamic QR test](argentina-tests.md#mobile-qr-purchase), the API returned all three lines. The buyer saw only the description and total on the phone. The receipt text showed the date and amount without item details.
+In an [Argentine QR preview](argentina-tests.md#qr-preview-checks), a short summary appeared in full as a single heading. In another test, the API preserved a heading and three product lines separated by `\n` in a single `description` field. We have yet to confirm how the phone displays those lines. For a predictable layout, render the itemized ticket from your saved order next to the QR.
 
 ## How do I verify a Mercado Pago webhook in Rust?
 
