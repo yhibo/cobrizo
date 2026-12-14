@@ -215,6 +215,78 @@ fn qr_exact_totals_and_limits() {
     assert!(CreateOrder::new("ref", "POS", Mode::Static, vec![item; 11]).is_err());
 }
 
+#[tokio::test]
+async fn ten_qr_lines_can_contain_eleven_units_and_four_wallet_prices() {
+    let items = (1..=10)
+        .map(|n| {
+            Item::new(
+                format!("Item {n}"),
+                amount(&format!("100.{n:02}")),
+                if n == 1 { 2 } else { 1 },
+                "unit",
+            )
+        })
+        .collect();
+    let mut draft = CreateOrder::new("cart", "POS", Mode::Dynamic, items).unwrap();
+    draft.discounts = [
+        (DiscountMethod::AccountMoney, "1000.01"),
+        (DiscountMethod::CreditCard, "1000.02"),
+        (DiscountMethod::DebitCard, "1000.03"),
+        (DiscountMethod::PrepaidCard, "1000.04"),
+    ]
+    .map(|(method, price)| Discount {
+        method,
+        new_total_amount: amount(price),
+    })
+    .into();
+
+    let (client, rx) = mock(201, r#"{"id":"ORD1","status":"created"}"#);
+    client.qr().create(&draft, &key()).await.unwrap();
+    let data = body(&rx.await.unwrap());
+    let lines = data["items"].as_array().unwrap();
+    assert_eq!(lines.len(), 10);
+    assert_eq!(
+        lines
+            .iter()
+            .map(|i| i["quantity"].as_u64().unwrap())
+            .sum::<u64>(),
+        11
+    );
+    assert_eq!(data["total_amount"], "1100.56");
+    assert_eq!(
+        data["transactions"]["payments"],
+        json!([{"amount":"1100.56"}])
+    );
+    assert_eq!(
+        data["discounts"]["payment_methods"],
+        json!([
+            {"type":"account_money","new_total_amount":"1000.01"},
+            {"type":"credit_card","new_total_amount":"1000.02"},
+            {"type":"debit_card","new_total_amount":"1000.03"},
+            {"type":"prepaid_card","new_total_amount":"1000.04"}
+        ])
+    );
+}
+
+#[test]
+fn qr_rejects_invalid_precision_and_checked_arithmetic_overflow() {
+    let line = |price, quantity| Item::new("Item", amount(price), quantity, "unit");
+    let maximum = format!("{}.{:02}", u128::MAX / 100, u128::MAX % 100);
+    for items in [
+        vec![line("1.00", 0), line("1", 1)],
+        vec![line("1.0", 1)],
+        vec![line("1.001", 1)],
+        vec![line("0.00", 1)],
+        vec![line(&maximum, 2)],
+        vec![line(&maximum, 1), line("0.01", 1)],
+    ] {
+        assert!(matches!(
+            CreateOrder::new("cart", "POS", Mode::Dynamic, items),
+            Err(Error::InvalidInput(_))
+        ));
+    }
+}
+
 fn store_request() -> StoreRequest {
     StoreRequest {
         name: "Fixture".into(),

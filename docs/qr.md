@@ -50,6 +50,8 @@ The [local tests](../tests/qr.rs) check both descriptions independently of the p
 
 Give each line a `title`, `unit_price`, `quantity` and `unit_measure`. Use the order's optional `description` for a short summary. The [QR migration guide](https://www.mercadopago.com.ar/developers/es/docs/qr-code/resources/migrate-dynamic-qr-model-to-orders) lists the old order-level `title` and per-item `description` as removed. Hybrid mode lets the buyer scan the register code or the order-specific code. The [QR creation API](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/create-order/post) has no documented wallet layout setting.
 
+The limit of ten entries applies to product lines. Quantities count units within a line. In the [local boundary test](../tests/qr.rs), ten lines contain eleven units and produce one ARS 1,100.56 payment. The four wallet offers each replace the cart total for one payment method. They never add payment transactions. This check covers the outgoing JSON only.
+
 Run the [local cart test](../tests/qr.rs) to check the full request and the retrieved items without credentials. Two tickets at ARS 7,000.00 each plus one service charge at ARS 1,500.00 result in one payment of ARS 15,500.00 in `created`. In two Argentine hybrid previews, both the [order-specific code](argentina-tests.md#hybrid-qr-with-two-line-items) and the [reusable register code](argentina-tests.md#hybrid-purchase-with-the-register-qr) showed the description and total without the two lines. The second order retained both items after payment.
 
 ```sh
