@@ -659,3 +659,52 @@ async fn a_token_lookup_tracks_the_saved_card_even_if_the_token_is_no_longer_act
     );
     read(&requests[1], "/v1/card_tokens/one-use");
 }
+
+#[test]
+fn subscription_reference_and_date_types_agree_across_endpoints() {
+    use pre_approval::{PreApprovalResponse, PreApprovalResults, PreApprovalUpdateResponse};
+    fn read<T: serde::de::DeserializeOwned + serde::Serialize>(body: &str) -> Option<Value> {
+        let decoded: T = serde_json::from_str(body).ok()?;
+        Some(serde_json::to_value(decoded).unwrap())
+    }
+    let observations = |body: &str| {
+        [
+            read::<PreApprovalResponse>(body),
+            read::<PreApprovalUpdateResponse>(body),
+            read::<PreApprovalResults>(body),
+        ]
+    };
+    for (input, expected) in [
+        (json!(""), Some(json!(""))),
+        (json!("."), Some(json!("."))),
+        (json!(".."), Some(json!(".."))),
+        (json!("0012"), Some(json!("0012"))),
+        (json!(9007199254740993_u64), Some(json!("9007199254740993"))),
+        (Value::Null, None),
+    ] {
+        let mut body = json!({"id":"sub","external_reference":input,"date_created":"2026-12-13T00:00:00Z","next_payment_date":"2027-01-13T00:00:00Z","last_modified":"2026-12-13T00:01:00Z"});
+        let observed = observations(&body.to_string());
+        if let Some(text) = expected {
+            body["external_reference"] = text;
+        } else {
+            body.as_object_mut().unwrap().remove("external_reference");
+        }
+        assert!(
+            observed.iter().all(|item| item.as_ref() == Some(&body)),
+            "{observed:?}"
+        );
+    }
+    let minimal = json!({"id":"sub"});
+    for item in observations(&minimal.to_string()) {
+        assert_eq!(item.as_ref(), Some(&minimal));
+    }
+    for body in [
+        json!({"id":"sub","date_created":42}),
+        json!({"id":"sub","last_modified":42}),
+        json!({"id":"sub","next_payment_date":42}),
+        json!({"id":"sub","external_reference":-7}),
+        json!({"id":"sub","external_reference":2.5}),
+    ] {
+        assert!(observations(&body.to_string()).iter().all(Option::is_none));
+    }
+}
