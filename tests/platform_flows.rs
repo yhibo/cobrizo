@@ -498,6 +498,127 @@ async fn point_terminal_setup_drives_order_and_simulated_processing_then_refund(
     read(last, "/v1/orders/ORD01");
 }
 
+#[tokio::test]
+async fn virtual_point_order_uses_total_refund_after_confirming_the_simulated_payment() {
+    let (client, listener) = common::listener();
+    let orders = client.order();
+    let terminal = "NEWLAND_N950__SBX0000001";
+    let body = json!({
+        "type":"point","external_reference":"point-total","expiration_time":"PT10M",
+        "config":{"point":{"terminal_id":terminal,"print_on_terminal":"no_ticket"}},
+        "transactions":{"payments":[{"amount":"2873.25"}]}
+    });
+    let snapshot = |status: &str, detail: &str| {
+        let mut order = json!({
+            "id":"ORD03","type":"point","external_reference":"point-total","currency":"ARS",
+            "config":{"point":{"terminal_id":terminal}},"user_id":"72","country_code":"AR",
+            "status":status,"status_detail":detail,"integration_data":{"application_id":"81"},
+            "transactions":{"payments":[{"id":"PAY03","amount":"2873.25","status":status}]}
+        });
+        if status != "created" {
+            order["total_paid_amount"] = json!("2873.25");
+            let payment = &mut order["transactions"]["payments"][0];
+            payment["status_detail"] = json!(detail);
+            payment["paid_amount"] = json!("2873.25");
+        }
+        order
+    };
+    // Synthetic responses. The order can say refunded while the refund is still processing.
+    let refunds = |status: &str| {
+        json!([{
+            "id":"REF03","transaction_id":"PAY03","amount":"2873.25","status":status
+        }])
+    };
+    let receipt = json!({
+        "id":"ORD03","status":"refunded","status_detail":"refunded",
+        "transactions":{"refunds":refunds("processing")}
+    });
+    let mut final_read = snapshot("refunded", "refunded");
+    final_read["transactions"]["refunds"] = refunds("processed");
+    final_read["transactions"]["payments"][0]["refunded_amount"] = json!("2873.25");
+    let server = tokio::spawn(sequence::serve(
+        listener,
+        vec![
+            (201, snapshot("created", "created").to_string()),
+            (204, String::new()),
+            (200, snapshot("processed", "accredited").to_string()),
+            (201, receipt.to_string()),
+            (200, final_read.to_string()),
+        ],
+    ));
+
+    let draft = serde_json::from_value(body.clone()).unwrap();
+    let created = orders.create(&draft, &key("create")).await.unwrap();
+    let check_snapshot = |order: &order::OrderResponse, status: &str, detail: &str| {
+        check_point_order(order, &created, 287_325);
+        let point = order.config.as_ref().unwrap().point.as_ref().unwrap();
+        let app = order.integration_data.as_ref().unwrap();
+        assert_eq!(point.terminal_id.as_deref(), Some(terminal));
+        assert_eq!(app.application_id.as_ref().unwrap().as_str(), "81");
+        assert_eq!(order.user_id.as_ref().unwrap().as_str(), "72");
+        assert_eq!(order.country_code.as_deref(), Some("AR"));
+        assert_eq!(order.currency.as_ref().unwrap().as_str(), "ARS");
+        assert_eq!(order.status.as_deref(), Some(status));
+        assert_eq!(order.status_detail.as_deref(), Some(detail));
+        assert_eq!(point_payment(order).status, order.status);
+    };
+    check_snapshot(&created, "created", "created");
+    assert_eq!(created.id.as_str(), "ORD03");
+    assert_eq!(created.external_reference.as_deref(), Some("point-total"));
+    let payment_id = point_payment(&created).id.as_ref().unwrap().as_str();
+    assert_eq!(payment_id, "PAY03");
+    let payload = json!({
+        "status":"processed","status_detail":"accredited","payment_method_type":"credit_card",
+        "payment_method_id":"visa","installments":1
+    });
+    let event = serde_json::from_value(payload.clone()).unwrap();
+    orders
+        .events(&created.id, &event, &key("pay"))
+        .await
+        .unwrap();
+    let paid = orders.get(&created.id).await.unwrap();
+    check_snapshot(&paid, "processed", "accredited");
+    let payment = point_payment(&paid);
+    assert_eq!(payment.status_detail, paid.status_detail);
+    assert_eq!(payment.paid_amount, payment.amount);
+    assert_eq!(paid.total_paid_amount, payment.amount);
+
+    let receipt = orders.refund_total(&paid.id, &key("refund")).await.unwrap();
+    assert_eq!(receipt.id, created.id);
+    assert_eq!(receipt.status.as_deref(), Some("refunded"));
+    let confirmed = orders.get(&created.id).await.unwrap();
+    check_snapshot(&confirmed, "refunded", "refunded");
+    let returned = point_payment(&confirmed);
+    assert_eq!(returned.status_detail, confirmed.status_detail);
+    assert_eq!(confirmed.total_paid_amount, paid.total_paid_amount);
+    assert_eq!(returned.paid_amount, payment.paid_amount);
+    assert_eq!(returned.refunded_amount, payment.paid_amount);
+    for (order, status) in [(&receipt, "processing"), (&confirmed, "processed")] {
+        let row = single(order.transactions.as_ref().unwrap().refunds.as_deref());
+        assert_eq!(row.id.as_ref().unwrap().as_str(), "REF03");
+        assert_eq!(row.transaction_id.as_deref(), Some(payment_id));
+        assert_eq!(row.amount, payment.paid_amount);
+        assert_eq!(row.status.as_deref(), Some(status));
+    }
+
+    let requests = server.await.unwrap();
+    let [create, simulate, current, refund, last] = requests.as_slice() else {
+        panic!("expected five requests");
+    };
+    check(create, "POST", "/v1/orders", Some("create"), Some(body));
+    check_point_event(simulate, "ORD03", "pay", payload);
+    read(current, "/v1/orders/ORD03");
+    check(
+        refund,
+        "POST",
+        "/v1/orders/ORD03/refund",
+        Some("refund"),
+        None,
+    );
+    assert!(!refund.headers.contains_key("transfer-encoding"));
+    read(last, "/v1/orders/ORD03");
+}
+
 // The GET response describes the payment independently of the event request.
 struct PointDecline {
     method: Value,
