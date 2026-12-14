@@ -2,6 +2,7 @@
 
 ## 0.1.0 · Unreleased
 
+- Verified a [simulated Point Visa Debit decline](docs/argentina-tests.md#point-debit-decline) by direct read and [a zero-match Merchant Orders response](docs/argentina-tests.md#merchant-orders-search) with a null list.
 - Recorded a [Point refund request that returned 412](docs/argentina-tests.md#point-refund-after-simulated-accreditation). A local regression checks that only the follow-up read can retry.
 - [Merchant order search results](docs/migration.md#merchant-order-search-results) preserve the difference between `elements: null` and an empty list. Named records and the `elements` key are required.
 - Fixed [customer response decoding](docs/migration.md#named-checkout-and-qr-records) for numeric phone fields and unassigned address IDs. Added a local test for an isolated profile from creation through removal.

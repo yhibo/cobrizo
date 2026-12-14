@@ -1,6 +1,6 @@
 # Mercado Pago Argentina · QR, Point, Checkout Pro and Checkout API results
 
-[QR](#observed-results) · [Mobile purchase](#mobile-qr-purchase) · [Full QR refund](#full-refund-of-a-dynamic-qr-order) · [Point](#point-with-a-virtual-terminal) · [Point refund request](#point-refund-after-simulated-accreditation) · [Checkout Pro via Orders](#checkout-pro-via-orders) · [Preferences](#checkout-pro-via-preferences) · [Orders search](#checkout-api-orders-search) · [Rapipago](#checkout-api-via-orders-with-rapipago) · [Pago Fácil](#checkout-api-via-orders-with-pago-fácil) · [Manual order](#manual-order-in-the-checkout-api-application) · [Cards](#checkout-api-card-tokenization) · [Customers](#customers-search-by-email) · [Environment](#checkout-environment-diagnostics) · [Private readback](verification.md#optional-sandbox-readback) · [API coverage](coverage.md)
+[QR](#observed-results) · [Mobile purchase](#mobile-qr-purchase) · [Full QR refund](#full-refund-of-a-dynamic-qr-order) · [Point](#point-with-a-virtual-terminal) · [Point refund request](#point-refund-after-simulated-accreditation) · [Checkout Pro via Orders](#checkout-pro-via-orders) · [Preferences](#checkout-pro-via-preferences) · [Merchant Orders](#merchant-orders-search) · [Orders search](#checkout-api-orders-search) · [Rapipago](#checkout-api-via-orders-with-rapipago) · [Pago Fácil](#checkout-api-via-orders-with-pago-fácil) · [Manual order](#manual-order-in-the-checkout-api-application) · [Cards](#checkout-api-card-tokenization) · [Customers](#customers-search-by-email) · [Environment](#checkout-environment-diagnostics) · [Private readback](verification.md#optional-sandbox-readback) · [API coverage](coverage.md)
 
 On 2026-12-12 an isolated Argentine **Código QR** test application exercised the shared Mercado Pago API. The seller was independently identified in the **Prueba** panel. The API returned the expected ID, site `MLA` and tag `test_user` from `GET /users/me`. The application ID on the test credential panel differed from the parent application's number. The **test** application ID matched the one on the retrieved orders.
 
@@ -247,6 +247,22 @@ On December 14, 2026, a ninth Point test order used the standard virtual termina
 
 **No refund was confirmed.** The [Point refund reference](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/point/orders/refund-order/post) does not identify a cause for 412. The SDK retained the status as `Failure::UnexpectedStatus` and discarded the error body. This case cannot establish a product-wide restriction. The earlier simulation of `refunded` used the [events endpoint](https://www.mercadopago.com.ar/developers/es/docs/mp-point/integration-test). We did not send that event on this order. The [local regression](../tests/platform_flows.rs) checks that a configured read retry never replays the refund POST.
 
+### Point debit decline
+
+On December 14, 2026, the Argentine Point test seller created a **new virtual order for ARS 2,501.00** with `no_ticket` and a ten-minute lifetime. The order and payment were in `created` at creation (201) and on the first GET (200). We sent a single [decline event](https://www.mercadopago.com.ar/developers/es/docs/mp-point/integration-test) with `failed`, `bad_filled_card_data`, `debit_card` and `debvisa`. The request omitted `installments`. It contained no card data.
+
+The event returned 204. After a 16-second wait, GET returned 200 and the order and payment identities matched, but the state check failed. We did not record the intermediate state or repeat the event.
+
+A later read verified the seller again. A two-minute creation window with the exact reference, `type=point`, page one and size two found one order. The search and direct GET each returned HTTP 200. The GET matched the seller, test application, virtual terminal, reference, currency and amount.
+
+| GET field | Observed value |
+|---|---|
+| Order status and detail | `failed` / `failed` |
+| Payment status and detail | `failed` / `bad_filled_card_data` |
+| Payment method | Visa Debit (`debvisa`), `installments=1` |
+
+The response showed no positive paid, confirmed or refunded amount, authorization code or refund entry. The [local regression](../tests/node_variants.rs) checks that the event omits installments while the receipt retains the reported count. This verifies the simulator and GET response. It does not measure webhook delivery, a real issuer decision or physical hardware.
+
 ## Checkout Pro via Orders
 
 On December 12–13, 2026 (Argentina), a separate **Checkout Pro** application configured for **Orders** was checked in **Prueba**. The Rust client verified the expected seller, `MLA` and `test_user` before the requests. We used three separate carts with distinct references and idempotency keys. Orders reported accreditation for a [guest Visa purchase](#guest-card-approval). A later [Payments search](#payments-search-environment-conflict) raised an unresolved environment conflict. The other two carts tested a form without payment and cancellation before payment, each for ARS 2,501.00. The first contained two fictional notebooks at ARS 1,250.50 each.
@@ -414,6 +430,16 @@ On December 13, 2026, a separate **Checkout Pro** application used the **Prefere
 The [Orders logs](https://www.mercadopago.com.ar/developers/es/docs/your-integrations/application-details) were unavailable in this Preferences view. We had discarded the exact ID and reference after the original check. A site filter and a limit of one could select an unrelated preference. We stopped after identity verification. No new preference search, direct preference lookup or write was made, and the original raw response cannot be replayed. For an integration, retain the original ID and exact reference privately with the sale.
 
 When reproducing the check, verify the product and credentials independently. Use [`single_result()`](migration.md#preference-response-fields) and compare the returned ID, application, seller, site and reference. Stop if search fails to confirm `live_mode: false`. Do not switch to a different URL, credential or buyer to work around conflicting evidence.
+
+## Merchant Orders search
+
+On December 14, 2026, the **Checkout Pro via Preferences** test application ran a separate [Merchant Orders search](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/merchant-orders/search-merchant-order/get). We checked the application in **Prueba** and matched the Argentine seller, site `MLA` and tag `test_user` through `GET /users/me`. We used a new random reference, the test application ID, site, a one-minute creation window, `limit=1` and `offset=0`.
+
+The first HTTP 200 response contained `elements: null`. The initial check expected an array and stopped at that field. It recorded neither the total nor the next offset. Cobrizo now [preserves the distinction](migration.md#merchant-order-search-results) between a null value, an empty array and a missing key.
+
+A second, independent lookup used a different random reference after the [decoder fix](../tests/checkout_compat.rs). The seller check and search both returned HTTP 200. The service supplied `elements: null`, `total: 0` and `next_offset: 0` together. Cobrizo decoded them as `None`, `Some(0)` and `Some(0)`, respectively. The total explicitly reported zero matches for this query. A null list alone cannot establish the match count.
+
+Neither lookup used the earlier preference, opened a checkout or initiated a payment. This evidence cannot establish that each filter worked individually or resolve the earlier environment discrepancy.
 
 ## Customers search by email
 

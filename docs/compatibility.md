@@ -54,6 +54,8 @@ In the [Argentine virtual terminal run](argentina-tests.md#point-with-a-virtual-
 
 The [Point API reference](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/point/orders/simulate-order/post) documents `POST /v1/orders/{order_id}/events` for a **Point order created with test credentials**. A value of `qr` for `payment_method_type` describes a simulated method on Point. It gives no authority to use this endpoint on a standalone QR order.
 
+For debit, omit `installments` on the event. An [Argentine Visa Debit decline](argentina-tests.md#point-debit-decline) returned one installment in the subsequent payment record. Keep this response value separate from the request settings.
+
 Cobrizo sends an idempotency key with each simulation. The Point reference does not guarantee that `/events` deduplicates requests. HTTP 204 acknowledges a simulation request. The [test guide](https://www.mercadopago.com.ar/developers/es/docs/mp-point/integration-test) describes transitions of up to ten seconds, or forty for `action_required` in PDV mode. Use a bounded wait and reconcile by ID. If a read still shows `created` or `at_terminal`, keep the outcome open. Do not repeat the event to advance the order. Confirm processing before simulating `refunded`.
 
 The [Argentine run](argentina-tests.md#point-with-a-virtual-terminal) covered all six documented target statuses via authenticated GETs. The [simulated cancellation](argentina-tests.md#decline-cancellation-and-expiry) returned payment detail `cancel_by_terminal`. The [status table](https://www.mercadopago.com.ar/developers/es/docs/mp-point/resources/status-order-transaction) lists `canceled_on_terminal`. Cobrizo preserves the received string.
