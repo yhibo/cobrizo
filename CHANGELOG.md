@@ -3,8 +3,9 @@
 ## 0.1.0 · Unreleased
 
 - Expanded the [local example set](docs/coverage.md#executable-examples) from eight to 25 programs. CI executes each one. Added a synthetic Axum webhook receiver and explicit checks for changed payment state, duplicate notifications and ambiguous refund responses.
-- Added [read-only test variants](docs/verification.md#provider-readbacks) for catalog quotes, a previously canceled Point order and a single partial QR refund. Recorded [two additional Point test outcomes](docs/argentina-tests.md#point-installment-preset).
-
+- Added [read-only test variants](docs/verification.md#provider-readbacks) for catalog quotes, a previously canceled Point order and a single partial QR refund. Recorded [Point test outcomes](docs/argentina-tests.md#point-installment-preset).
+- Updated the example and the credit check to validate every matching [Visa entry](docs/argentina-tests.md#point-catalog-check) before quoting. Duplicate method IDs alone no longer cause a rejection.
+- Verified an [Argentine Visa credit quote](docs/argentina-tests.md#point-catalog-check) in the Point test application. The optional offer test checks single and multiple installments within one quote, with separate checks for type, price and eligibility limits.
 - Verified a [simulated Point Visa Debit decline](docs/argentina-tests.md#point-debit-decline) by direct read and [a zero-match Merchant Orders response](docs/argentina-tests.md#merchant-orders-search) with a null list.
 - Recorded a [Point refund request that returned 412](docs/argentina-tests.md#point-refund-after-simulated-accreditation). A local regression checks that only the follow-up read can retry.
 - [Merchant order search results](docs/migration.md#merchant-order-search-results) preserve the difference between `elements: null` and an empty list. Named records and the `elements` key are required.

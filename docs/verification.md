@@ -10,6 +10,10 @@ The Go package ran 132 top-level tests. Its 22 integration cases were inventorie
 
 The [CI workflow](../.github/workflows/ci.yml) is configured for Linux on 1.90.0 and stable, and macOS on stable. The [hosted run at f9c165d](https://github.com/yhibo/cobrizo/actions/runs/49198280357) passed on all three targets. Each ran 338 tests with default features and 366 with all features, including six doctests in each suite. The counts overlap. The all-features run skipped three external reads. The [Argentine Orders search](argentina-tests.md#checkout-api-orders-search) ran separately. Check [Actions](https://github.com/yhibo/cobrizo/actions/workflows/ci.yml) for each subsequent revision. CI needs public dependencies, uses read-only repository permissions and skips the opt-in external readbacks even with all features enabled.
 
+Both Linux jobs in the [run at bfc1c93](https://github.com/yhibo/cobrizo/actions/runs/49352530882) passed 385 default and 430 all-feature tests, including six doctests per suite. Both ran all 25 examples. GitHub canceled the macOS job before assigning a runner. The same suites passed locally on macOS, along with strict Clippy, rustdoc and a release build. The [catalog revision](https://github.com/yhibo/cobrizo/commit/85425862443e258df18d414017b1315b11f8af49) passed 431 tests with all features locally, with seven external reads skipped.
+
+At [245aecd](https://github.com/yhibo/cobrizo/commit/245aecdfe70f4653cad5e6015f7f4986885644cf), 434 all-feature tests passed locally on macOS including six doctests. Eight opt-in external reads were skipped. Formatting and strict Clippy passed. The [Visa credit offer check](argentina-tests.md#point-catalog-check) passed separately with the Argentine Point test application.
+
 Local tests at `b30613d` passed with default features (369 tests) and all features (400 tests). The counts overlap and include six doctests each. The all-features suite skipped four opt-in reads. Strict Clippy and rustdoc passed. Separate Argentine checks covered [Customers](argentina-tests.md#customers-search-by-email), [Merchant Orders search](argentina-tests.md#merchant-orders-search) and [a virtual Point debit decline](argentina-tests.md#point-debit-decline).
 
 At [`d8c9fe9`](https://github.com/yhibo/cobrizo/commit/d8c9fe99c34e068b9cdcb964e16fb519b1d29fb7), 146 focused all-feature tests passed locally. These cover the [empty Orders page and customer record comparisons](go-differential.md#orders-pagination-and-customer-records), saved cards and [QR recovery](qr.md#recovery-and-limits) when the returned limit differs from the requested one. To reproduce the selection, run the following command.
@@ -130,7 +134,7 @@ The Checkout and QR test readers require the expected seller, site `MLA` and tag
 
 ## Provider readbacks
 
-All seven external checks are ignored by default, including with `--all-features`. They accept only explicit test contexts outside CI. Use the [protected build and execution procedure](#optional-sandbox-readback) for each test. Only the applicable product-specific variables belong in the process. Check the application, country, test seller and **Prueba** selector independently. Never use production credentials. These tests issue GET requests only. A passing simulation or quote cannot establish production eligibility.
+All eight external checks are ignored by default, including with `--all-features`. They accept only explicit test contexts outside CI. Use the [protected build and execution procedure](#optional-sandbox-readback) for each test. Only the applicable product-specific variables belong in the process. Check the application, country, test seller and **Prueba** selector independently. Never use production credentials. These tests issue GET requests only. A passing simulation or quote cannot establish production eligibility.
 
 | Scenario | Exact test filter after `--ignored --exact` |
 |---|---|
@@ -139,12 +143,22 @@ All seven external checks are ignored by default, including with `--all-features
 | [Full QR refund](#qr-full-refund-readback) | `qr_accredited::isolated_qr_refunded_readback` |
 | [Partial QR refund](#qr-partial-refund-readback) | `qr_accredited::isolated_qr_partially_refunded_readback` |
 | [Checkout](#optional-checkout-readback) | `checkout::isolated_checkout_readback` |
-| [Catalog](#catalog-and-installments) | `catalog::isolated_catalog_readback` |
+| [Uniform Visa catalog](#catalog-and-installments) | `catalog::isolated_catalog_readback` |
+| [Visa credit offer](#catalog-and-installments) | `catalog::isolated_credit_offer_readback` |
 | [Point](#point-cancellation) | `point::isolated_point_readback` |
 
 ### Catalog and installments
 
-Use [the catalog test](../tests/sandbox/catalog.rs) with only `COBRIZO_TEST_ACCESS_TOKEN`, `COBRIZO_TEST_SELLER` and `COBRIZO_TEST_CONTEXT=confirmed-dedicated-mla-catalog-test`. Supply the seller as 1–20 positive decimal digits, without leading zeros. The seller must match, with MLA, AR and the test-user tag. The remaining checks require DNI, exactly one Visa record with credit type and active status, and a quote for ARS 1,000.00 that includes a single installment at that price. No BIN, issuer or card details are sent. A mismatch stops later requests. This check cannot independently identify the application. See the [Point application result](argentina-tests.md#point-catalog-check).
+For either [catalog test](../tests/sandbox/catalog.rs), supply only `COBRIZO_TEST_ACCESS_TOKEN`, `COBRIZO_TEST_SELLER` and the corresponding `COBRIZO_TEST_CONTEXT` below. Supply the seller as 1–20 positive decimal digits without leading zeros. Both checks require the expected seller, MLA, AR, the test-user tag and DNI in the identification catalog. They cannot independently identify the application.
+
+| Context | What the check requires |
+|---|---|
+| `confirmed-dedicated-mla-catalog-test` | All Visa rows must be active and explicitly marked `credit_card`. A matching single-payment quote suffices. |
+| `confirmed-dedicated-mla-credit-offer` | Other catalog rows may have different types. A single quote must include both the baseline and an eligible plan with at least two installments. Plans from different quotes cannot be combined. |
+
+Before requesting prices, both checks require one active Visa credit row whose stated limits allow ARS 1,000.00. Only the method ID and amount enter the [quote query](extensions.md#installment-quotes). The reader sends no BIN, issuer or card data. Both checks reject another method ID. The uniform check requires every quote to identify Visa credit explicitly and contain plans. The offer check skips quotes with a different or missing type and rows with no plans. Only explicit Visa credit quotes can count. Both checks reject malformed credit amounts and counts, including amounts that cannot be expressed in whole cents. The baseline is a single installment of ARS 1,000.00. Only plans whose stated limits permit that price count toward the result.
+
+A successful offer check does not imply that every catalog entry or quote identified credit. A failure does not establish that financing is unavailable. A passing result cannot establish which plans a terminal will offer. See the [Point application result](argentina-tests.md#point-catalog-check).
 
 ### Point cancellation
 

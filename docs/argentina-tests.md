@@ -34,7 +34,7 @@ The temporary setup used to check updates and removal was separate from the regi
 
 ## Reproduce safely
 
-Run the [QR lifecycle and recovery checks](../tests/qr_lifecycle.rs), Point simulations and Checkout cases locally without credentials. All seven external readbacks are opt-in and remain ignored in this run.
+Run the [QR lifecycle and recovery checks](../tests/qr_lifecycle.rs), Point simulations and Checkout cases locally without credentials. All eight external readbacks are opt-in and remain ignored in this run.
 
 ```sh
 cargo test --locked --test qr_lifecycle --example qr_recovery
@@ -271,7 +271,19 @@ The creation request returned **HTTP 400**. The check retained no provider error
 
 ### Point catalog check
 
-In a separate read-only check on December 14, 2026, the same application's test seller matched and the identification catalog included DNI. The payment-method list contained a Visa record, but the combined check for a unique, active credit entry failed. That run did not distinguish a duplicate ID, a status mismatch or a payment type mismatch. It stopped before the quote. The [catalog reader](../tests/sandbox/catalog.rs) now distinguishes those conditions locally. No payment, card data or order was submitted by this reader. The earlier [successful quote](#observed-results) was for a different application.
+In a separate read-only check on December 14, 2026, the same application's test seller matched and the identification catalog included DNI. The payment-method list contained a Visa record, but the combined check for a unique, active credit entry failed. That run did not distinguish a duplicate ID, a status mismatch or a payment type mismatch. It stopped before the quote. A second run checked for duplicates separately and found multiple records with ID `visa`. It stopped before evaluating their status or type. The [payment method reference](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-api-payments/payment-methods/get) describes the ID and type separately. Neither the reader nor the [local example](../examples/catalog.rs) selects an arbitrary first record.
+
+A third run used the [revised credit check](../examples/support/catalog.rs). Every matching Visa record was active. At least one omitted `payment_type_id` or reported a value other than `credit_card`. This check cannot say which. The reader stopped before the credit quote. The earlier [successful quote](#observed-results) used a different application. These catalog requests did not submit a payment, card data or an order.
+
+**We verified an explicit Visa credit offer for ARS 1,000.00 in the Point test application.** A [separate read-only test](verification.md#catalog-and-installments) checks whether one qualifying offer exists. It leaves the uniform catalog check in place. Each run independently checked the test seller, DNI and an active Visa credit record whose stated limits permit that price. The [MLA quote request](extensions.md#installment-quotes) used only `payment_method_id=visa` and `amount=1000.00`.
+
+| Read | Evidence |
+|---|---|
+| Initial offer check | The SDK decoded the response. The original check rejected it without identifying the failed condition. |
+| Diagnostic read | At least one Visa quote explicitly reported a type other than `credit_card`. The check stopped at that row. The other type was not recorded. |
+| [Offer check at 245aecd](https://github.com/yhibo/cobrizo/commit/245aecdfe70f4653cad5e6015f7f4986885644cf) | Passed. One explicit Visa credit quote contained a single installment for the exact price and an eligible option with at least two installments. Rows of other types could not supply either plan. |
+
+The last result establishes a catalog offer. It does not show that a Point device accepts a specific installment preset, that financing is interest-free or that any payment was approved. The [three-installment order](#point-installment-preset) remains unverified.
 
 ## Checkout Pro via Orders
 
