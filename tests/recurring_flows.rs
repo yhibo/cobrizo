@@ -133,6 +133,9 @@ async fn customer_saves_a_token_once_then_selects_the_card_returned_by_the_api()
     let linked = single(current.cards.as_deref());
     assert_eq!(linked.id, saved.id);
     assert_eq!(linked.user_id, saved.user_id);
+    assert_eq!(current.live_mode, Some(false));
+    assert_eq!(saved.live_mode, Some(false));
+    assert_eq!(linked.live_mode, Some(false));
 
     let requests = server.await.unwrap();
     write(
@@ -706,5 +709,70 @@ fn subscription_reference_and_date_types_agree_across_endpoints() {
         json!({"id":"sub","external_reference":2.5}),
     ] {
         assert!(observations(&body.to_string()).iter().all(Option::is_none));
+    }
+}
+
+#[test]
+fn customer_pages_and_saved_cards_require_named_identifiers() {
+    // Positional values could supply both an identifier and a test-mode flag.
+    let mut profile = vec![Value::Null; 21];
+    profile[0] = json!("CU1");
+    profile[16] = json!(false);
+    let mut card = vec![Value::Null; 16];
+    card[0] = json!("CARD1");
+    card[1] = json!("CU1");
+    card[13] = json!(false);
+    let accepted = [
+        serde_json::from_value::<customer::CustomerSearchResultsPage>(json!([[], null])).is_ok(),
+        serde_json::from_value::<customer::CustomerSearchResultsPage>(
+            json!({"results":[],"paging":[0,0,1]}),
+        )
+        .is_ok(),
+        serde_json::from_value::<customer::CustomerSearchResultsPage>(json!({"results":[profile]}))
+            .is_ok(),
+        serde_json::from_value::<customer::CustomerResponse>(json!({"id":"CU1","cards":[card]}))
+            .is_ok(),
+        serde_json::from_value::<customer::CustomerCardResponse>(json!(card)).is_ok(),
+        serde_json::from_value::<customer_card::CustomerCardResponse>(json!(card)).is_ok(),
+    ];
+    assert_eq!(accepted, [false; 6]);
+}
+
+#[test]
+fn customer_and_card_receipts_reject_duplicate_ids_and_mode_flags() {
+    // Parse bytes directly. A JSON map would discard repeated keys before decoding.
+    for body in [
+        r#"{"id":"A","id":"B"}"#,
+        r#"{"id":"A","live_mode":true,"live_mode":false}"#,
+    ] {
+        assert!(serde_json::from_str::<customer::CustomerResponse>(body).is_err());
+        assert!(serde_json::from_str::<customer::CustomerCardResponse>(body).is_err());
+        assert!(serde_json::from_str::<customer_card::CustomerCardResponse>(body).is_err());
+        let nested = format!(r#"{{"id":"CU1","cards":[{body}]}}"#);
+        assert!(serde_json::from_str::<customer::CustomerResponse>(&nested).is_err());
+    }
+}
+
+#[tokio::test]
+async fn empty_customer_search_preserves_the_exact_email_and_page() {
+    let response = json!({"paging":{"limit":1,"offset":0,"total":0},"results":[]});
+    let (client, rx) = common::mock(200, &response.to_string());
+    let query = customer::Search {
+        email: Some("buyer+demo@example.invalid".into()),
+        limit: Some(1),
+        offset: Some(0),
+        ..Default::default()
+    };
+    let page = client.customer().search(&query).await.unwrap();
+    read(
+        &rx.await.unwrap(),
+        "/v1/customers/search?email=buyer%2Bdemo%40example.invalid&limit=1&offset=0",
+    );
+    assert!(page.results.as_ref().is_some_and(Vec::is_empty));
+    assert_eq!(serde_json::to_value(page).unwrap(), response);
+    assert!(!format!("{query:?}").contains("buyer+demo"));
+    for body in [r#"{}"#, r#"{"results":null}"#] {
+        let page: customer::CustomerSearchResultsPage = serde_json::from_str(body).unwrap();
+        assert!(page.results.is_none());
     }
 }

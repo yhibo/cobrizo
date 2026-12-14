@@ -11,7 +11,7 @@ crate::model! {
 }
 
 crate::model! {
-    CustomerCardResponse {
+    object CustomerCardResponse {
         required id: crate::Id;
         customer_id: String,
         expiration_month: u64,

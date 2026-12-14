@@ -18,7 +18,7 @@ crate::model! {
 }
 
 crate::model! {
-    CustomerResponse {
+    object CustomerResponse {
         required id: crate::Id;
         email: String,
         first_name: String,
@@ -93,7 +93,7 @@ crate::model! {
 }
 
 crate::model! {
-    CustomerSearchResultsPage {
+    object CustomerSearchResultsPage {
         results: Vec<CustomerResponse>,
         paging: Paging,
     }
@@ -108,7 +108,7 @@ crate::model! {
 }
 
 crate::model! {
-    CustomerCardResponse {
+    object CustomerCardResponse {
         required id: crate::Id;
         customer_id: String,
         expiration_month: u64,
@@ -173,7 +173,7 @@ crate::model! {
 }
 
 crate::model! {
-    Paging {
+    object Paging {
         total: u64,
         offset: u64,
         limit: u64,
