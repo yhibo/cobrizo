@@ -56,6 +56,43 @@ impl OrderResponse {
     }
 }
 
+/// One participant in a split order. Use the same identifier kind as the original split.
+/// The identifier is redacted in debug output.
+#[derive(Clone, Copy, Eq, Hash, PartialEq, serde::Serialize)]
+pub enum SplitTarget<'a> {
+    /// Receiver identifier from a 1:N split, preserved as text.
+    #[serde(rename = "receiver_id")]
+    Receiver(&'a str),
+    /// Numeric user identifier for integrations using `user_id`.
+    #[serde(rename = "user_id")]
+    User(u64),
+}
+
+impl std::fmt::Debug for SplitTarget<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SplitTarget([redacted])")
+    }
+}
+
+impl SplitTarget<'_> {
+    fn validate(self) -> Result<(), Error> {
+        let valid = match self {
+            Self::User(user) => user > 0,
+            Self::Receiver(receiver) => {
+                !receiver.is_empty()
+                    && !receiver
+                        .chars()
+                        .any(|c| c.is_whitespace() || c.is_control())
+            }
+        };
+        if valid {
+            Ok(())
+        } else {
+            Err(Error::InvalidInput("invalid split recipient"))
+        }
+    }
+}
+
 /// Order operations sharing a connection pool.
 #[derive(Debug, Clone, Copy)]
 pub struct Api<'a>(&'a Client);
@@ -189,7 +226,9 @@ impl<'a> Api<'a> {
             .await
     }
 
-    /// `POST /v1/orders/{id}/refund`. Use a distinct, persisted key for this intent.
+    /// Refund specified positive amounts by transaction or by split participant.
+    /// Use a single identifier kind per split batch. For a full refund of one
+    /// participant, call [`Self::refund_split_total`]. Persist one key per intent.
     /// # Errors
     /// Returns a local validation failure or a redacted request error.
     pub async fn refund(
@@ -199,26 +238,72 @@ impl<'a> Api<'a> {
         key: &crate::IdempotencyKey,
     ) -> Result<OrderResponse, Error> {
         input.validate()?;
+        self.send_refund(id, Some(input), key).await
+    }
+
+    /// Refund the full amount of one participant's split. Other participants
+    /// are excluded. For the entire order use [`Self::refund_total`].
+    ///
+    /// Sends exactly one target in `splits`, without an amount. Use the identifier
+    /// from the original allocation and a distinct, persisted key for this intent.
+    /// See [split refunds](https://www.mercadopago.com.ar/developers/es/docs/checkout-api-orders/resources/split-payments-1-n).
+    ///
+    /// # Errors
+    /// Returns a validation error for an invalid target or a redacted request
+    /// error. Reconcile any indeterminate result before attempting another write.
+    pub async fn refund_split_total(
+        &self,
+        id: &crate::Id,
+        target: SplitTarget<'_>,
+        key: &crate::IdempotencyKey,
+    ) -> Result<OrderResponse, Error> {
+        #[derive(serde::Serialize)]
+        struct SingleSplit<'a> {
+            splits: [SplitTarget<'a>; 1],
+        }
+        target.validate()?;
+        self.send_refund(id, Some(&SingleSplit { splits: [target] }), key)
+            .await
+    }
+
+    async fn send_refund(
+        &self,
+        id: &crate::Id,
+        body: Option<&impl serde::Serialize>,
+        key: &crate::IdempotencyKey,
+    ) -> Result<OrderResponse, Error> {
         self.0
             .send(
                 Method::POST,
                 &["v1", "orders", id.as_str(), "refund"],
                 None::<&()>,
-                Some(input),
+                body,
                 Some(key),
             )
             .await
     }
 
-    /// `GET /v1/orders`.
+    /// `GET /v1/orders`. Choosing `page` or `page_size` suppresses automatic
+    /// offset and limit defaults. An explicit zero limit retains Go's default of 30.
+    /// Use the pagination scheme and date range documented for your integration.
     /// # Errors
     /// Returns a local validation failure or a redacted request error.
     pub async fn search(&self, input: &Search) -> Result<OrderSearchResponse, Error> {
+        let mut query = input.query()?;
+        // Do not add offset=0 to a request for a later page.
+        if query.contains_key("page") || query.contains_key("page_size") {
+            if input.limit.is_none() {
+                query.remove("limit");
+            }
+            if input.offset.is_none() {
+                query.remove("offset");
+            }
+        }
         self.0
             .send(
                 Method::GET,
                 &["v1", "orders"],
-                Some(&input.query()?),
+                Some(&query),
                 None::<&()>,
                 None,
             )
@@ -325,15 +410,7 @@ impl Api<'_> {
         id: &crate::Id,
         key: &crate::IdempotencyKey,
     ) -> Result<OrderResponse, Error> {
-        self.0
-            .send(
-                Method::POST,
-                &["v1", "orders", id.as_str(), "refund"],
-                None::<&()>,
-                None::<&()>,
-                Some(key),
-            )
-            .await
+        self.send_refund(id, None::<&()>, key).await
     }
 }
 impl Events {
@@ -395,29 +472,34 @@ impl Events {
 impl Refund {
     fn validate(&self) -> Result<(), Error> {
         let invalid = Error::InvalidInput("expected distinct refund targets with positive amounts");
-        let mut seen = std::collections::HashSet::new();
         match (&self.transactions, &self.splits) {
             (Some(list), None) if !list.is_empty() => {
+                let mut seen = std::collections::HashSet::with_capacity(list.len());
                 for item in list {
                     let (Some(id), Some(amount)) = (&item.id, &item.amount) else {
                         return Err(invalid);
                     };
-                    if !seen.insert(id.as_str().to_owned()) {
+                    if !seen.insert(id.as_str()) {
                         return Err(invalid);
                     }
                     crate::positive(amount.as_str())?;
                 }
             }
             (None, Some(list)) if !list.is_empty() => {
+                let mut seen = std::collections::HashSet::with_capacity(list.len());
+                let kind = std::mem::discriminant(&list[0]);
                 for item in list {
-                    let (id, amount) = match item {
+                    let (target, amount) = match item {
                         SplitRefund::Receiver {
                             receiver_id,
                             amount,
-                        } => (receiver_id.clone(), amount),
-                        SplitRefund::User { user_id, amount } => (user_id.to_string(), amount),
+                        } => (SplitTarget::Receiver(receiver_id), amount),
+                        SplitRefund::User { user_id, amount } => {
+                            (SplitTarget::User(*user_id), amount)
+                        }
                     };
-                    if id.trim().is_empty() || !seen.insert(id) {
+                    target.validate()?;
+                    if std::mem::discriminant(item) != kind || !seen.insert(target) {
                         return Err(invalid);
                     }
                     let Some(amount) = amount else {

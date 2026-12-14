@@ -412,7 +412,7 @@ crate::model! {
 }
 
 crate::model! {
-    Expanded {
+    object Expanded {
         gateway: Gateway,
     }
 }
@@ -669,7 +669,7 @@ crate::model! {
 }
 
 crate::model! {
-    Gateway {
+    object Gateway {
         reference: GatewayReference,
     }
 }
@@ -807,7 +807,7 @@ crate::model! {
 }
 
 crate::model! {
-    NetworkData {
+    object NetworkData {
         transaction_id: String,
         transaction_link_id: String,
     }
@@ -835,8 +835,13 @@ crate::model! {
 }
 
 crate::model! {
-    GatewayReference {
+    object GatewayReference {
+        /// Network ID for a subsequent charge in the same approved payment chain.
+        /// Send as `point_of_interaction.transaction_data.network_data.transaction_id`.
         network_transaction_id: String,
+        /// Optional Mastercard link ID. Send as `transaction_link_id` in that same request node.
+        network_transaction_link_id: String,
+        /// Compatibility with nested SDK representations. Kept separate from the flat fields.
         network_data: NetworkData,
     }
 }

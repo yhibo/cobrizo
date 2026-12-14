@@ -490,7 +490,7 @@ async fn qr_general_order_accepts_explicit_cash_out_and_price_adjustments() {
 async fn fixed_split_allocations_and_targeted_refunds() {
     let body = json!({
         "type":"online","total_amount":"45.00","config":{"split_rules":{"amount_type":"fixed"}},
-        "splits":[{"receiver_id":"seller","receiver_type":"seller","amount":"35.00"},{"receiver_id":"second","receiver_type":"partner","amount":"10.00"}]
+        "splits":[{"receiver_id":"7","receiver_type":"owner","amount":"35.00"},{"receiver_id":"32d617cb-86e9-41fa-8a39-95501a22cf44","receiver_type":"partner","amount":"10.00"}]
     });
     let mut response = body.clone();
     response["id"] = json!("order-local");
@@ -509,7 +509,7 @@ async fn fixed_split_allocations_and_targeted_refunds() {
         Some("fixed")
     );
     for target in [
-        json!({"receiver_id":"second","amount":"2.00"}),
+        json!({"receiver_id":"32d617cb-86e9-41fa-8a39-95501a22cf44","amount":"2.00"}),
         json!({"user_id":8,"amount":"2.00"}),
     ] {
         let body = json!({"splits":[target]});
@@ -850,4 +850,44 @@ async fn payment_search_keeps_external_reference_and_request_options() {
         result.results.unwrap()[0].external_reference.as_deref(),
         Some("ref /+?&")
     );
+}
+
+#[tokio::test]
+async fn order_page_search_omits_unrequested_offset_defaults() {
+    // These check request serialization. Product-specific windows and limits
+    // are enforced by the provider.
+    for (input, query) in [
+        (
+            json!({"begin_date":"2026-01-01T00:00:00Z","end_date":"2026-01-02T00:00:00Z","page":2,"page_size":10}),
+            "begin_date=2026-01-01T00%3A00%3A00Z&end_date=2026-01-02T00%3A00%3A00Z&page=2&page_size=10",
+        ),
+        (
+            json!({"page":2,"page_size":10,"external_reference":"ref+1"}),
+            "external_reference=ref%2B1&page=2&page_size=10",
+        ),
+        (json!({"page":2}), "page=2"),
+        (json!({"page_size":7}), "page_size=7"),
+        (
+            json!({"filters":{"PAGE":"2","PAGE_SIZE":"10"}}),
+            "page=2&page_size=10",
+        ),
+        (json!({"page":2,"limit":5}), "limit=5&page=2"),
+        (json!({"page_size":7,"offset":14}), "offset=14&page_size=7"),
+        (json!({}), "limit=30&offset=0"),
+        (json!({"limit":12}), "limit=12&offset=0"),
+        (json!({"offset":12}), "limit=30&offset=12"),
+    ] {
+        let (client, rx) = common::mock(200, r#"{"data":[]}"#);
+        client
+            .order()
+            .search(&serde_json::from_value(input).unwrap())
+            .await
+            .unwrap();
+        check(
+            &rx.await.unwrap(),
+            "GET",
+            &format!("/v1/orders?{query}"),
+            &Value::Null,
+        );
+    }
 }

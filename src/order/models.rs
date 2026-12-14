@@ -80,7 +80,7 @@ crate::model! {
 }
 
 crate::model! {
-    Refund {
+    object Refund {
         transactions: Vec<TransactionRefundRequest>,
         splits: Vec<SplitRefund>,
     }
@@ -333,7 +333,7 @@ crate::model! {
 }
 
 crate::model! {
-    TransactionRefundRequest {
+    object TransactionRefundRequest {
         id: crate::Id,
         amount: crate::Amount,
     }
@@ -931,12 +931,18 @@ crate::redact!(SplitRefund);
 
 impl<'de> serde::Deserialize<'de> for SplitRefund {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        #[derive(serde::Deserialize)]
-        #[serde(deny_unknown_fields)]
         struct Target {
             receiver_id: Option<String>,
             user_id: Option<u64>,
             amount: Option<crate::Amount>,
+        }
+        crate::models::object_decoder! {
+            #[serde(deny_unknown_fields)]
+            Target {
+                receiver_id: Option<String>,
+                user_id: Option<u64>,
+                amount: Option<crate::Amount>,
+            }
         }
         let Target {
             receiver_id,

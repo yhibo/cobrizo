@@ -37,7 +37,9 @@ pub struct Options {
     pub corporation_id: Option<String>,
     /// Device session identifier.
     pub meli_session_id: Option<String>,
-    /// Expanded nodes (Node-compatible header spelling).
+    /// Response nodes requested through `X-Expand-Response-Nodes`.
+    /// For [recurring charges](https://www.mercadopago.com.ar/developers/es/docs/automatic-payments/recurring-charges),
+    /// use `gateway.reference` to request the card network identifiers.
     pub expand_response_nodes: Option<String>,
     /// Validation mode for card operations.
     pub card_validation: Option<String>,
@@ -172,7 +174,7 @@ impl Client {
             ("x-integrator-id", options.integrator_id),
             ("x-corporation-id", options.corporation_id),
             ("x-meli-session-id", options.meli_session_id),
-            ("x-expand-responde-nodes", options.expand_response_nodes),
+            ("x-expand-response-nodes", options.expand_response_nodes),
             ("x-card-validation", options.card_validation),
         ] {
             if let Some(v) = value {

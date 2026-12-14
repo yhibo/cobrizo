@@ -51,6 +51,13 @@ async fn partial_refunds_cannot_fall_back_to_full() {
         json!({"transactions":[{"id":"x","amount":"0.00"}]}),
         json!({"transactions":[{"id":"x","amount":"1"},{"id":"x","amount":"1"}]}),
         json!({"splits":[]}),
+        json!({"splits":[{"user_id":0,"amount":"1"}]}),
+        json!({"splits":[{"user_id":5}]}),
+        json!({"splits":[{"receiver_id":"5","amount":null}]}),
+        json!({"splits":[{"receiver_id":" 5","amount":"1"}]}),
+        json!({"splits":[{"receiver_id":"a","amount":"1"},{"user_id":5,"amount":"2"}]}),
+        json!({"splits":[{"receiver_id":"a","amount":"1"},{"receiver_id":"a","amount":"2"}]}),
+        json!({"splits":[{"user_id":5,"amount":"1"},{"user_id":5,"amount":"2"}]}),
         json!({"splits":[{"user_id":2,"amount":"1"}],"transactions":[]}),
     ] {
         let body: Refund = serde_json::from_value(data).unwrap();
@@ -367,7 +374,7 @@ async fn request_options_and_success_metadata_are_isolated() {
         ("corporation-id", "corporation"),
         ("integrator-id", "integrator"),
         ("meli-session-id", "session"),
-        ("expand-responde-nodes", "nodes"),
+        ("expand-response-nodes", "nodes"),
         ("card-validation", "validate"),
         ("test-token", "true"),
     ] {

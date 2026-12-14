@@ -67,7 +67,7 @@ pub(crate) use model;
 // map for named receipts, preserving raw fields and duplicate key errors
 // without allocating an intermediate object or parsing the body twice.
 macro_rules! object_decoder {
-    ($name:ident { $($(#[$attr:meta])* $field:ident:$ty:ty,)* }) => {
+    ($(#[$config:meta])* $name:ident { $($(#[$attr:meta])* $field:ident:$ty:ty,)* }) => {
         impl<'de> serde::Deserialize<'de> for $name {
             fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
                 struct Object;
@@ -80,6 +80,7 @@ macro_rules! object_decoder {
 
                     fn visit_map<M: serde::de::MapAccess<'de>>(self, map: M) -> Result<$name, M::Error> {
                         #[derive(serde::Deserialize)]
+                        $(#[$config])*
                         struct Fields {
                             $($(#[$attr])* $field: $ty,)*
                         }
