@@ -212,3 +212,29 @@ fn customer_contact_variants_are_response_only_and_keep_identifier_checks() {
         assert!(serde_json::from_value::<customer::Update>(payload).is_err());
     }
 }
+
+#[test]
+fn customer_receipt_preserves_phone_digits_alongside_provider_placeholders() {
+    let wire = br#"{
+        "id":"fixture","live_mode":false,
+        "phone":{"area_code":23,"number":9007199254740993},
+        "address":{"id":"","street_number":0},
+        "addresses":[{}],"cards":[{}]
+    }"#;
+    let receipt: customer::CustomerResponse = serde_json::from_slice(wire).unwrap();
+    assert_eq!(
+        receipt.phone.unwrap().number.as_deref(),
+        Some("9007199254740993")
+    );
+    assert_eq!(receipt.live_mode, Some(false));
+    assert!(receipt.address.unwrap().id.is_none());
+    assert!(receipt.addresses.unwrap()[0].id.is_none());
+    assert!(receipt.cards.is_none());
+    for invalid in [
+        r#"{"id":"fixture","phone":{"number":22,"number":23}}"#,
+        r#"{"id":"fixture","address":{"id":"","id":23}}"#,
+        r#"{"id":"fixture","phone":{"area_code":2e3}}"#,
+    ] {
+        assert!(serde_json::from_str::<customer::CustomerResponse>(invalid).is_err());
+    }
+}
