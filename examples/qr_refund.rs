@@ -66,6 +66,11 @@ impl PartialRefund<'_> {
             .ok_or_else(|| "unattributed refund reply".into())
     }
 
+    // This example expects a distinct provider ID for every refund transaction.
+    fn distinct_refund_id(&self, id: &Id) -> bool {
+        id != &self.order_id && id != &self.payment_id
+    }
+
     fn acknowledgement<'a>(&self, ack: &'a Order) -> Option<&'a Id> {
         let [record] = ack.transactions.refunds.as_slice() else {
             return None;
@@ -75,6 +80,7 @@ impl PartialRefund<'_> {
             && ack.status == "processed"
             && ack.status_detail.as_deref()? == "partially_refunded"
             && record.transaction_id == self.payment_id
+            && self.distinct_refund_id(&record.id)
             && !self.previous.contains_key(&record.id)
             && cents(&record.amount)? == cents(&self.amount)?
             && matches!(record.status.as_str(), "processing" | "processed"))
@@ -136,6 +142,7 @@ impl PartialRefund<'_> {
         for record in &order.transactions.refunds {
             let amount = cents(&record.amount)?;
             if record.status != "processed"
+                || !self.distinct_refund_id(&record.id)
                 || record.transaction_id != self.payment_id
                 || amount == 0
                 || entries.insert(record.id.clone(), amount).is_some()
@@ -283,6 +290,21 @@ mod tests {
         }
         assert_eq!(cents(&"5.0".parse()?), Some(500));
         assert_eq!(cents(&"5.001".parse()?), None);
+        Ok(())
+    }
+
+    #[test]
+    fn refund_id_cannot_stand_in_for_an_order_or_payment() -> super::Result<()> {
+        let plan = sample_plan()?;
+        for id in [&plan.order_id, &plan.payment_id] {
+            let mut ack = receipt();
+            ack["transactions"]["refunds"][0] = record(id.as_str());
+            assert!(plan.acknowledgement(&from_value(ack)?).is_none());
+
+            let mut current = after();
+            current["transactions"]["refunds"][0] = record(id.as_str());
+            assert!(!plan.matches_refund(&from_value(current)?, id));
+        }
         Ok(())
     }
 
