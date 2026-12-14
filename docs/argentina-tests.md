@@ -408,6 +408,14 @@ On December 14, 2026, the Argentine **Checkout API via Orders** test application
 
 We looked up a new, randomly generated address under `example.invalid` with `limit=1` and `offset=0`. The SDK decoded HTTP 200, an explicit empty `results` array and `paging` with total 0, limit 1 and offset 0. This confirms the empty page shape. It cannot establish how the service filters existing records or handles subsequent pages. The [local tests](../tests/recurring_flows.rs) also cover encoding and the default page size.
 
+### Customer creation in test mode
+
+For a separate [create request](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-api/customers/create-customer/post), we used the [documented test payer format](https://www.mercadopago.com.ar/developers/es/docs/checkout-api-orders/payment-management/improve-payment-approval/saved-cards) and a unique description. We rechecked the seller and searched for the exact address first. Both reads returned HTTP 200. The search found zero records.
+
+A single `POST /v1/customers` returned HTTP 201. Cobrizo decoded a customer ID, the expected email and description, and explicit `live_mode: false`. A separate check of optional profile data failed. The diagnostic did not isolate the field. For example, the guide shows an address object with null fields, which that check would have rejected. We cannot infer the cause from the status alone.
+
+We left this synthetic record untouched. The first run retained neither the address nor the customer ID, so cleanup could not safely target this record. We did not repeat its create request or search other profiles.
+
 ## Products without external results
 
-The [workflow matrix](flows.md) and [operation inventory](coverage.md) describe local evidence for methods outside the checks above. Beyond the [Payments search](#payments-search-environment-conflict), direct payment operations, subscriptions, physical Point terminals, OAuth, individual customer records, saved cards, disputes and partner flows require their own test prerequisites. Never substitute a live credential, a personal payment instrument or a production notification setting.
+The [workflow matrix](flows.md) and [operation inventory](coverage.md) describe local evidence for methods outside the checks above. Beyond the [Payments search](#payments-search-environment-conflict), direct payment operations, subscriptions, physical Point terminals, OAuth, updates to customer records, saved cards, disputes and partner flows require their own test prerequisites. Never substitute a live credential, a personal payment instrument or a production notification setting.

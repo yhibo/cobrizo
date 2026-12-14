@@ -34,6 +34,8 @@ The [Argentine example](https://www.mercadopago.com.ar/developers/es/reference/o
 
 [Checkout API via Orders](https://www.mercadopago.com.ar/developers/es/docs/checkout-api-orders/resources/migrate-payments-to-orders) keeps the Customers routes. The [Argentine search reference](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-api/customers/search-customer/get) requires an email address. Set `customer::Search::email` to the exact address. Cobrizo accepts broader queries for compatibility with the Go client. Keep URLs containing email addresses out of logs. Confirm the expected customer ID before using any saved card.
 
+The [Argentine saved cards guide](https://www.mercadopago.com.ar/developers/es/docs/checkout-api-orders/payment-management/improve-payment-approval/saved-cards) shows a customer address object with null fields. Check the values of its fields before treating an address as populated. An embedded `cards: [{}]` leaves the card details unknown. Use `customer().list_cards` to verify the list for a known customer. The [test application results](argentina-tests.md#customer-creation-in-test-mode) distinguish profile creation from card operations.
+
 The [local tests](../tests/recurring_flows.rs) cover a literal plus sign in the email address, an empty result and a matching customer with a saved card. They use synthetic records. No customer data was requested from the provider.
 
 ## Argentine online orders
