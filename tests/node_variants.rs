@@ -357,6 +357,45 @@ async fn terminal_cancel_details_stay_distinct_from_api_cancellation() {
 }
 
 #[tokio::test]
+async fn point_debit_omits_installments_on_the_event_and_reads_one_on_the_receipt() {
+    let payload = json!({
+        "status":"failed", "status_detail":"bad_filled_card_data",
+        "payment_method_type":"debit_card", "payment_method_id":"debvisa"
+    });
+    let event = serde_json::from_value(payload.clone()).unwrap();
+    let (client, rx) = common::mock(204, "");
+    client.order().events(&id(), &event, &key()).await.unwrap();
+    check(
+        &rx.await.unwrap(),
+        "POST",
+        "/v1/orders/order-local/events",
+        &payload,
+    );
+
+    let order = get(&json!({
+        "id":"order-local", "type":"point", "status":"failed", "status_detail":"failed",
+        "transactions":{"payments":[{
+            "status":"failed", "status_detail":"bad_filled_card_data",
+            "payment_method":{"type":"debit_card","id":"debvisa","installments":1}
+        }]}
+    }))
+    .await;
+    assert_eq!(order.status.as_deref(), Some("failed"));
+    assert_eq!(order.status_detail.as_deref(), Some("failed"));
+    let payments = order.transactions.unwrap().payments.unwrap();
+    let payment = &payments[0];
+    assert_eq!(payment.status.as_deref(), Some("failed"));
+    assert_eq!(
+        payment.status_detail.as_deref(),
+        Some("bad_filled_card_data")
+    );
+    let method = payment.payment_method.as_ref().unwrap();
+    assert_eq!(method.kind.as_deref(), Some("debit_card"));
+    assert_eq!(method.id.as_ref().unwrap().as_str(), "debvisa");
+    assert_eq!(method.installments, Some(1));
+}
+
+#[tokio::test]
 async fn failed_debit_event_preserves_default_options_and_requires_no_content() {
     let payload = json!({"status":"failed","status_detail":"insufficient_amount","payment_method_id":"debvisa","payment_method_type":"debit_card"});
     let event = serde_json::from_value(payload.clone()).unwrap();
