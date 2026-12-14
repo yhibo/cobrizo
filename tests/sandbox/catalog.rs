@@ -1,5 +1,8 @@
 //! Read-only Argentine catalog check. The only external entry point is ignored.
 //! A quote for a synthetic amount cannot verify application identity or payment approval.
+#[path = "../../examples/support/catalog.rs"]
+mod selection;
+
 use super::{common, is_argentine_test_user, required, sequence};
 use cobrizo::{
     Client, Id,
@@ -90,20 +93,9 @@ async fn readback(client: &Client, seller: &Id) -> Result<(), &'static str> {
         .get()
         .await
         .map_err(|_| "payment method lookup failed")?;
-    let mut matches = methods.into_iter().filter(|m| m.id.as_str() == METHOD);
-    let method = matches.next().ok_or("missing payment method")?;
-    if matches.next().is_some() {
-        return Err("multiple Visa records");
-    }
-    if method.status.as_deref() != Some("active") {
-        return Err("Visa status absent or inactive");
-    }
-    if method.payment_type_id.as_deref() != Some("credit_card") {
-        return Err("Visa type absent or different from credit card");
-    }
-
+    let method = selection::active_credit_id(&methods, METHOD)?;
     let query = Query::new(
-        method.id,
+        method,
         AMOUNT.parse().map_err(|_| "invalid fixture amount")?,
     );
     let quotes = client
@@ -216,21 +208,46 @@ async fn absent_documents_and_inactive_or_conflicting_methods_stop_before_quote(
         simulate(&[USER, DOCUMENTS, "[]"]).await,
         Err("missing payment method")
     );
-    for (methods, reason) in [
+    use serde_json::json;
+    let active = json!({"id":"visa","status":"active","payment_type_id":"credit_card"});
+    for (other, reason) in [
         (
-            r#"[{"id":"visa","status":"inactive","payment_type_id":"credit_card"}]"#,
-            "Visa status absent or inactive",
+            json!({"id":"visa","status":"inactive","payment_type_id":"credit_card"}),
+            "payment status absent or inactive",
         ),
         (
-            r#"[{"id":"visa","status":"active","payment_type_id":"debit_card"}]"#,
-            "Visa type absent or different from credit card",
+            json!({"id":"visa","status":"active","payment_type_id":"debit_card"}),
+            "payment type absent or different from credit card",
         ),
         (
-            r#"[{"id":"visa","status":"active","payment_type_id":"credit_card"},{"id":"visa"}]"#,
-            "multiple Visa records",
+            json!({"id":"visa","status":"active"}),
+            "payment type absent or different from credit card",
         ),
+        (json!({"id":"visa"}), "payment status absent or inactive"),
     ] {
-        assert_eq!(simulate(&[USER, DOCUMENTS, methods]).await, Err(reason));
+        for methods in [
+            json!([other]),
+            json!([active, other]),
+            json!([other, active]),
+        ] {
+            assert_eq!(
+                simulate(&[USER, DOCUMENTS, &methods.to_string()]).await,
+                Err(reason)
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn equivalent_rows_allow_one_method_only_quote_in_either_order() {
+    use serde_json::json;
+    let a = json!({"id":"visa","name":"A","payment_type_id":"credit_card","status":"active"});
+    let b = json!({"id":"visa","name":"B","payment_type_id":"credit_card","status":"active"});
+    for methods in [json!([a, b]), json!([b, a])] {
+        assert_eq!(
+            simulate(&[USER, DOCUMENTS, &methods.to_string(), QUOTES]).await,
+            Ok(())
+        );
     }
 }
 

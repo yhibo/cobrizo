@@ -1,5 +1,7 @@
 //! Find an active card method and quote installments for a synthetic Argentine seller.
 //! The simulator never receives card details or an identification number.
+#[path = "support/catalog.rs"]
+mod catalog;
 #[path = "support/server.rs"]
 pub mod server;
 
@@ -24,7 +26,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "/v1/payment_methods",
             json!([
                 {"id":"rapipago","payment_type_id":"ticket","status":"active"},
-                {"id":"visa","payment_type_id":"credit_card","status":"active"}
+                {"id":"visa","payment_type_id":"credit_card","status":"active","name":"Fixture A"},
+                {"id":"visa","payment_type_id":"credit_card","status":"active","name":"Fixture B"}
             ]),
         ),
         Step::get(quote_path, json!({})).status(503),
@@ -52,17 +55,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if !documents.iter().any(|doc| doc.id.as_str() == "DNI") {
         return Err("DNI unavailable for this site".into());
     }
-    let method = client
-        .payment_method()
-        .get()
-        .await?
-        .into_iter()
-        .find(|method| {
-            method.id.as_str() == "visa"
-                && method.status.as_deref() == Some("active")
-                && method.payment_type_id.as_deref() == Some("credit_card")
-        })
-        .ok_or("card method unavailable")?;
+    let methods = client.payment_method().get().await?;
+    let id = catalog::active_credit_id(&methods, "visa")?;
 
     // Scope one extra GET attempt to this view of the same connection pool.
     let pricing = client.with_options(Options {
@@ -74,7 +68,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }),
         ..Default::default()
     })?;
-    let query = Query::new(method.id, "1200.00".parse()?);
+    let query = Query::new(id, "1200.00".parse()?);
     let quotes = pricing.installments().get(&query).await?;
     server.await??;
 
@@ -83,7 +77,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("expected a single quote for the local cart".into());
     };
     if quote.payment_method_id != query.payment_method_id
-        || quote.payment_type_id != method.payment_type_id
+        || quote.payment_type_id.as_deref() != Some("credit_card")
     {
         return Err("quote belongs to another method".into());
     }
