@@ -1,6 +1,6 @@
 # Mercado Pago Argentina · QR, Point, Checkout Pro and Checkout API results
 
-[QR](#observed-results) · [Mobile purchase](#mobile-qr-purchase) · [Full QR refund](#full-refund-of-a-dynamic-qr-order) · [Point](#point-with-a-virtual-terminal) · [Checkout Pro via Orders](#checkout-pro-via-orders) · [Preferences](#checkout-pro-via-preferences) · [Orders search](#checkout-api-orders-search) · [Rapipago](#checkout-api-via-orders-with-rapipago) · [Pago Fácil](#checkout-api-via-orders-with-pago-fácil) · [Manual order](#manual-order-in-the-checkout-api-application) · [Cards](#checkout-api-card-tokenization) · [Environment](#checkout-environment-diagnostics) · [Private readback](verification.md#optional-sandbox-readback) · [API coverage](coverage.md)
+[QR](#observed-results) · [Mobile purchase](#mobile-qr-purchase) · [Full QR refund](#full-refund-of-a-dynamic-qr-order) · [Point](#point-with-a-virtual-terminal) · [Checkout Pro via Orders](#checkout-pro-via-orders) · [Preferences](#checkout-pro-via-preferences) · [Orders search](#checkout-api-orders-search) · [Rapipago](#checkout-api-via-orders-with-rapipago) · [Pago Fácil](#checkout-api-via-orders-with-pago-fácil) · [Manual order](#manual-order-in-the-checkout-api-application) · [Cards](#checkout-api-card-tokenization) · [Customers](#customers-search-by-email) · [Environment](#checkout-environment-diagnostics) · [Private readback](verification.md#optional-sandbox-readback) · [API coverage](coverage.md)
 
 On 2026-12-12 an isolated Argentine **Código QR** test application exercised the shared Mercado Pago API. The seller was independently identified in the **Prueba** panel. The API returned the expected ID, site `MLA` and tag `test_user` from `GET /users/me`. The application ID on the test credential panel differed from the parent application's number. The **test** application ID matched the one on the retrieved orders.
 
@@ -402,6 +402,12 @@ The [Orders logs](https://www.mercadopago.com.ar/developers/es/docs/your-integra
 
 When reproducing the check, verify the product and credentials independently. Use [`single_result()`](migration.md#preference-response-fields) and compare the returned ID, application, seller, site and reference. Stop if search fails to confirm `live_mode: false`. Do not switch to a different URL, credential or buyer to work around conflicting evidence.
 
+## Customers search by email
+
+On December 14, 2026, the Argentine **Checkout API via Orders** test application ran one [customer search](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-api/customers/search-customer/get). We checked the **Prueba** panel first. `GET /users/me` returned HTTP 200 with the expected seller, site `MLA`, country `AR` and tag `test_user`.
+
+We looked up a new, randomly generated address under `example.invalid` with `limit=1` and `offset=0`. The SDK decoded HTTP 200, an explicit empty `results` array and `paging` with total 0, limit 1 and offset 0. This confirms the empty page shape. It cannot establish how the service filters existing records or handles subsequent pages. The [local tests](../tests/recurring_flows.rs) also cover encoding and the default page size.
+
 ## Products without external results
 
-The [workflow matrix](flows.md) and [operation inventory](coverage.md) describe local evidence for methods outside the checks above. Beyond the [Payments search](#payments-search-environment-conflict), direct payment operations, subscriptions, physical Point terminals, OAuth, customer records, disputes and partner flows require their own test prerequisites. Never substitute a live credential, a personal payment instrument or a production notification setting.
+The [workflow matrix](flows.md) and [operation inventory](coverage.md) describe local evidence for methods outside the checks above. Beyond the [Payments search](#payments-search-environment-conflict), direct payment operations, subscriptions, physical Point terminals, OAuth, individual customer records, saved cards, disputes and partner flows require their own test prerequisites. Never substitute a live credential, a personal payment instrument or a production notification setting.
