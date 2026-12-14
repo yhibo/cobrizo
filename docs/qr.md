@@ -24,9 +24,19 @@ The [example](../examples/qr.rs) creates a hybrid order, retrieves it and confir
 
 An isolated cURL example spells the hybrid value `hibrid`. The [endpoint reference](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/create-order/post) and product field table agree on `hybrid`, which the client sends. Keep payloads, images and URLs out of logs.
 
-The [mobile purchase guide](https://www.mercadopago.com.ar/developers/es/docs/qr-code/test-integration/test-purchase) mentions `fixed_amount=true`. The [POS v2 creation reference](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/pos/create-pos/post) uses `config.qr.operating_mode` and does not list that field. Cobrizo follows POS v2. Our [test register](argentina-tests.md#observed-results) accepted orders in all three QR modes with `pdv`. This observation covers order creation only. It does not establish how a wallet will display or enforce the amount.
+The [mobile purchase guide](https://www.mercadopago.com.ar/developers/es/docs/qr-code/test-integration/test-purchase) mentions `fixed_amount=true` for static codes. The [POS v2 creation reference](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/pos/create-pos/post) uses `config.qr.operating_mode` and does not list that field. Cobrizo follows POS v2. Our [test register](argentina-tests.md#observed-results) accepted orders in all three QR modes with `pdv`. In a [separate dynamic QR purchase](argentina-tests.md#mobile-qr-purchase), the buyer saw the description and total on the phone. That observation cannot establish whether the wallet enforces the amount or how it displays other orders.
 
 The [register reference](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/pos/create-pos/post) also lists `Standalone` for nonintegrated use and two merchant-enabled modes. `Unattended` requires provider enablement in Argentina or Uruguay. `SelfService` is restricted to enabled Argentine fuel stations with category 473000. Both require an HTTPS callback. The SDK only configures these registers. It does not host a callback or establish a merchant's eligibility.
+
+## Show the cart
+
+Keep prices and quantities in `items`. If the buyer needs a short summary, set `description` before saving the request and its idempotency key. Use up to 150 characters without personal information. A short description may fit on a phone that only shows one line. The app controls what it displays.
+
+```rust
+draft.description = Some("2 lápices, 1 regla, 1 cuaderno".into());
+```
+
+The [local test](../tests/qr.rs) keeps the summary separate from the priced items. Use the original QR payload without adding text. Display the full itemized ticket next to the code. The [mobile test](argentina-tests.md#mobile-qr-purchase) also distinguishes the payment transaction ID from the reference printed on the buyer's receipt.
 
 ## Validate the sale
 

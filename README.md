@@ -52,7 +52,7 @@ Cobrizo is not published on crates.io. To use a pinned Git revision, add this bl
 ```toml
 [dependencies.cobrizo]
 git = "https://github.com/yhibo/cobrizo"
-rev = "d8c9fe99c34e068b9cdcb964e16fb519b1d29fb7"
+rev = "4bcff2216e77643bf08316d8a68141290704cfbc"
 ```
 
 Updating Cobrizo? Check the [Orders, subscription and recurring payment changes](docs/migration.md#orders-and-recurring-payments) before switching revisions.
@@ -138,13 +138,13 @@ The [API map](docs/coverage.md) covers 81 methods across 19 resources from the [
 | [Checkout Pro via Orders](docs/checkout-pro.md) | The [Argentine test panel and Orders](docs/argentina-tests.md#guest-card-approval) showed one guest Visa payment of ARS 3,153.75 in one installment. The order and payment returned `processed/accredited`. A separate [Payments search](docs/argentina-tests.md#payments-search-environment-conflict) returned a candidate with `live_mode: true`. **Environment conflict unresolved.** |
 | [Checkout Pro via Preferences](docs/argentina-tests.md#checkout-pro-via-preferences) | Creation, GET and search matched the test seller and preference. Search reported `live_mode: true`. The sandbox check rejected it and we stopped before opening checkout. |
 | [Checkout API order search](docs/argentina-tests.md#checkout-api-orders-search) | Page 2 with a page size of 1 returned an empty list with offset 1 and limit 1. We used a new synthetic reference. |
-| [Checkout API via Orders](docs/argentina-tests.md#checkout-api-via-orders-with-rapipago) | We verified unpaid Rapipago and [Pago Fácil](docs/argentina-tests.md#checkout-api-via-orders-with-pago-fácil) vouchers. After cancellation, the Pago Fácil payment still included a link and barcode. [Fields returned `live_mode: true` twice](docs/argentina-tests.md#checkout-environment-diagnostics). In the second check the returned public key exactly matched the test panel. No card order was submitted. |
+| [Checkout API via Orders](docs/argentina-tests.md#checkout-api-via-orders-with-rapipago) | We verified unpaid Rapipago and [Pago Fácil](docs/argentina-tests.md#checkout-api-via-orders-with-pago-fácil) vouchers. After cancellation, the Pago Fácil payment still included a link and barcode. A [browser catalog lookup](docs/argentina-tests.md#checkout-api-card-catalog) matched Visa, issuer and installment options. [Fields returned `live_mode: true` twice](docs/argentina-tests.md#checkout-environment-diagnostics). In the second check the returned public key exactly matched the test panel. No card order was submitted. |
 | [Point in Argentina](docs/argentina-tests.md#point-with-a-virtual-terminal) | GETs confirmed all six simulated statuses on a virtual terminal, including [a full refund after a QR simulation](docs/argentina-tests.md#point-qr-method-and-refund-receipt) and [a delayed transition to `action_required`](docs/argentina-tests.md#point-qr-decline-and-terminal-check). We also queried the terminal list and verified [API cancellation](docs/argentina-tests.md#point-api-cancellation) from `created`. Hardware, `cancel_at_terminal` and `/refund` remain unverified. |
 | [Checkout Pro reconciliation](tests/hosted_checkout.rs) | Local tests cover Preferences and Orders, a signed test event, a fresh payment lookup, Merchant Order reconciliation, duplicate delivery and [uncertain cancellation](tests/hosted_cancel.rs). |
 | [Checkout API and Payments](tests/checkout_flows.rs) | Local HTTP checks for creation, capture, uncertain responses, holds, rejection, pending cash vouchers and partial refunds. |
 | [Customers and subscriptions](tests/recurring_flows.rs) | Local HTTP checks for tokenized cards, plans, pause, resume, cancellation and the payment behind an installment. |
 | [Point, OAuth, partners and chargebacks](tests/platform_flows.rs) | Local HTTP checks for terminals, events, token refresh, advanced payments and seller-scoped reads. |
-| [Argentine QR and catalogs](docs/argentina-tests.md) | We checked stores, registers, payment methods and an installment quote. We confirmed cancellation and expiry in all three QR modes. Separate orders retained an [item category and a wallet discount offer](docs/argentina-tests.md#qr-pricing-and-item-categories). The [accreditation check rejected an expired QR](docs/argentina-tests.md#dynamic-qr-expiry-and-accreditation). A mobile purchase remains unverified. |
+| [Argentine QR and catalogs](docs/argentina-tests.md) | We checked stores, registers, payment methods and an installment quote. We confirmed cancellation and expiry in all three QR modes. Separate orders retained an [item category and a wallet discount offer](docs/argentina-tests.md#qr-pricing-and-item-categories). The accreditation check rejected an [expired order](docs/argentina-tests.md#dynamic-qr-expiry-and-accreditation) and passed on a [mobile test purchase with dynamic QR](docs/argentina-tests.md#mobile-qr-purchase). The single payment showed `processed/accredited` for the full ARS 5,500.00. |
 
 Repeat the local Checkout and Point cases without credentials.
 
@@ -154,7 +154,7 @@ cargo test --locked --test platform_flows --test point_response --test node_vari
 cargo test --locked --features sandbox --test sandbox
 ```
 
-Buyer approval in Checkout Pro via Preferences, Checkout API and QR, webhook delivery and the refund endpoint still need external verification. The [optional readback](docs/verification.md#optional-checkout-readback) checks an existing test sale without creating another charge.
+We still need to verify buyer payments through Checkout Pro via Preferences, Checkout API and static or hybrid QR, plus webhook delivery and the refund endpoint. The [optional readback](docs/verification.md#optional-checkout-readback) checks an existing test sale without creating another charge.
 
 ## Verify and contribute
 

@@ -122,7 +122,7 @@ The Checkout and QR test readers require the expected seller, site `MLA` and tag
 
 ## Optional sandbox readback
 
-**Passed separately on 2026-12-12.** The [operation record](argentina-tests.md) distinguishes the readback from separately authorized writes and untested buyer actions. No production operation belongs in this test suite.
+**The identity check passed separately on 2026-12-12.** The [operation record](argentina-tests.md) distinguishes this readback from separately authorized writes and the later [payment check](#qr-payment-accreditation). No production operation belongs in this test suite.
 
 Run the synthetic checks with `cargo test --locked --features sandbox --test sandbox`. They exercise identity mismatches and a local HTTP server. The external test remains ignored.
 
@@ -146,13 +146,13 @@ A readback cannot prove QR signature delivery or the write lifecycle. Those requ
 
 ### QR payment accreditation
 
-**Positive cases use local fixtures.** An [expired Argentine test order](argentina-tests.md#dynamic-qr-expiry-and-accreditation) failed the accreditation check as expected. The [mobile test](https://www.mercadopago.com.ar/developers/es/docs/qr-code/test-integration/test-purchase) requires the Mercado Pago app and an Argentine buyer test account separate from the seller. The identity check above can pass on a canceled order. To check a completed purchase on a **dynamic QR** with one payment at full price, use the [dedicated test](../tests/sandbox/qr_accredited.rs) instead.
+**The accreditation check passed on December 14, 2026.** It confirmed a [mobile purchase with dynamic QR](argentina-tests.md#mobile-qr-purchase) in Argentina. An [expired Argentine test order](argentina-tests.md#dynamic-qr-expiry-and-accreditation) failed the accreditation check as expected. The [mobile test](https://www.mercadopago.com.ar/developers/es/docs/qr-code/test-integration/test-purchase) requires the Mercado Pago app and an Argentine buyer test account separate from the seller. The identity check above can pass on a canceled order. To check a completed purchase on a **dynamic QR** with one payment at full price, use the [dedicated test](../tests/sandbox/qr_accredited.rs) instead.
 
 1. Build the same sandbox test executable without credentials. Verify the dedicated test application, seller, register, original order and reference independently, as described above.
-2. Use the same protected input mechanism and replace `COBRIZO_TEST_CONTEXT` with `confirmed-dedicated-mla-qr-accreditation`. Supply `COBRIZO_TEST_PAYMENT` from the original creation receipt (an alphanumeric payment ID beginning with `PAY`) and `COBRIZO_TEST_CENTS` from the original sale (positive integer ARS centavos without signs or leading zeros).
+2. Use the same protected input mechanism and replace `COBRIZO_TEST_CONTEXT` with `confirmed-dedicated-mla-qr-accreditation`. Supply `COBRIZO_TEST_PAYMENT` from the original order creation response (the alphanumeric ID beginning with `PAY`). Keep the numeric buyer receipt reference separate. Supply `COBRIZO_TEST_CENTS` from the original sale (positive integer ARS centavos without signs or leading zeros).
 3. Run only `--ignored --exact qr_accredited::isolated_qr_accredited_readback`. Check that exactly one test ran. It verifies the seller, register and original order using three GETs. The last GET uses the general order model so the same response also exposes reported chargebacks, cash-outs and splits.
 
-The order must show automatic processing and one of the [documented successful QR details](qr.md#validate-the-sale). The only payment must report `processed/accredited`. The item subtotal, order total, paid total, payment amount and paid amount must match. The check excludes reported refunds, adjustments, additional attempts and multiple installments. This intentionally strict check requires `total_paid_amount`. The [QR GET reference](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/get-order/get) does not guarantee it. Even a valid purchase can remain unconfirmed if a required field is missing. An absent refund field cannot prove a zero balance. No readback can verify which phone scanned a QR or authorize delivery, cancellation or a refund.
+The order must show automatic processing and one of the [documented successful QR details](qr.md#validate-the-sale). The only payment must report `processed/accredited`. The item subtotal, order total, paid total, payment amount and paid amount must match. Compare the returned items against the original cart separately. The check verifies the subtotal and excludes reported refunds, adjustments, additional attempts and multiple installments. This intentionally strict check requires `total_paid_amount`. The [QR GET reference](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/get-order/get) does not guarantee it. Even a valid purchase can remain unconfirmed if a required field is missing. An absent refund field cannot prove a zero balance. No readback can verify which phone scanned a QR or authorize delivery, cancellation or a refund.
 
 ## Optional Checkout readback
 

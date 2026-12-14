@@ -52,7 +52,7 @@ Cobrizo todavía no está publicado en crates.io. Para usar una revisión fija d
 ```toml
 [dependencies.cobrizo]
 git = "https://github.com/yhibo/cobrizo"
-rev = "d8c9fe99c34e068b9cdcb964e16fb519b1d29fb7"
+rev = "4bcff2216e77643bf08316d8a68141290704cfbc"
 ```
 
 Si ya usás Cobrizo, revisá [qué cambió en órdenes, suscripciones y cobros recurrentes](docs/migration.md#orders-and-recurring-payments) antes de actualizar.
@@ -138,13 +138,13 @@ El [mapa de la API](docs/coverage.md) cubre los 81 métodos de 19 recursos del [
 | [Checkout Pro con Orders](docs/checkout-pro.es.md) | El [panel de Prueba de Argentina y Orders](docs/argentina-tests.md#guest-card-approval) mostraron una compra como invitado con Visa en una cuota por ARS 3.153,75. La orden y el pago devolvieron `processed/accredited`. Una [búsqueda en Payments](docs/argentina-tests.md#payments-search-environment-conflict) devolvió un posible pago con `live_mode: true`. **La discrepancia de entorno sigue abierta.** |
 | [Checkout Pro con Preferencias](docs/argentina-tests.md#checkout-pro-via-preferences) | El alta, la consulta y la búsqueda coincidieron en vendedor y preferencia. La búsqueda informó `live_mode: true`. El control de prueba rechazó el resultado y frenamos antes de abrir el checkout. |
 | [Búsqueda de órdenes de Checkout API](docs/argentina-tests.md#checkout-api-orders-search) | Pedimos la página 2 con un resultado por página y una referencia ficticia nueva. Recibimos una lista vacía con `offset=1` y `limit=1`. |
-| [Checkout API con Orders](docs/argentina-tests.md#checkout-api-via-orders-with-rapipago) | Verificamos cupones impagos de Rapipago y [Pago Fácil](docs/argentina-tests.md#checkout-api-via-orders-with-pago-fácil). Tras cancelar el de Pago Fácil, la API seguía mostrando un enlace y un código de barras. [Fields devolvió `live_mode: true` dos veces](docs/argentina-tests.md#checkout-environment-diagnostics). En la segunda prueba, la clave pública devuelta coincidió exactamente con la del panel de Prueba. No enviamos ninguna orden con tarjeta. |
+| [Checkout API con Orders](docs/argentina-tests.md#checkout-api-via-orders-with-rapipago) | Verificamos cupones impagos de Rapipago y [Pago Fácil](docs/argentina-tests.md#checkout-api-via-orders-with-pago-fácil). Tras cancelar el de Pago Fácil, la API seguía mostrando un enlace y un código de barras. Una [consulta de catálogo en el navegador](docs/argentina-tests.md#checkout-api-card-catalog) confirmó Visa, emisor y cuotas. [Fields devolvió `live_mode: true` dos veces](docs/argentina-tests.md#checkout-environment-diagnostics). En la segunda prueba, la clave pública devuelta coincidió exactamente con la del panel de Prueba. No enviamos ninguna orden con tarjeta. |
 | [Point en Argentina](docs/argentina-tests.md#point-with-a-virtual-terminal) | Confirmamos por GET los seis estados simulables en una terminal virtual, entre ellos [la devolución total tras simular QR en Point](docs/argentina-tests.md#point-qr-method-and-refund-receipt) y [la transición demorada a `action_required`](docs/argentina-tests.md#point-qr-decline-and-terminal-check). También consultamos la lista de terminales y verificamos la [cancelación por API](docs/argentina-tests.md#point-api-cancellation) desde `created`. Quedan por probar la terminal física, `cancel_at_terminal` y `/refund`. |
 | [Conciliación de Checkout Pro](tests/hosted_checkout.rs) | Las pruebas locales cubren Preferencias y Orders, un aviso firmado, la consulta del pago, la conciliación de la orden comercial, avisos duplicados y [cancelación con respuesta incierta](tests/hosted_cancel.rs). |
 | [Checkout API y Payments](tests/checkout_flows.rs) | Por HTTP local, creación, captura, recuperación de respuestas inciertas, reservas, rechazos, cupones pendientes y devoluciones parciales. |
 | [Clientes y suscripciones](tests/recurring_flows.rs) | Por HTTP local, tarjetas tokenizadas, planes, pausa, reactivación, cancelación y consulta del pago asociado a una cuota. |
 | [Point, OAuth, socios y contracargos](tests/platform_flows.rs) | Por HTTP local, terminales, eventos, renovación de acceso, pagos avanzados y consultas por vendedor. |
-| [QR argentino y catálogos](docs/argentina-tests.md) | Verificamos sucursales, cajas, medios de pago y cuotas. Confirmamos la cancelación y el vencimiento en los tres modos de QR. Órdenes separadas conservaron la [categoría del producto y la oferta de descuento con dinero en cuenta](docs/argentina-tests.md#qr-pricing-and-item-categories). El [control de acreditación rechazó un QR vencido](docs/argentina-tests.md#dynamic-qr-expiry-and-accreditation). Falta comprobar la compra desde el celular. |
+| [QR argentino y catálogos](docs/argentina-tests.md) | Verificamos sucursales, cajas, medios de pago y cuotas. Confirmamos la cancelación y el vencimiento en los tres modos de QR. Órdenes separadas conservaron la [categoría del producto y la oferta de descuento con dinero en cuenta](docs/argentina-tests.md#qr-pricing-and-item-categories). El control de acreditación rechazó una [orden vencida](docs/argentina-tests.md#dynamic-qr-expiry-and-accreditation) y confirmó una [compra de prueba desde el celular con QR dinámico](docs/argentina-tests.md#mobile-qr-purchase). El único pago mostró `processed/accredited` por el total de ARS 5.500,00. |
 
 Podés repetir los casos locales de Checkout y Point sin credenciales.
 
@@ -154,7 +154,7 @@ cargo test --locked --test platform_flows --test point_response --test node_vari
 cargo test --locked --features sandbox --test sandbox
 ```
 
-Queda por verificar con el proveedor la aprobación de pagos en Checkout Pro con Preferencias, Checkout API y QR, la entrega de webhooks y la API de devoluciones. La [consulta opcional](docs/verification.md#optional-checkout-readback) comprueba una venta de prueba existente sin emitir otro cobro.
+Falta verificar con el proveedor los pagos en Checkout Pro con Preferencias, Checkout API y QR estático o híbrido, además de la entrega de webhooks y la API de devoluciones. La [consulta opcional](docs/verification.md#optional-checkout-readback) comprueba una venta de prueba existente sin emitir otro cobro.
 
 ## Verificá el código y colaborá
 

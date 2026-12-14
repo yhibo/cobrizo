@@ -21,7 +21,9 @@ Antes de dar por acreditado el pago, consultá su estado y cotejá el importe co
 
 ## ¿Puedo incluir un ticket con el detalle de los productos en el QR?
 
-Enviá los ítems en la orden. Para el QR dinámico, codificá la cadena de `Order::qr_data()` sin modificarla. Mostrá el ticket por separado a partir de la orden guardada. La billetera decide qué detalles muestra. El [modelo de orden QR](../src/qr/orders.rs) acepta de uno a diez ítems y controla el cálculo del total en centavos.
+Enviá los ítems en la orden. Podés agregar un [resumen breve](qr.md#show-the-cart) en `description` con productos y cantidades, sin datos personales. Para el QR dinámico, codificá la cadena de `Order::qr_data()` sin modificarla. Mostrá el ticket por separado a partir de la orden guardada. La billetera decide qué detalles muestra. El [modelo de orden QR](../src/qr/orders.rs) acepta de uno a diez ítems y controla el cálculo del total en centavos.
+
+En [una prueba con QR dinámico](argentina-tests.md#mobile-qr-purchase), la API devolvió los tres renglones. El comprador vio solo la descripción y el total en el celular. El texto del comprobante mostraba la fecha y el importe sin el detalle de los ítems.
 
 ## ¿Cómo verifico un webhook de Mercado Pago en Rust?
 
@@ -45,7 +47,7 @@ Los [ejemplos](../README.es.md#ejemplos) y las pruebas predeterminadas usan dato
 
 ## ¿Qué se verificó con Mercado Pago en Argentina?
 
-- [QR](argentina-tests.md#observed-results) cubre alta, consulta, cancelación y vencimiento. Una compra desde el celular sigue pendiente.
+- [QR](argentina-tests.md#observed-results) cubre alta, consulta, cancelación y vencimiento. Tras una [compra de prueba desde el celular con QR dinámico](argentina-tests.md#mobile-qr-purchase), el único pago mostró `processed/accredited` por el total.
 - [Point](argentina-tests.md#point-with-a-virtual-terminal) confirmó por API la acreditación y la devolución simuladas del mismo pago en una terminal virtual. También [cancelamos otra orden por API](argentina-tests.md#point-api-cancellation) y verificamos el detalle `canceled_by_api` en el pago.
 - [Checkout Pro con Orders](argentina-tests.md#guest-card-approval) informó una acreditación con Visa como invitado. Una [búsqueda en Payments](argentina-tests.md#payments-search-environment-conflict) devolvió un posible pago con `live_mode: true`. Queda por confirmar si corresponde a la misma transacción.
 - [Rapipago](argentina-tests.md#checkout-api-via-orders-with-rapipago) y [Pago Fácil](argentina-tests.md#checkout-api-via-orders-with-pago-fácil) emitieron cupones impagos. Tras cancelar el cupón de Pago Fácil, la API seguía devolviendo un enlace y un código de barras.

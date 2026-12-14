@@ -1,6 +1,6 @@
 # Mercado Pago Argentina · QR, Point, Checkout Pro and Checkout API results
 
-[QR](#observed-results) · [Point](#point-with-a-virtual-terminal) · [Checkout Pro via Orders](#checkout-pro-via-orders) · [Preferences](#checkout-pro-via-preferences) · [Orders search](#checkout-api-orders-search) · [Rapipago](#checkout-api-via-orders-with-rapipago) · [Pago Fácil](#checkout-api-via-orders-with-pago-fácil) · [Manual order](#manual-order-in-the-checkout-api-application) · [Cards](#checkout-api-card-tokenization) · [Environment](#checkout-environment-diagnostics) · [Private readback](verification.md#optional-sandbox-readback) · [API coverage](coverage.md)
+[QR](#observed-results) · [Mobile purchase](#mobile-qr-purchase) · [Point](#point-with-a-virtual-terminal) · [Checkout Pro via Orders](#checkout-pro-via-orders) · [Preferences](#checkout-pro-via-preferences) · [Orders search](#checkout-api-orders-search) · [Rapipago](#checkout-api-via-orders-with-rapipago) · [Pago Fácil](#checkout-api-via-orders-with-pago-fácil) · [Manual order](#manual-order-in-the-checkout-api-application) · [Cards](#checkout-api-card-tokenization) · [Environment](#checkout-environment-diagnostics) · [Private readback](verification.md#optional-sandbox-readback) · [API coverage](coverage.md)
 
 On 2026-12-12 an isolated Argentine **Código QR** test application exercised the shared Mercado Pago API. The seller was independently identified in the **Prueba** panel. The API returned the expected ID, site `MLA` and tag `test_user` from `GET /users/me`. The application ID on the test credential panel differed from the parent application's number. The **test** application ID matched the one on the retrieved orders.
 
@@ -23,7 +23,7 @@ All data submitted for orders and store fixtures was for integration testing. Th
 | `installments().get` | HTTP 200. A quote using an active catalog method and ARS 1000.00 of test value returned matching plans. No card details, issuer or BIN were supplied. |
 | [Ignored readback test](../tests/sandbox.rs) | Passed separately against the dynamic test order, including its expected reference, test application, seller, register, country and currency. |
 
-The temporary setup used to check updates and removal was separate from the register used for QR orders. The register supplied the reusable QR. Dynamic and hybrid creation also returned an order-specific payload. Static creation omitted that payload. Only the server-side lifecycle was confirmed. Buyer approval, rejection, notification delivery and refunds require separate evidence.
+The temporary setup used to check updates and removal was separate from the register used for QR orders. The register supplied the reusable QR. Dynamic and hybrid creation also returned an order-specific payload. Static creation omitted that payload. The December 12 checks covered the server side. A [later dynamic order](#mobile-qr-purchase) also covered buyer approval.
 
 ## Observed exceptions
 
@@ -53,7 +53,7 @@ External writes were performed in a separately controlled test run. The reposito
 
 For an [expiry check](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/get-order/get), use a separate unpaid dynamic order with a short lifetime. After the deadline, retrieve the order by its original ID. If you also search within the creation window, keep the direct read independent of the search result. Match the original cart and identifiers. Check the order and its payment independently. Elapsed time alone cannot prove either state.
 
-For a [mobile purchase](https://www.mercadopago.com.ar/developers/es/docs/qr-code/test-integration/test-purchase), use the app on a phone, a separate order and a different Argentine test buyer. The [full-price QR check](verification.md#qr-payment-accreditation) has passed only on synthetic receipts. A successful scan alone cannot establish a payment. Verify the payment, any refunds and [notifications](notifications.md) independently. Point event simulation only applies to Point orders.
+For a [mobile purchase](https://www.mercadopago.com.ar/developers/es/docs/qr-code/test-integration/test-purchase), use the app on a phone, a separate order and a different Argentine test buyer. Before scanning, check that the app is signed in as that buyer and use only test payment methods. After payment, run the [full-price QR check](verification.md#qr-payment-accreditation) against the original order and payment IDs. A successful scan alone cannot establish a payment. Verify the payment, any refunds and [notifications](notifications.md) independently. Point event simulation only applies to Point orders.
 
 ## Dynamic QR expiry and accreditation
 
@@ -68,7 +68,23 @@ We used a **separate** dynamic order in the Argentine QR test application to che
 | Retrieve after the requested lifetime | HTTP 200. The same order and payment both had status and detail `expired`. The register, reference, description, line titles, quantities, unit prices and totals matched. No positive paid or refunded amount was reported. |
 | Run the separate accreditation test | Three authenticated GETs ended in `QR accreditation not established`, the expected refusal. This message does not identify which individual condition failed. |
 
-We did not present this short-lived QR to a buyer. The image check verifies the bytes only. The mobile display, scan, buyer approval and successful accreditation still require a separate purchase. The [local regression](../tests/sandbox/qr_accredited.rs) demonstrates why an order can pass identity checks and still fail accreditation.
+We did not present this short-lived QR to a buyer. The image check verifies the bytes only. The [mobile purchase](#mobile-qr-purchase) used a different order. The [local regression](../tests/sandbox/qr_accredited.rs) demonstrates why an order can pass identity checks and still fail accreditation.
+
+## Mobile QR purchase
+
+On December 14, 2026, we used Cobrizo at `6757df0` with the dedicated Argentine QR test application. We verified the seller (`MLA`, `test_user`) and the `pdv` register. This was a new dynamic order, separate from the expired carts.
+
+| Step | Observation |
+|---|---|
+| Create and retrieve | We requested a 30-minute lifetime (`PT1800S`). The POST returned 201. A GET returned 200 and showed `created`. The description and all three line titles, quantities and unit prices matched the request. Four units totaled ARS 5,500.00. |
+| Pay on a phone | The preview showed the order description and total without the individual cart lines. The receipt text showed the date and amount without line items. These observations apply to this purchase. |
+| Reconcile by ID | A fresh GET returned 200. The order showed `processed` and its only payment showed `processed/accredited`. The [independent accreditation check](verification.md#qr-payment-accreditation) confirmed the original payment ID, country `ARG`, currency `ARS` and full amount paid. The response showed no refund at that time. |
+
+**Receipt comparison.** A later search used the original external reference, `type=qr`, page 1, page size 1 and a three-minute window around creation. It returned one row with `paging.total` equal to `"1"`. A direct [QR order GET](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/qr-code/orders/get-order/get) then confirmed `processed/accredited` on both the order and the payment. The number on the buyer's receipt matched `transactions.payments[0].reference_id` exactly. We compared them locally. This is one observation, not a rule for other receipts or products. The check did not call Payments.
+
+**Display check.** We created a second dynamic order with a fresh key and reference. We kept the same cart and used a short description listing all three products and their quantities. The POST returned 201 and GET returned 200. The description, individual prices, quantities and total matched. A later GET confirmed `expired` on both the order and its only payment, with no paid amount reported. The API response cannot establish whether the phone showed the full summary.
+
+Static and hybrid payments, QR declines, notification delivery and the refund endpoint remain unverified.
 
 ## QR pricing and item categories
 
@@ -146,7 +162,7 @@ Two new orders on the same standard virtual terminal each requested one payment 
 | `failed`, method type `qr`, detail `high_risk` | After a 15-second wait, the order and payment showed `failed`. The payment detail was `high_risk`. | The decline matched. The returned payment method type was present and differed from `qr`. The check did not retain its exact value or inspect `provider`. |
 | `action_required` | After a 45-second wait, both statuses were `at_terminal`. The order detail was `at_terminal` and the payment had no detail. A later GET showed `action_required` with detail `check_on_terminal` on both. | The requested status appeared without resending the event. It establishes neither approval nor rejection. |
 
-For the decline, we requested `PT10M` and omitted the brand and installments. A [Point event](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/point/orders/simulate-order/post) with method type `qr` does not exercise [mobile QR checkout](#dynamic-qr-expiry-and-accreditation). Read the payment's method and optional provider independently. A [local regression](../tests/platform_flows.rs) supplies synthetic values for both fields.
+For the decline, we requested `PT10M` and omitted the brand and installments. A [Point event](https://www.mercadopago.com.ar/developers/es/reference/in-person-payments/point/orders/simulate-order/post) with method type `qr` does not exercise [mobile QR checkout](#mobile-qr-purchase). Read the payment's method and optional provider independently. A [local regression](../tests/platform_flows.rs) supplies synthetic values for both fields.
 
 For the terminal check, we omitted `expiration_time` and `screen_time`. The responses did not report either field. The [testing guide](https://www.mercadopago.com.ar/developers/es/docs/mp-point/integration-test) describes up to 40 seconds for this PDV scenario. We did not independently verify the simulator's mode or measure the exact transition time. To resume the check, we matched a narrow order search against saved digests of the reference, order ID and payment ID, then read the original order by ID. The search omitted the country. The direct GET confirmed Argentina. Neither case reported a positive paid or refunded amount.
 
@@ -275,6 +291,15 @@ On December 13, 2026, the dedicated **Checkout API** application in **Prueba** s
 One POST returned 201 and three [GETs by ID](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-api/get-order/get) returned 200. They showed a `manual` order in `created` with a `checkout_url`. The reads matched the order ID, application, seller, reference, country, currency and total. The SDK did not report `total_paid_amount`, `status_detail`, the payer or the state ID on retrieval. The last read showed one line with quantity one at the full order price, no payments and an HTTPS Mercado Pago checkout link containing the correct order ID.
 
 The checkout variant remained uncertain. The run stopped without opening the link or writing again. This observation does not identify the order as Checkout Pro or establish how other manual orders behave. The [local test](../tests/checkout_flows.rs) keeps this case separate from adding and processing a manual transaction.
+
+## Checkout API card catalog
+
+On December 14, 2026, we initialized [MercadoPago.js v2](https://www.mercadopago.com.ar/developers/es/docs/checkout-api-orders/payment-integration/websites/cards) with the public key from the dedicated Argentine Checkout API Orders **Prueba** panel. For these [Core Methods](https://github.com/mercadopago/sdk-js/blob/44aebd0f2f118902cd278d463eb0cbe94f3e34f6/docs/core-methods.md) we used only the first eight digits of the [fictional Visa](https://www.mercadopago.com.ar/developers/es/docs/checkout-api-orders/integration-test/cards).
+
+- `getPaymentMethods` returned an active Visa credit method with an issuer. It did not require a separate issuer lookup.
+- `getInstallments` returned the same issuer, a single installment for exactly ARS 3,153.75 and multiple-installment options.
+
+This browser check used no card token and created no order. It covers a different interface from the [Rust quote request](#observed-results), which used no BIN. It cannot resolve the Fields environment signal.
 
 ## Checkout API card tokenization
 

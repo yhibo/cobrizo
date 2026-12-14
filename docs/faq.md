@@ -21,7 +21,9 @@ A successful creation response alone cannot establish that funds were credited.
 
 ## Can I put a receipt or individual items in the QR?
 
-Include the line items in the order. Encode the dynamic string from `Order::qr_data()` unchanged. Render the receipt separately from your saved order. The wallet controls which details it displays. The [QR request model](../src/qr/orders.rs) computes the total using checked cents and accepts one to ten items.
+Include the line items in the order. You can add a [short summary](qr.md#show-the-cart) of products and quantities in `description` without personal data. Encode the dynamic string from `Order::qr_data()` unchanged. Render the receipt separately from your saved order. The wallet controls which details it displays. The [QR request model](../src/qr/orders.rs) computes the total using checked cents and accepts one to ten items.
+
+In [one dynamic QR test](argentina-tests.md#mobile-qr-purchase), the API returned all three lines. The buyer saw only the description and total on the phone. The receipt text showed the date and amount without item details.
 
 ## How do I verify a Mercado Pago webhook in Rust?
 
@@ -45,7 +47,7 @@ The [examples](../README.md#examples) and default tests use synthetic data. You 
 
 ## What did Mercado Pago confirm in Argentina?
 
-- [QR](argentina-tests.md#observed-results) covered creation, lookup, cancellation and expiry. A mobile buyer purchase remains open.
+- [QR](argentina-tests.md#observed-results) covered creation, lookup, cancellation and expiry. After a [mobile test purchase with dynamic QR](argentina-tests.md#mobile-qr-purchase), the only payment showed `processed/accredited` for the full amount.
 - [Point](argentina-tests.md#point-with-a-virtual-terminal) confirmed simulated accreditation and refund of the same payment on a virtual terminal through API reads. We also [canceled a separate order through the API](argentina-tests.md#point-api-cancellation) and verified its payment detail `canceled_by_api`.
 - [Checkout Pro via Orders](argentina-tests.md#guest-card-approval) reported a guest Visa approval. A separate [Payments search](argentina-tests.md#payments-search-environment-conflict) returned a candidate with `live_mode: true`. Its link to the original payment remains unconfirmed.
 - [Rapipago](argentina-tests.md#checkout-api-via-orders-with-rapipago) and [Pago Fácil](argentina-tests.md#checkout-api-via-orders-with-pago-fácil) issued unpaid vouchers. After cancellation, the Pago Fácil payment still included a link and barcode.
