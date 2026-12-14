@@ -1,6 +1,6 @@
 # Mercado Pago Argentina · QR, Point, Checkout Pro and Checkout API results
 
-[QR](#observed-results) · [Point](#point-with-a-virtual-terminal) · [Checkout Pro via Orders](#checkout-pro-via-orders) · [Preferences](#checkout-pro-via-preferences) · [Rapipago](#checkout-api-via-orders-with-rapipago) · [Pago Fácil](#checkout-api-via-orders-with-pago-fácil) · [Manual order](#manual-order-in-the-checkout-api-application) · [Cards](#checkout-api-card-tokenization) · [Environment](#checkout-environment-diagnostics) · [Private readback](verification.md#optional-sandbox-readback) · [API coverage](coverage.md)
+[QR](#observed-results) · [Point](#point-with-a-virtual-terminal) · [Checkout Pro via Orders](#checkout-pro-via-orders) · [Preferences](#checkout-pro-via-preferences) · [Orders search](#checkout-api-orders-search) · [Rapipago](#checkout-api-via-orders-with-rapipago) · [Pago Fácil](#checkout-api-via-orders-with-pago-fácil) · [Manual order](#manual-order-in-the-checkout-api-application) · [Cards](#checkout-api-card-tokenization) · [Environment](#checkout-environment-diagnostics) · [Private readback](verification.md#optional-sandbox-readback) · [API coverage](coverage.md)
 
 On 2026-12-12 an isolated Argentine **Código QR** test application exercised the shared Mercado Pago API. The seller was independently identified in the **Prueba** panel. The API returned the expected ID, site `MLA` and tag `test_user` from `GET /users/me`. The application ID on the test credential panel differed from the parent application's number. The **test** application ID matched the one on the retrieved orders.
 
@@ -225,6 +225,22 @@ The order and payment omitted `live_mode`. Test context came from the dedicated 
 3. The environment check stopped there. We did not establish that the numeric Payments ID corresponded to the Orders transaction. Creation date, currency, payment method, approval detail and refund state of that search result remain unconfirmed. The flag alone cannot establish that real funds moved.
 
 Keep the two observations separate. The [Orders reference](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro/get-order/get) describes a transaction reference without guaranteeing that it is a Payments ID. Avoid another checkout, capture or refund while the conflict is unresolved. The [local regression](../tests/checkout_flows.rs) preserves the flag for an approved search result and distinguishes it from a missing value.
+
+## Checkout API Orders search
+
+On December 13, 2026, the Argentine **Checkout API** application in **Prueba** returned HTTP 200 for two reads. First, `GET /users/me` matched the expected test seller, country `AR`, site `MLA` and tag `test_user`. Then we [searched Orders](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-api/search-order/get) once with a fresh synthetic reference, `type=online`, a one-minute UTC window in the past, `page=2` and `page_size=1`.
+
+| Decoded field | Value |
+|---|---|
+| `data` | `[]` |
+| `paging.total`, `paging.total_pages` | `"0"` for both |
+| `paging.limit`, `paging.offset` | `"1"` for both |
+
+The [local regression](../tests/node_variants.rs) checks the exact query without `offset` or `limit`, preserves all four strings and distinguishes an empty list from omitted or null data. Run `cargo test --locked --test node_variants checkout_api_empty_second_page`.
+
+The external check used a private copy of [`b71f8a2`](https://github.com/yhibo/cobrizo/commit/b71f8a213116b9bb5bb765004de922c3ce7b097f). It added a guard before decoding each successful response. Only an absent or explicitly false top-level `live_mode` could pass. The check did not record which occurred. This extra guard is specific to the test.
+
+The metadata matches this page request. An empty page cannot verify filtering or traversal across populated pages. It cannot resolve a lost write or the [card token environment question](#checkout-environment-diagnostics). We sent no writes, retries or broader queries.
 
 ## Checkout API via Orders with Rapipago
 

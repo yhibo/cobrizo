@@ -8,7 +8,13 @@ The local fixtures exercise outgoing requests, response decoding, typed errors a
 
 The Go package ran 132 top-level tests. Its 22 integration cases were inventoried only. The secondary [Node package](upstream.md) ran 190 unit tests with 59 external cases excluded. Source case counts and Rust regression counts have different units. Aliases and helpers can exercise the same endpoint. See [Go mappings](go.json) and [Node mappings](node-coverage.json).
 
-The [CI workflow](../.github/workflows/ci.yml) is configured for Linux on 1.90.0 and stable, and macOS on stable. The [hosted run at 064b754](https://github.com/yhibo/cobrizo/actions/runs/49182357491) passed on all three targets including local QR and Checkout Pro accreditation and environment checks. Check [Actions](https://github.com/yhibo/cobrizo/actions/workflows/ci.yml) for each subsequent revision. CI needs public dependencies, uses read-only repository permissions and skips the opt-in external readbacks even with all features enabled.
+The [CI workflow](../.github/workflows/ci.yml) is configured for Linux on 1.90.0 and stable, and macOS on stable. The [hosted run at b71f8a2](https://github.com/yhibo/cobrizo/actions/runs/49188817239) passed on all three targets. Each ran 333 tests with default features and 361 with all features, including six doctests in each suite. The counts overlap. The all-features run skipped three external reads. The [Argentine Orders search](argentina-tests.md#checkout-api-orders-search) ran separately. Check [Actions](https://github.com/yhibo/cobrizo/actions/workflows/ci.yml) for each subsequent revision. CI needs public dependencies, uses read-only repository permissions and skips the opt-in external readbacks even with all features enabled.
+
+At [`d8c9fe9`](https://github.com/yhibo/cobrizo/commit/d8c9fe99c34e068b9cdcb964e16fb519b1d29fb7), 146 focused all-feature tests passed locally. These cover the [empty Orders page and customer record comparisons](go-differential.md#orders-pagination-and-customer-records), saved cards and [QR recovery](qr.md#recovery-and-limits) when the returned limit differs from the requested one. To reproduce the selection, run the following command.
+
+```sh
+cargo test --locked --all-features --test recurring_flows --test wire --test node_variants --test go_models --test coverage --test safety --example qr_recovery
+```
 
 At [`a1ce334`](https://github.com/yhibo/cobrizo/commit/a1ce3345c010b8036faa1f4e9b49b35018870762), 237 focused checks passed with all features on macOS. Three opt-in external reads were skipped. Strict Clippy passed on all targets. The [additional Node comparisons](differential.md#orders-and-payment-expansion) and [migration notes](migration.md#orders-and-recurring-payments) describe the resulting changes. Reproduce the focused selection locally with the following command.
 

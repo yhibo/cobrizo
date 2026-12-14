@@ -32,6 +32,14 @@ We also passed 12 malformed JSON fixtures directly to Go's `encoding/json` with 
 
 The [Rust search tests](../tests/checkout_compat.rs) check the row even when the enclosing page carries an unrelated flag. The [server token tests](../tests/checkout_flows.rs) also cover an active token with unknown mode. Rust fixtures include the required token ID. Preserve the original JSON text when testing duplicate keys. Parsing into a map first loses that evidence. See the [Argentine observations](argentina-tests.md#checkout-environment-diagnostics) for the limits of this comparison.
 
+## Orders pagination and customer records
+
+On December 13, 2026, we used Go's `encoding/json` and the same pinned release with additional synthetic inputs. These are local decoder checks.
+
+- Both [Go Orders](https://github.com/mercadopago/sdk-go/blob/a6faa108d825a51cbf18c7bfef6350cbc32d92fb/pkg/order/response.go#L500-L518) and [Rust Orders](../tests/node_variants.rs) preserved an empty list with total and total pages `"0"`, limit and offset `"1"`. The [Argentine search](argentina-tests.md#checkout-api-orders-search) was a separate Rust check.
+- Go rejected all six positional arrays used in [the Rust customer tests](../tests/recurring_flows.rs). These cover the page, paging metadata, a customer inside a search result, a card embedded in a profile, and the two direct card response types.
+- To compare duplicate keys, decode `{"id":"A","id":"B","live_mode":true,"live_mode":false}` directly from bytes. Go kept the second ID for [customers and embedded cards](https://github.com/mercadopago/sdk-go/blob/a6faa108d825a51cbf18c7bfef6350cbc32d92fb/pkg/customer/response.go) and [the dedicated card response](https://github.com/mercadopago/sdk-go/blob/a6faa108d825a51cbf18c7bfef6350cbc32d92fb/pkg/customercard/response.go). The customer and dedicated card types reported false. The Go embedded card type has no mode field. Rust rejects either repeated field in all three records. Decoding through an intermediate JSON map can discard duplicate keys before validation.
+
 ## Error and webhook checks
 
 All 200 status classifications from HTTP 400 through 599 agreed after mapping [Go error types](https://github.com/mercadopago/sdk-go/blob/a6faa108d825a51cbf18c7bfef6350cbc32d92fb/pkg/mperror/typed_errors.go) to [Rust categories](../src/error.rs). To reproduce this check, compare the dynamic type from `mperror.BuildError` against `Failure::from_status`. Drop the Go suffix `Error` and map Idempotency to Conflict, ResourceLocked to Locked, RateLimit to RateLimited and the base Response to UnexpectedStatus. This checks classification only. Rust redacts error details and separately tracks indeterminate writes.

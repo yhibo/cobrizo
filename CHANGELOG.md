@@ -2,6 +2,9 @@
 
 ## 0.1.0 · Unreleased
 
+- Updated [customer and saved card decoding](docs/migration.md#named-checkout-and-qr-records) to require named records. Added coverage for duplicate IDs and environment flags, embedded cards and an empty email lookup.
+- Verified an [empty second page in Argentine Checkout API Orders](docs/argentina-tests.md#checkout-api-orders-search). The [QR recovery example](docs/qr.md#recovery-and-limits) now stops before looking up an order if the returned limit differs from the requested page size.
+
 - Added [full refunds for one split participant](docs/migration.md#orders-and-recurring-payments). Orders search now omits automatic offset and limit for page-based queries. QR, discount and refund records require named fields.
 - Corrected the expansion header and preserved Mastercard network link IDs. Subscription update and search results now use strings for references and dates. Review the [source compatibility changes](docs/migration.md#orders-and-recurring-payments) and [Go and Node comparison](docs/upstream.md#go-and-node-check-on-december-13-2026).
 

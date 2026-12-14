@@ -30,6 +30,12 @@ For reproducibility, inspect `info.description` and `tags[].x-mp-sites` in each 
 
 The [Argentine example](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-api/payment-methods/get) shows single objects for `settings` and `financial_institutions` and a string for `processing_modes`. The [MLA schema](https://github.com/mercadopago/openapi/blob/4bf7b8751434d29f5a1d9a2dfe498c69ce50d3cb/by-site/MLA/spec3.yaml#L2410-L2441) lists arrays for the last two fields. Cobrizo accepts single entries and arrays for these three fields and serializes populated fields as arrays. [Synthetic tests](../tests/payment_method.rs) cover both representations and malformed entries.
 
+## Customer lookup
+
+[Checkout API via Orders](https://www.mercadopago.com.ar/developers/es/docs/checkout-api-orders/resources/migrate-payments-to-orders) keeps the Customers routes. The [Argentine search reference](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-api/customers/search-customer/get) requires an email address. Set `customer::Search::email` to the exact address. Cobrizo accepts broader queries for compatibility with the Go client. Keep URLs containing email addresses out of logs. Confirm the expected customer ID before using any saved card.
+
+The [local tests](../tests/recurring_flows.rs) cover a literal plus sign in the email address, an empty result and a matching customer with a saved card. They use synthetic records. No customer data was requested from the provider.
+
 ## Argentine online orders
 
 The [Checkout API creation reference](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-api/create-order/post) allows manual processing. One [manual test order](argentina-tests.md#manual-order-in-the-checkout-api-application) returned a checkout link and, on retrieval, one item even though the request supplied no items. Keep the original cart and application context. A link alone cannot identify the checkout product, and a missing paid total cannot establish a zero balance.

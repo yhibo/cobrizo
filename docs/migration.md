@@ -69,6 +69,8 @@ Use `page.single_result()` to require one row and an explicit total of one. If `
 
 Use JSON objects for individual records. For example, use `{"live_mode":false,"id":"pref-1"}` for a preference receipt. A boolean at some position in an array cannot identify the environment. The seller, preference, server card token, payment and order records used in [Checkout verification](verification.md#optional-checkout-readback) now reject positional arrays. This also covers the QR register, QR payloads, order and payment records, register assignment and refund records used in the [QR examples](../examples/qr_refund.rs).
 
+[Customer search pages, paging metadata, customer profiles and saved card records](../tests/recurring_flows.rs) also require named fields. This applies to cards returned by both `customer()` and `customer_card()`. For an embedded `cards` list, the documented placeholder `[{}]` still means unavailable card details. An empty array remains a distinct value.
+
 Keep arrays for actual lists such as `items` and `payments`. The shared `order::Item` must be an object when importing `order::Create` as well. Valid JSON requests serialize as before. If you store these structs using a binary format that represents records as sequences, migrate those snapshots to named fields before updating. These decoders still accept unknown response fields. If a successful write returns an unreadable receipt, reconcile the original intent before any retry.
 
 ## Guard against accidental capture
