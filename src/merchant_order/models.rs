@@ -18,7 +18,7 @@ crate::model! {
 }
 
 crate::model! {
-    MerchantOrderResponse {
+    object MerchantOrderResponse {
         required id: crate::Id;
         preference_id: String,
         application_id: String,
@@ -90,9 +90,14 @@ crate::model! {
 }
 
 crate::model! {
-    MerchantOrderSearchResultsPage {
+    object MerchantOrderSearchResultsPage {
+        /// Search responses must supply an array, even on a page with no orders.
+        #[serde(deserialize_with = "crate::models::present")]
         elements: Vec<MerchantOrderResponse>,
+        #[serde(default, deserialize_with = "crate::models::present")]
         next_offset: u64,
+        /// An empty page alone cannot establish the total across all pages.
+        #[serde(default, deserialize_with = "crate::models::present")]
         total: u64,
     }
 }
@@ -124,21 +129,21 @@ crate::model! {
 }
 
 crate::model! {
-    MerchantOrderPayer {
+    object MerchantOrderPayer {
         id: u64,
         nickname: String,
     }
 }
 
 crate::model! {
-    MerchantOrderCollector {
+    object MerchantOrderCollector {
         id: u64,
         nickname: String,
     }
 }
 
 crate::model! {
-    MerchantOrderPayment {
+    object MerchantOrderPayment {
         status_detail: String,
         id: u64,
         transaction_amount: crate::NumberAmount,
@@ -156,7 +161,7 @@ crate::model! {
 }
 
 crate::model! {
-    MerchantOrderItem {
+    object MerchantOrderItem {
         id: crate::Id,
         title: String,
         description: String,
@@ -171,7 +176,7 @@ crate::model! {
 }
 
 crate::model! {
-    MerchantOrderShipment {
+    object MerchantOrderShipment {
         id: u64,
         #[serde(alias = "shipment_type")]
         shipping_type: String,
@@ -215,7 +220,7 @@ crate::model! {
 }
 
 crate::model! {
-    MerchantOrderReceiverAddress {
+    object MerchantOrderReceiverAddress {
         id: u64,
         #[serde(alias = "addressLine")]
         address_line: String,
@@ -241,7 +246,7 @@ crate::model! {
 }
 
 crate::model! {
-    MerchantOrderShippingOption {
+    object MerchantOrderShippingOption {
         id: u64,
         cost: crate::NumberAmount,
         currency_id: crate::Currency,
@@ -287,7 +292,7 @@ crate::model! {
 }
 
 crate::model! {
-    MerchantOrderReceiverAddressCity {
+    object MerchantOrderReceiverAddressCity {
         #[serde(default, deserialize_with = "crate::response_fields::empty_as_none")]
         id: crate::Id,
         name: String,
@@ -295,21 +300,21 @@ crate::model! {
 }
 
 crate::model! {
-    MerchantOrderReceiverAddressState {
+    object MerchantOrderReceiverAddressState {
         id: crate::Id,
         name: String,
     }
 }
 
 crate::model! {
-    MerchantOrderReceiverAddressCountry {
+    object MerchantOrderReceiverAddressCountry {
         id: crate::Id,
         name: String,
     }
 }
 
 crate::model! {
-    MerchantOrderShippingEstimateDelivery {
+    object MerchantOrderShippingEstimateDelivery {
         date: String,
         time_from: String,
         time_to: String,
@@ -317,7 +322,7 @@ crate::model! {
 }
 
 crate::model! {
-    MerchantOrderShippingSpeed {
+    object MerchantOrderShippingSpeed {
         handling: u64,
         shipping: u64,
     }
