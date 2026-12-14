@@ -1,6 +1,8 @@
-//! Strict test for a pre-existing dynamic QR order paid at full price.
+//! Strict test for a pre-existing QR order paid at full price.
+use std::ffi::OsStr;
+
 use super::{Expected, POS, USER, common, fixture, required, required_id, sequence};
-use cobrizo::{Client, Id, order::OrderResponse};
+use cobrizo::{Client, Id, order::OrderResponse, qr::Mode};
 use serde_json::{Value, json};
 
 type Result<T> = std::result::Result<T, &'static str>;
@@ -9,11 +11,25 @@ struct Purchase {
     expected: Expected,
     payment: Id,
     cents: u64,
+    mode: Mode,
+}
+
+fn qr_mode(value: &str) -> Option<Mode> {
+    match value {
+        "dynamic" => Some(Mode::Dynamic),
+        "static" => Some(Mode::Static),
+        "hybrid" => Some(Mode::Hybrid),
+        _ => None,
+    }
 }
 
 impl Purchase {
-    fn new(expected: Expected, payment: Id, cents: &str) -> Result<Self> {
+    fn new(expected: Expected, payment: Id, cents: &str, mode: Option<&OsStr>) -> Result<Self> {
         expected.validate()?;
+        let mode = match mode {
+            None => Mode::Dynamic,
+            Some(value) => value.to_str().and_then(qr_mode).ok_or("invalid QR mode")?,
+        };
         let valid_payment = payment.as_str().strip_prefix("PAY").is_some_and(|suffix| {
             (1..=61).contains(&suffix.len()) && suffix.bytes().all(|b| b.is_ascii_alphanumeric())
         });
@@ -28,6 +44,7 @@ impl Purchase {
             expected,
             payment,
             cents: amount.ok_or("invalid QR cents")?,
+            mode,
         })
     }
 
@@ -77,7 +94,7 @@ impl Purchase {
             && config.online.is_none()
             && config.split_rules.is_none()
             && qr.external_pos_id.as_deref() == Some(pos)
-            && qr.mode.as_deref() == Some("dynamic")
+            && qr.mode.as_deref().and_then(qr_mode) == Some(self.mode)
             && order.status.as_deref() == Some("processed")
             && matches!(
                 order.status_detail.as_deref(),
@@ -118,14 +135,20 @@ async fn isolated_qr_accredited_readback() -> Result<()> {
         super::private_order()?,
         required_id("COBRIZO_TEST_PAYMENT")?,
         &required("COBRIZO_TEST_CENTS")?,
+        std::env::var_os("COBRIZO_TEST_QR_MODE").as_deref(),
     )?;
     let client = Client::new(&required("COBRIZO_TEST_ACCESS_TOKEN")?)
         .map_err(|_| "test client initialization failed")?;
     sale.read(&client).await
 }
 
-fn purchase() -> Purchase {
-    Purchase::new(fixture(), "PAY5".parse().unwrap(), "2470").unwrap()
+fn purchase(mode: Option<&str>) -> Result<Purchase> {
+    Purchase::new(
+        fixture(),
+        "PAY5".parse().unwrap(),
+        "2470",
+        mode.map(OsStr::new),
+    )
 }
 
 fn receipt() -> Value {
@@ -148,7 +171,7 @@ async fn simulate(order: &Value) -> Result<()> {
         (200, order.to_string()),
     ];
     let server = tokio::spawn(sequence::serve(listener, replies));
-    let result = purchase().read(&client).await;
+    let result = purchase(None)?.read(&client).await;
     let requests = server.await.unwrap();
     assert_eq!(requests.len(), 3);
     for (request, path) in requests
@@ -198,12 +221,46 @@ async fn qr_approval_requires_payment_evidence_even_with_the_right_identity() {
 }
 
 #[test]
+fn qr_approval_requires_the_exact_expected_mode() {
+    for (configured, expected) in [
+        (None, "dynamic"),
+        (Some("dynamic"), "dynamic"),
+        (Some("static"), "static"),
+        (Some("hybrid"), "hybrid"),
+    ] {
+        let sale = purchase(configured).unwrap();
+        let mut body = receipt();
+        for actual in ["dynamic", "static", "hybrid", "future", ""] {
+            body["config"]["qr"]["mode"] = json!(actual);
+            assert_eq!(
+                sale.matches(&serde_json::from_value(body.clone()).unwrap(), "POS3"),
+                actual == expected,
+                "configured {configured:?}, received {actual:?}"
+            );
+        }
+        body["config"]["qr"].as_object_mut().unwrap().remove("mode");
+        assert!(!sale.matches(&serde_json::from_value(body).unwrap(), "POS3"));
+    }
+}
+
+#[test]
 fn qr_approval_rejects_ambiguous_expectations() {
+    for mode in [
+        "",
+        " ",
+        "STATIC",
+        "dynamic ",
+        " hybrid",
+        "static,hybrid",
+        "future",
+    ] {
+        assert!(purchase(Some(mode)).is_err(), "accepted {mode:?}");
+    }
     for cents in ["0", "0001", "+1", "-1", "1.00", "18446744073709551616"] {
-        assert!(Purchase::new(fixture(), "PAY5".parse().unwrap(), cents).is_err());
+        assert!(Purchase::new(fixture(), "PAY5".parse().unwrap(), cents, None).is_err());
     }
     for payment in ["PAY", "ORD4", "PAY/5", "PAY5?name"] {
-        assert!(Purchase::new(fixture(), payment.parse().unwrap(), "2470").is_err());
+        assert!(Purchase::new(fixture(), payment.parse().unwrap(), "2470", None).is_err());
     }
 }
 
@@ -213,7 +270,7 @@ fn qr_approval_rejects_conflicting_identity_state_and_adjustments() {
     let tx = "/transactions";
     let p = "/transactions/payments/0";
     let row = &valid["transactions"]["payments"][0];
-    let purchase = purchase();
+    let purchase = purchase(None).unwrap();
     let check = |body: Value| purchase.matches(&serde_json::from_value(body).unwrap(), "POS3");
     assert!(check(valid.clone()));
     for (path, key, value) in [

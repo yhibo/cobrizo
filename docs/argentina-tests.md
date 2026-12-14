@@ -126,7 +126,7 @@ The buyer reported the same preview as for the order-specific code, with “Comp
 
 The first read confirmed `created`. A later GET showed a processed order and one payment in `processed/accredited` for the entire ARS 15,500.00. A bounded search matched the seller, original reference and order ID. A fresh GET through the general Orders client linked the original payment ID to the same application and register. It confirmed the full amount, a credit card payment, the description and both line items. The response reported no refunds, cash-outs or chargebacks. We did not cancel or refund the purchase.
 
-The general GET omitted `live_mode` on both the order and payment. We verified the [test environment](https://www.mercadopago.com.ar/developers/es/docs/qr-code/test-integration) separately through the test credentials panel and the dedicated Argentine `test_user` seller. The merchant screen displayed only the register code. The API identified the paid hybrid order but did not establish which code initiated payment. The [dynamic-only accreditation test](verification.md#qr-payment-accreditation) remains separate.
+The general GET omitted `live_mode` on both the order and payment. We verified the [test environment](https://www.mercadopago.com.ar/developers/es/docs/qr-code/test-integration) separately through the test credentials panel and the dedicated Argentine `test_user` seller. The merchant screen displayed only the register code. The API identified the paid hybrid order but did not establish which code initiated payment. This check used the general Orders client. The [opt-in accreditation test](verification.md#qr-payment-accreditation) also supports an explicitly selected hybrid mode.
 
 ## QR pricing and item categories
 
