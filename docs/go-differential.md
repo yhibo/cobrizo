@@ -28,6 +28,8 @@ We ran a separate synthetic comparison with Go 1.23.1 and the same pinned SDK. A
 | String `"false"` | Decode error | Decode error |
 | Duplicate key, `true` followed by `false` | `false` | Decode error |
 
+We also passed 12 malformed JSON fixtures directly to Go's `encoding/json` with the pinned SDK response types. All 12 returned an array type error. The cases covered the seller, preference, server card token, direct payment, Payments page, pagination and result, order, order payment, integration data, transactions and QR payload. Some equivalent Rust decoders previously accepted a full positional list, including a boolean in the slot for `live_mode`. The [Checkout fixtures](../tests/checkout_compat.rs) and [QR fixtures](../tests/qr_receipt_shape.rs) now require named records along these paths. These were synthetic cases. We have no evidence of a positional response in the external runs.
+
 The [Rust search tests](../tests/checkout_compat.rs) check the row even when the enclosing page carries an unrelated flag. The [server token tests](../tests/checkout_flows.rs) also cover an active token with unknown mode. Rust fixtures include the required token ID. Preserve the original JSON text when testing duplicate keys. Parsing into a map first loses that evidence. See the [Argentine observations](argentina-tests.md#checkout-environment-diagnostics) for the limits of this comparison.
 
 ## Error and webhook checks

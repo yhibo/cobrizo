@@ -8,7 +8,13 @@ The local fixtures exercise outgoing requests, response decoding, typed errors a
 
 The Go package ran 132 top-level tests. Its 22 integration cases were inventoried only. The secondary [Node package](upstream.md) ran 190 unit tests with 59 external cases excluded. Source case counts and Rust regression counts have different units. Aliases and helpers can exercise the same endpoint. See [Go mappings](go.json) and [Node mappings](node-coverage.json).
 
-The [CI workflow](../.github/workflows/ci.yml) is configured for Linux on 1.90.0 and stable, and macOS on stable. The [hosted run at c192d85](https://github.com/yhibo/cobrizo/actions/runs/49171351055) passed on all three targets including local QR and Checkout Pro accreditation and environment checks. Check [Actions](https://github.com/yhibo/cobrizo/actions/workflows/ci.yml) for each subsequent revision. CI needs public dependencies, uses read-only repository permissions and skips the opt-in external readbacks even with all features enabled.
+The [CI workflow](../.github/workflows/ci.yml) is configured for Linux on 1.90.0 and stable, and macOS on stable. The [hosted run at 7928770](https://github.com/yhibo/cobrizo/actions/runs/49179948884) passed on all three targets including local QR and Checkout Pro accreditation and environment checks. Check [Actions](https://github.com/yhibo/cobrizo/actions/workflows/ci.yml) for each subsequent revision. CI needs public dependencies, uses read-only repository permissions and skips the opt-in external readbacks even with all features enabled.
+
+At [`ad31e38`](https://github.com/yhibo/cobrizo/commit/ad31e38d2312d2610f3bf077eae66e16b3bb0a49), 79 focused checks passed on macOS, with three opt-in network reads skipped. They include [QR register and payload checks](../tests/qr_receipt_shape.rs), [Checkout receipt shapes](../tests/checkout_compat.rs), a seller lookup that stops before reading a sale, and recovery and refund examples. These use local fixtures. The [Go comparison](go-differential.md#checkout-mode-decoding) does not explain the service's `live_mode: true` responses.
+
+```sh
+cargo test --locked --all-features --test sandbox --test checkout_compat --test qr_receipt_shape --test checkout_flows --example checkout_mode --example qr_refund --example qr_recovery
+```
 
 At [`2ebeaea`](https://github.com/yhibo/cobrizo/commit/2ebeaea8c84f77a220e2fd3578875fbd5bfdb251), 47 focused local checks passed on macOS. Three opt-in network checks were skipped. Reproduce with `cargo test --locked --all-features --test sandbox --test checkout_compat --example checkout_mode`. The [new cases](../tests/checkout_compat.rs) reject contradictory result counts, duplicate mode keys and positional lists. See the [separate test-seller follow-up](argentina-tests.md#checkout-pro-via-preferences).
 

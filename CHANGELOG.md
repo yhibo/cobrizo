@@ -2,6 +2,8 @@
 
 ## 0.1.0 · Unreleased
 
+- Rejected positional arrays that could supply a test-mode flag, seller ID or QR code without named fields. The [migration notes](docs/migration.md#named-checkout-and-qr-records) cover the affected records and order items. The offline Checkout example now holds Payments search results with an inconsistent offset or limit for review.
+
 - Fixed an ambiguous Preferences lookup. A visible row with `total: 1` could pass the test check despite `paging.total: 2`. [`single_result()`](docs/migration.md#preference-response-fields) checks both counts. Search rejects positional arrays and malformed pagination. See the [mode comparison with Go](docs/go-differential.md#checkout-mode-decoding).
 
 - Reproduced the [Checkout API mode conflict](docs/argentina-tests.md#checkout-environment-diagnostics) with a matching test public key. Added a [local replay](examples/checkout_mode.rs) for Fields, Preferences and Payments search that retains conflicts per sale. The opt-in Preferences check now distinguishes a missing mode from an explicit disagreement between GET and search.

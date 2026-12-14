@@ -52,7 +52,7 @@ Cobrizo is not published on crates.io. To use a pinned Git revision, add this bl
 ```toml
 [dependencies.cobrizo]
 git = "https://github.com/yhibo/cobrizo"
-rev = "2ebeaea8c84f77a220e2fd3578875fbd5bfdb251"
+rev = "ad31e38d2312d2610f3bf077eae66e16b3bb0a49"
 ```
 
 To use a local checkout next to your application, use the following block **instead**. It includes Tokio for the simulator. If you chose Git, add only the Tokio section to run the async example.
