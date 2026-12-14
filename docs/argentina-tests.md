@@ -416,6 +416,18 @@ A single `POST /v1/customers` returned HTTP 201. Cobrizo decoded a customer ID, 
 
 We left this synthetic record untouched. The first run retained neither the address nor the customer ID, so cleanup could not safely target this record. We did not repeat its create request or search other profiles.
 
+### Matching a customer by email and ID
+
+A second scenario used a distinct synthetic email, a test name and a unique description to check a profile with no saved cards. We revalidated the seller. The exact email search returned HTTP 200 with no results. A single create request returned HTTP 201 with the expected fields, an ID and `live_mode: false`. The response also included a positive `user_id`. Subsequent checks were read-only.
+
+| Check | Result |
+|---|---|
+| Exact email, offset 0 and limit 1 | HTTP 200. One result, total 1. Its ID matched the private digest computed at creation. An initial check stopped on optional metadata. A second exact lookup verified the profile independently of the metadata value. |
+| [GET by customer ID](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-api/customers/get-customer/get) | HTTP 200. The ID, name, email, description and explicit `live_mode: false` matched the second creation and the search result. |
+| Both read responses | The profile contained `cards: []`, an address object without populated fields and a metadata object with a single `source_sync` string. Neither response supplied a top-level `user_id`, `merchant_id` or `client_id`. |
+
+The [Go model](https://github.com/mercadopago/sdk-go/blob/a6faa108d825a51cbf18c7bfef6350cbc32d92fb/pkg/customer/response.go#L39-L46) distinguishes the linked user, the merchant and the application. A positive linked ID also appears in a [synthetic test-mode response](https://github.com/mercadopago/sdk-go/blob/a6faa108d825a51cbf18c7bfef6350cbc32d92fb/resources/mocks/customer/create_response.json). We could verify the customer record but could not independently verify the linked user. Neither profile was updated or deleted. We did not query the linked account, call the saved cards endpoint or make a payment. The [local profile sequence](../tests/recurring_flows.rs) covers those customer updates, card listing and removal of the synthetic profile.
+
 ## Products without external results
 
 The [workflow matrix](flows.md) and [operation inventory](coverage.md) describe local evidence for methods outside the checks above. Beyond the [Payments search](#payments-search-environment-conflict), direct payment operations, subscriptions, physical Point terminals, OAuth, updates to customer records, saved cards, disputes and partner flows require their own test prerequisites. Never substitute a live credential, a personal payment instrument or a production notification setting.
