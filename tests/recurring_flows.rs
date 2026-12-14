@@ -51,6 +51,117 @@ fn single<T>(items: Option<&[T]>) -> &T {
 }
 
 #[tokio::test]
+async fn cardless_customer_lifecycle_tracks_one_profile_by_email_and_id() {
+    let email = "Buyer+isolated@example.invalid";
+    let empty = json!({"paging":{"total":0,"limit":2,"offset":0},"results":[]});
+    let profile = json!({"id":"CU-42","email":email,"live_mode":false});
+    let mut changed = profile.clone();
+    changed["description"] = json!("Updated profile");
+    // Node and Go return a customer on DELETE. The two subsequent reads
+    // simulate absence without assuming immediate consistency at the provider.
+    let (client, server) = simulate(vec![
+        (200, empty.clone()),
+        (201, profile.clone()),
+        (200, profile.clone()),
+        (
+            200,
+            json!({"paging":{"total":1,"limit":2,"offset":0},"results":[profile]}),
+        ),
+        (200, json!([])),
+        (200, changed.clone()),
+        (200, changed.clone()),
+        (200, changed),
+        (404, json!({"error":"not_found"})),
+        (200, empty),
+    ]);
+
+    let customers = client.customer();
+    let query = customer::Search {
+        email: Some(email.into()),
+        limit: Some(2),
+        ..Default::default()
+    };
+    let before = customers.search(&query).await.unwrap();
+    assert_eq!(before.paging.unwrap().total, Some(0));
+    assert!(before.results.unwrap().is_empty());
+    let input = customer::Create {
+        email: Some(email.into()),
+        ..Default::default()
+    };
+    let created = customers.create(&input, &key("create")).await.unwrap();
+    let check_profile = |receipt: &customer::CustomerResponse| {
+        assert_eq!(receipt.id.as_str(), "CU-42");
+        assert_eq!(receipt.email.as_deref(), Some(email));
+        assert_eq!(receipt.live_mode, Some(false));
+    };
+    check_profile(&created);
+    let initial = customers.get(&created.id).await.unwrap();
+    check_profile(&initial);
+    assert!(initial.description.is_none());
+    let found = customers.search(&query).await.unwrap();
+    assert_eq!(found.paging.unwrap().total, Some(1));
+    check_profile(single(found.results.as_deref()));
+    assert!(customers.list_cards(&created.id).await.unwrap().is_empty());
+
+    let patch = customer::Update {
+        description: Field::Value("Updated profile".into()),
+        ..Default::default()
+    };
+    let updated = customers
+        .update(&created.id, &patch, &key("describe"))
+        .await
+        .unwrap();
+    check_profile(&updated);
+    assert_eq!(updated.description.as_deref(), Some("Updated profile"));
+    let verified = customers.get(&created.id).await.unwrap();
+    check_profile(&verified);
+    assert_eq!(verified.description, updated.description);
+    let removed = customers.remove(&created.id, &key("remove")).await.unwrap();
+    check_profile(&removed);
+    assert!(matches!(
+        customers.get(&created.id).await,
+        Err(Error::Request {
+            kind: Failure::NotFound,
+            status: Some(404),
+            indeterminate: false,
+            ..
+        })
+    ));
+    let after = customers.search(&query).await.unwrap();
+    assert_eq!(after.paging.unwrap().total, Some(0));
+    assert!(after.results.unwrap().is_empty());
+
+    let requests = server.await.unwrap();
+    assert_eq!(requests.len(), 10);
+    for index in [0, 3, 9] {
+        read(
+            &requests[index],
+            "/v1/customers/search?email=Buyer%2Bisolated%40example.invalid&limit=2&offset=0",
+        );
+    }
+    write(
+        &requests[1],
+        "POST /v1/customers",
+        "create",
+        json!({"email":email}),
+    );
+    for index in [2, 6, 8] {
+        read(&requests[index], "/v1/customers/CU-42");
+    }
+    read(&requests[4], "/v1/customers/CU-42/cards");
+    write(
+        &requests[5],
+        "PUT /v1/customers/CU-42",
+        "describe",
+        json!({"description":"Updated profile"}),
+    );
+    assert_eq!(requests[7].method, "DELETE");
+    assert_eq!(requests[7].target, "/v1/customers/CU-42");
+    assert_eq!(requests[7].headers["x-idempotency-key"], "remove");
+    assert!(requests[7].body.is_empty());
+}
+
+#[tokio::test]
 async fn customer_saves_a_token_once_then_selects_the_card_returned_by_the_api() {
     // Only an opaque token crosses the boundary. All identifiers are synthetic.
     let card = json!({

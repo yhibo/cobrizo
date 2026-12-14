@@ -149,3 +149,66 @@ fn go_point_merchant_order_and_advanced_payment() {
         "id":"fixture","payer":{"id":"demo","type":"guest"}
     }));
 }
+
+#[test]
+fn customer_update_decodes_numeric_phone_and_unassigned_address_id() {
+    // Synthetic fields with the shapes in the Argentine update-customer response.
+    let fixture = json!({
+        "id":"test-customer", "phone":{"area_code":23,"number":12345678},
+        "address":{"id":"","street_number":0}, "addresses":[{"id":""},{"id":42}],
+        "live_mode":false
+    });
+    let profile: customer::CustomerResponse = serde_json::from_value(fixture.clone()).unwrap();
+    let phone = profile.phone.unwrap();
+    assert_eq!(phone.area_code.as_deref(), Some("23"));
+    assert_eq!(phone.number.as_deref(), Some("12345678"));
+    let address = profile.address.unwrap();
+    assert!(address.id.is_none());
+    assert_eq!(address.street_number.unwrap().as_str(), "0");
+    let addresses = profile.addresses.unwrap();
+    assert!(addresses[0].id.is_none());
+    assert_eq!(addresses[1].id.as_ref().unwrap().as_str(), "42");
+    assert_eq!(profile.live_mode, Some(false));
+
+    let page: customer::CustomerSearchResultsPage = serde_json::from_value(json!({
+        "results":[fixture,{"id":"test-2","phone":{"area_code":"011","number":"0023"}}]
+    }))
+    .unwrap();
+    let rows = page.results.unwrap();
+    assert_eq!(rows[0].id, profile.id);
+    let text = rows[1].phone.as_ref().unwrap();
+    assert_eq!(text.area_code.as_deref(), Some("011"));
+    assert_eq!(text.number.as_deref(), Some("0023"));
+}
+
+#[test]
+fn customer_contact_variants_are_response_only_and_keep_identifier_checks() {
+    for value in [json!(-2), json!(1.25), json!(false), json!([]), json!({})] {
+        for key in ["area_code", "number"] {
+            assert!(
+                serde_json::from_value::<customer::CustomerResponse>(
+                    json!({"id":"test","phone":{(key):value}})
+                )
+                .is_err()
+            );
+        }
+    }
+    for extra in [
+        json!({"id":""}),
+        json!({"id":"test","address":{"id":" "}}),
+        json!({"id":"test","address":{"id":1.5}}),
+        json!({"id":"test","phone":[23,123]}),
+        json!({"id":"test","address":[""]}),
+        json!({"id":"test","addresses":[[""]]}),
+    ] {
+        assert!(serde_json::from_value::<customer::CustomerResponse>(extra).is_err());
+    }
+    for payload in [
+        json!({"phone":{"number":23}}),
+        json!({"phone":{"area_code":23}}),
+        json!({"address":{"id":""}}),
+    ] {
+        assert!(serde_json::from_value::<customer::Create>(payload.clone()).is_err());
+        assert!(serde_json::from_value::<customer::Update>(payload).is_err());
+    }
+}

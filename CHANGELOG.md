@@ -2,6 +2,7 @@
 
 ## 0.1.0 · Unreleased
 
+- Fixed [customer response decoding](docs/migration.md#named-checkout-and-qr-records) for numeric phone fields and unassigned address IDs. Added a local test for an isolated profile from creation through removal.
 - Verified an [empty Customers search by email](docs/argentina-tests.md#customers-search-by-email) in the Argentine Checkout API test application.
 - Verified a [full Argentine QR refund](docs/argentina-tests.md#full-refund-of-a-dynamic-qr-order) and added a [local regression](tests/qr_lifecycle.rs) for a refund still processing after acceptance. The [accreditation check](docs/verification.md#qr-payment-accreditation) now matches an explicitly selected QR mode and defaults to `dynamic`.
 - Marked HTTP 402 write failures as potentially applied. Checkout can create an order even when one transaction fails. [Reconcile the original intent](docs/troubleshooting.md#reconciliation) before deciding whether to retry.

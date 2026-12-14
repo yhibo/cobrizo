@@ -23,6 +23,7 @@ crate::model! {
         email: String,
         first_name: String,
         last_name: String,
+        #[serde(default, deserialize_with = "object")]
         phone: Phone,
         #[serde(default, deserialize_with = "object")]
         identification: Identification,
@@ -132,10 +133,10 @@ crate::model! {
     }
 }
 
-crate::model! {
+shared_model! {
     Phone {
-        area_code: String,
-        number: String,
+        area_code: String => "integer_or_text",
+        number: String => "integer_or_text",
     }
 }
 
@@ -159,7 +160,8 @@ crate::model! {
 }
 
 crate::model! {
-    CustomerDefaultAddress {
+    object CustomerDefaultAddress {
+        #[serde(default, deserialize_with = "crate::response_fields::empty_as_none")]
         id: crate::Id,
         zip_code: String,
         street_name: String,
