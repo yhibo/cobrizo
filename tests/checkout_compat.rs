@@ -542,3 +542,48 @@ fn order_items_retain_the_same_object_shape_in_requests() {
     );
     rejects::<Create>(&json!({"items":[item]}).to_string());
 }
+
+#[tokio::test]
+async fn preference_search_preserves_filters_across_pages_and_never_confuses_a_row_with_a_unique_match()
+ {
+    let mut query = preference::Search {
+        external_reference: Some("cart_1".into()),
+        site_id: Some("MLA".into()),
+        limit: Some(1),
+        ..Default::default()
+    };
+    for (offset, expected_id, response) in [
+        (
+            0,
+            Some("pref-a"),
+            r#"{"elements":[{"id":"pref-a","live_mode":false}],"next_offset":1,"total":2}"#,
+        ),
+        (
+            1,
+            Some("pref-b"),
+            r#"{"elements":[{"id":"pref-b","live_mode":true}],"next_offset":2,"total":2}"#,
+        ),
+        (2, None, r#"{"elements":[],"total":2}"#),
+    ] {
+        let (client, req) = common::mock(200, response);
+        let page = client.preference().search(&query).await.unwrap();
+        read(
+            req.await.unwrap(),
+            &format!(
+                "/checkout/preferences/search?external_reference=cart_1&limit=1&offset={offset}&site_id=MLA"
+            ),
+        );
+        assert!(page.single_result().is_none());
+        let rows = page.elements.as_deref().unwrap();
+        assert_eq!(
+            rows.first()
+                .and_then(|row| row.id.as_ref())
+                .map(cobrizo::Id::as_str),
+            expected_id
+        );
+        if let Some(row) = rows.first() {
+            assert_eq!(row.live_mode, Some(offset == 1));
+        }
+        query.offset = page.next_offset;
+    }
+}

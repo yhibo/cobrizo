@@ -27,6 +27,19 @@ pub(crate) fn integer_or_text<'de, D: Deserializer<'de>>(d: D) -> Result<Option<
     text_or_number(d, |s| s.bytes().all(|b| b.is_ascii_digit()))
 }
 
+/// Counts documented as both JSON integers and quoted decimal digits.
+pub(crate) fn unsigned_count<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<u64>, D::Error> {
+    let Some(count) = integer_or_text(d)? else {
+        return Ok(None);
+    };
+    if !count.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(serde::de::Error::custom("invalid unsigned count"));
+    }
+    count.parse().map(Some).map_err(serde::de::Error::custom)
+}
+
 /// Shipment coordinates may also be negative or fractional.
 pub(crate) fn coordinate<'de, D: Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
     text_or_number(d, |s| {

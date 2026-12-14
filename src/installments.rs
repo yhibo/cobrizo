@@ -15,7 +15,7 @@
 use std::str::FromStr;
 
 use reqwest::Method;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::{Amount, Client, Error, Id, NumberAmount};
 
@@ -74,50 +74,73 @@ impl Query {
     }
 }
 
-/// Available installment choices for one issuer and payment method.
-#[derive(Clone, Deserialize)]
-#[non_exhaustive]
-pub struct Quote {
-    /// Method that produced this quote.
-    pub payment_method_id: Id,
-    /// Provider payment family.
-    pub payment_type_id: Option<String>,
-    /// Issuer information when supplied.
-    pub issuer: Option<Issuer>,
-    /// Price breakdown by number of installments.
-    pub payer_costs: Vec<PayerCost>,
+// Keep each field list in one place and require named JSON fields for pricing.
+macro_rules! quote_object {
+    ($(#[$meta:meta])* pub struct $name:ident {
+        $($(#[$doc:meta])* pub $field:ident: $ty:ty,)*
+    }) => {
+        $(#[$meta])*
+        pub struct $name {
+            $($(#[$doc])* pub $field: $ty,)*
+        }
+        $crate::models::object_decoder!($name { $($field: $ty,)* });
+    };
 }
 
-/// Issuer returned by the service.
-#[derive(Clone, Deserialize)]
-#[non_exhaustive]
-pub struct Issuer {
-    /// Provider identifier.
-    pub id: Option<Id>,
-    /// Display name.
-    pub name: Option<String>,
+quote_object! {
+    /// Available installment choices for one issuer and payment method.
+    #[derive(Clone)]
+    #[non_exhaustive]
+    pub struct Quote {
+        /// Method that produced this quote.
+        pub payment_method_id: Id,
+        /// Provider payment family.
+        pub payment_type_id: Option<String>,
+        /// Issuer information when supplied.
+        pub issuer: Option<Issuer>,
+        /// Price breakdown by number of installments.
+        pub payer_costs: Vec<PayerCost>,
+    }
 }
 
-/// One installment plan. Preserve the provider's pricing and rounding.
-#[derive(Clone, Deserialize)]
-#[non_exhaustive]
-pub struct PayerCost {
-    /// Number of payments.
-    pub installments: u32,
-    /// Rate supplied by the provider.
-    pub installment_rate: Option<NumberAmount>,
-    /// Discount rate when supplied.
-    pub discount_rate: Option<NumberAmount>,
-    /// Reimbursement rate when supplied.
-    pub reimbursement_rate: Option<NumberAmount>,
-    /// Provider metadata about this plan.
-    pub labels: Option<Vec<String>>,
-    /// Exact total charged under this plan.
-    pub total_amount: NumberAmount,
-    /// Exact per-installment amount as quoted.
-    pub installment_amount: NumberAmount,
-    /// Localized explanation returned by some deployments.
-    pub recommended_message: Option<String>,
+quote_object! {
+    /// Issuer returned by the service.
+    #[derive(Clone)]
+    #[non_exhaustive]
+    pub struct Issuer {
+        /// Provider identifier.
+        pub id: Option<Id>,
+        /// Display name.
+        pub name: Option<String>,
+    }
+}
+
+quote_object! {
+    /// One installment plan. Preserve the provider's pricing and rounding.
+    #[derive(Clone)]
+    #[non_exhaustive]
+    pub struct PayerCost {
+        /// Number of payments.
+        pub installments: u32,
+        /// Rate supplied by the provider.
+        pub installment_rate: Option<NumberAmount>,
+        /// Discount rate when supplied.
+        pub discount_rate: Option<NumberAmount>,
+        /// Reimbursement rate when supplied.
+        pub reimbursement_rate: Option<NumberAmount>,
+        /// Provider labels, which may include CFT and TEA in Argentina.
+        pub labels: Option<Vec<String>>,
+        /// Minimum amount eligible for this plan, including zero when supplied.
+        pub min_allowed_amount: Option<NumberAmount>,
+        /// Maximum amount eligible for this plan.
+        pub max_allowed_amount: Option<NumberAmount>,
+        /// Exact total charged under this plan.
+        pub total_amount: NumberAmount,
+        /// Exact per-installment amount as quoted.
+        pub installment_amount: NumberAmount,
+        /// Localized explanation returned by some deployments.
+        pub recommended_message: Option<String>,
+    }
 }
 
 crate::redact!(Bin, Query, Quote, Issuer, PayerCost);

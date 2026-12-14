@@ -521,3 +521,62 @@ async fn qr_get_reconciliation_fields() {
     assert_eq!(payment.discounts[0].kind, "account_money");
     assert!(!format!("{payment:?}").contains("45.00"));
 }
+
+#[tokio::test]
+async fn qr_summary_keeps_the_priced_cart_and_payment_reference_separate() {
+    let summary = "2 lápices, 1 regla, 1 cuaderno";
+    let mut draft = CreateOrder::new(
+        "cart_1",
+        "POS123",
+        Mode::Dynamic,
+        vec![
+            Item::new("Lápiz", amount("150.00"), 2, "unit"),
+            Item::new("Regla", amount("300.00"), 1, "unit"),
+            Item::new("Cuaderno", amount("900.00"), 1, "unit"),
+        ],
+    )
+    .unwrap();
+    draft.description = Some(summary.into());
+    let (client, sent) = mock(
+        201,
+        r#"{"id":"ORD1","status":"created","type_response":{"qr_data":"unmodified"}}"#,
+    );
+    let created = client.qr().create(&draft, &key()).await.unwrap();
+    let req = sent.await.unwrap();
+    check(&req, "POST", "/v1/orders", true);
+    let cart = body(&req);
+    assert_eq!(cart["description"], summary);
+    assert_eq!(
+        cart["items"],
+        json!([
+            {"title":"Lápiz","quantity":2,"unit_price":"150.00","unit_measure":"unit"},
+            {"title":"Regla","quantity":1,"unit_price":"300.00","unit_measure":"unit"},
+            {"title":"Cuaderno","quantity":1,"unit_price":"900.00","unit_measure":"unit"}
+        ])
+    );
+    assert_eq!(
+        cart["transactions"]["payments"],
+        json!([{"amount":"1500.00"}])
+    );
+    assert_eq!(cart["total_amount"], "1500.00");
+    assert_eq!(created.qr_data(), Some("unmodified"));
+
+    let (client, sent) = mock(
+        200,
+        r#"{
+        "id":"ORD1","status":"processed","status_detail":"accredited",
+        "external_reference":"cart_1","total_amount":"1500.00","total_paid_amount":"1500.00",
+        "transactions":{"payments":[{"id":"PAY1","status":"processed",
+        "status_detail":"accredited","amount":"1500.00","paid_amount":"1500.00","reference_id":"006789"}]}
+    }"#,
+    );
+    let receipt = client.qr().get(&created.id).await.unwrap();
+    check(&sent.await.unwrap(), "GET", "/v1/orders/ORD1", false);
+    assert_eq!(receipt.external_reference.as_deref(), Some("cart_1"));
+    assert_eq!(receipt.status_detail.as_deref(), Some("accredited"));
+    let [payment] = receipt.transactions.payments.as_slice() else {
+        panic!("expected one payment")
+    };
+    assert_eq!(payment.id.as_str(), "PAY1");
+    assert_eq!(payment.reference_id.as_ref().unwrap().as_str(), "006789");
+}

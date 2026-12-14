@@ -111,3 +111,68 @@ fn catalog_rejects_wrong_types_without_discarding_invalid_entries() {
         );
     }
 }
+
+#[test]
+fn catalog_decodes_both_documented_card_length_shapes() {
+    for settings in [
+        r#"{"card_number":{"length":"16","future":1}}"#,
+        r#"[{"card_number":{"length":"16"}}]"#,
+        r#"[{"card_number":{"length":16}}]"#,
+    ] {
+        let body = format!(r#"{{"id":"fixture","settings":{settings}}}"#);
+        let method = serde_json::from_str::<PaymentMethodResponse>(&body).unwrap();
+        let card = method.settings.as_ref().unwrap()[0]
+            .card_number
+            .as_ref()
+            .unwrap();
+        assert_eq!(card.length, Some(16));
+        assert_eq!(serde_json::to_value(card).unwrap()["length"], 16);
+    }
+
+    let card: cobrizo::payment_method::PaymentMethodSettingsCardNumber =
+        serde_json::from_str(r#"{"length":null}"#).unwrap();
+    assert_eq!(card.length, None);
+}
+
+#[test]
+fn catalog_rejects_non_decimal_and_out_of_range_card_lengths() {
+    for invalid in [
+        r#""""#,
+        r#""+16""#,
+        r#"" 16""#,
+        r#""16.0""#,
+        r#""1e1""#,
+        r#""１６""#,
+        r#""18446744073709551616""#,
+        "18446744073709551616",
+        "-1",
+        "16.0",
+        "false",
+        "[]",
+        "{}",
+    ] {
+        let body =
+            format!(r#"{{"id":"fixture","settings":{{"card_number":{{"length":{invalid}}}}}}}"#);
+        assert!(
+            serde_json::from_str::<PaymentMethodResponse>(&body).is_err(),
+            "{invalid}"
+        );
+    }
+}
+
+#[test]
+fn catalog_requires_named_card_and_issuer_fields() {
+    for invalid in [
+        r#"{"card_number":[16,"standard"]}"#,
+        r#"{"security_code":["mandatory",3,"back"]}"#,
+        r#"{"bin":["pattern",null,null]}"#,
+        r#"{"card_number":{"length":16,"length":"16"}}"#,
+        r#"{"security_code":{"length":"3"}}"#,
+    ] {
+        let body = format!(r#"{{"id":"fixture","settings":{invalid}}}"#);
+        assert!(
+            serde_json::from_str::<PaymentMethodResponse>(&body).is_err(),
+            "{invalid}"
+        );
+    }
+}

@@ -81,6 +81,10 @@ impl<'a> Api<'a> {
     }
 
     /// `GET /checkout/preferences/search`.
+    ///
+    /// The [search window](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/search-preferences/get)
+    /// covers the last 90 days. Use [Self::get] with the stored ID for older preferences.
+    /// An empty page cannot establish that creation failed.
     /// # Errors
     /// Returns a local validation failure or a redacted request error.
     pub async fn search(&self, input: &Search) -> Result<PreferenceSearchResponse, Error> {

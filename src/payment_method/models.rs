@@ -33,7 +33,7 @@ where
 }
 
 crate::model! {
-    PaymentMethodResponse {
+    object PaymentMethodResponse {
         required id: crate::Id;
         name: String,
         payment_type_id: String,
@@ -55,7 +55,7 @@ crate::model! {
 }
 
 crate::model! {
-    PaymentMethodSettings {
+    object PaymentMethodSettings {
         bin: PaymentMethodSettingsBin,
         card_number: PaymentMethodSettingsCardNumber,
         security_code: PaymentMethodSettingsSecurityCode,
@@ -63,14 +63,14 @@ crate::model! {
 }
 
 crate::model! {
-    PaymentMethodFinancialInstitutions {
+    object PaymentMethodFinancialInstitutions {
         id: crate::Id,
         description: String,
     }
 }
 
 crate::model! {
-    PaymentMethodSettingsBin {
+    object PaymentMethodSettingsBin {
         pattern: String,
         exclusion_pattern: String,
         installments_pattern: String,
@@ -78,14 +78,16 @@ crate::model! {
 }
 
 crate::model! {
-    PaymentMethodSettingsCardNumber {
+    object PaymentMethodSettingsCardNumber {
+        // The Argentine schema specifies a string, but its example uses a number.
+        #[serde(default, deserialize_with = "crate::response_fields::unsigned_count")]
         length: u64,
         validation: String,
     }
 }
 
 crate::model! {
-    PaymentMethodSettingsSecurityCode {
+    object PaymentMethodSettingsSecurityCode {
         mode: String,
         length: u64,
         card_location: String,

@@ -2,7 +2,7 @@ mod common;
 
 use cobrizo::{
     Error, Id, IdempotencyKey,
-    installments::{Bin, Query},
+    installments::{Bin, Issuer, PayerCost, Query, Quote},
     terminals::{List, Mode, Print, Setup},
 };
 use common::{Request, mock};
@@ -30,10 +30,13 @@ fn check(req: &Request, method: &str, path: &str, keyed: bool) {
 async fn installments_exact_quote_and_private_query() {
     let (client, rx) = mock(
         200,
-        r#"[{"payment_method_id":"visa","payment_type_id":"credit_card",
-        "issuer":{"id":7,"name":"Synthetic issuer"},
+        r#"[{"payment_method_id":"visa","payment_type_id":"credit_card","future":true,
+        "issuer":{"id":7,"name":"Synthetic issuer","future":true},
         "payer_costs":[{"installments":3,"installment_rate":0.10,"discount_rate":0,
-        "reimbursement_rate":0.00,"labels":["test"],"total_amount":9007199254740993.03,
+        "reimbursement_rate":0.00,"labels":["CFT_1,20%|TEA_1,10%","synthetic"],
+        "min_allowed_amount":0,"max_allowed_amount":9007199254740993.50,
+        "recommended_message":"3 cuotas de prueba","future":true,
+        "total_amount":9007199254740993.03,
         "installment_amount":3002399751580331.01}]}]"#,
     );
     let mut query = Query::new(id("visa"), "9007199254740993.03".parse().unwrap());
@@ -60,6 +63,19 @@ async fn installments_exact_quote_and_private_query() {
     assert_eq!(cost.total_amount.as_str(), "9007199254740993.03");
     assert_eq!(cost.installment_amount.as_str(), "3002399751580331.01");
     assert_eq!(cost.installment_rate.as_ref().unwrap().as_str(), "0.10");
+    assert_eq!(cost.min_allowed_amount.as_ref().unwrap().as_str(), "0");
+    assert_eq!(
+        cost.max_allowed_amount.as_ref().unwrap().as_str(),
+        "9007199254740993.50"
+    );
+    assert_eq!(
+        cost.labels.as_ref().unwrap(),
+        &["CFT_1,20%|TEA_1,10%", "synthetic"]
+    );
+    assert_eq!(
+        cost.recommended_message.as_deref(),
+        Some("3 cuotas de prueba")
+    );
 }
 
 #[tokio::test]
@@ -91,11 +107,69 @@ async fn installments_without_card_data_omit_optional_filters() {
     assert_eq!(plan.installments, 2);
     assert_eq!(plan.installment_amount.as_str(), "500.00");
     assert_eq!(plan.total_amount.as_str(), "1000.00");
+    assert!(plan.min_allowed_amount.is_none());
+    assert!(plan.max_allowed_amount.is_none());
+}
+
+#[test]
+fn installments_keep_limits_per_plan_and_accept_nulls() {
+    let quote: Quote = serde_json::from_str(
+        r#"{
+        "payment_method_id":"visa","payment_type_id":null,"issuer":{"id":null,"name":null},
+        "payer_costs":[
+            {"installments":1,"total_amount":250,"installment_amount":250,
+             "min_allowed_amount":null,"max_allowed_amount":350.00,"labels":null},
+            {"installments":2,"total_amount":250,"installment_amount":125,
+             "min_allowed_amount":125.50,"max_allowed_amount":null,"recommended_message":null}
+        ]
+    }"#,
+    )
+    .unwrap();
+    let [first, second] = &quote.payer_costs[..] else {
+        panic!("expected two plans")
+    };
+    assert!(first.min_allowed_amount.is_none());
+    assert_eq!(
+        first.max_allowed_amount.as_ref().unwrap().as_str(),
+        "350.00"
+    );
+    assert_eq!(
+        second.min_allowed_amount.as_ref().unwrap().as_str(),
+        "125.50"
+    );
+    assert!(second.max_allowed_amount.is_none());
+}
+
+#[test]
+fn installments_require_quote_objects() {
+    assert!(serde_json::from_str::<Quote>(r#"["visa","credit_card",null,[]]"#).is_err());
+}
+
+#[test]
+fn installments_require_issuer_objects() {
+    assert!(serde_json::from_str::<Issuer>(r#"[7,"Synthetic issuer"]"#).is_err());
+}
+
+#[test]
+fn installments_require_plan_objects() {
+    for positional in [
+        "[2,null,null,null,null,1000,500,null]",
+        "[2,null,null,null,null,0,2000,1000,500,null]",
+    ] {
+        assert!(serde_json::from_str::<PayerCost>(positional).is_err());
+    }
 }
 
 #[tokio::test]
 async fn installments_reject_invalid_prefix_and_zero_before_io() {
-    for value in ["", "12", "12345x", "1234567", "0000000000000000"] {
+    for value in [
+        "",
+        "12",
+        "12345x",
+        "1234567",
+        "00000001",
+        "0000000000000000",
+    ] {
         assert!(value.parse::<Bin>().is_err());
     }
     let (client, mut rx) = mock(500, "");
