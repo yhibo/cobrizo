@@ -220,32 +220,34 @@ fn validate_register(
     Ok(())
 }
 
-/// One register, identified by its provider ID.
-#[derive(Clone, Deserialize)]
-#[non_exhaustive]
-pub struct Register {
-    /// Use this provider ID for reads, updates and deletion.
-    pub id: Id,
-    /// Display name.
-    pub name: Option<String>,
-    /// Availability, retaining future states.
-    pub status: Option<String>,
-    /// Owning user.
-    pub user_id: Option<Id>,
-    /// Store ID from the server.
-    pub store_id: Option<Id>,
-    /// Integrator-assigned store ID.
-    pub external_store_id: Option<String>,
-    /// Use this identifier to assign a QR order.
-    pub external_id: Option<String>,
-    /// Creation time.
-    pub date_created: Option<String>,
-    /// Last change time.
-    pub date_last_updated: Option<String>,
-    /// Server-reported QR configuration.
-    pub config: Option<RegisterConfig>,
-    /// Reusable code for static and hybrid orders.
-    pub qr_response: Option<StaticQr>,
+receipt! {
+    /// One register, identified by its provider ID.
+    #[derive(Clone)]
+    #[non_exhaustive]
+    pub struct Register {
+        /// Use this provider ID for reads, updates and deletion.
+        pub id: Id,
+        /// Display name.
+        pub name: Option<String>,
+        /// Availability, retaining future states.
+        pub status: Option<String>,
+        /// Owning user.
+        pub user_id: Option<Id>,
+        /// Store ID from the server.
+        pub store_id: Option<Id>,
+        /// Integrator-assigned store ID.
+        pub external_store_id: Option<String>,
+        /// Use this identifier to assign a QR order.
+        pub external_id: Option<String>,
+        /// Creation time.
+        pub date_created: Option<String>,
+        /// Last change time.
+        pub date_last_updated: Option<String>,
+        /// Server-reported QR configuration.
+        pub config: Option<RegisterConfig>,
+        /// Reusable code for static and hybrid orders.
+        pub qr_response: Option<StaticQr>,
+    }
 }
 
 /// Settings returned by POS v2.
@@ -268,20 +270,22 @@ pub struct RegisterQr {
     pub url: Option<String>,
 }
 
-/// Reusable code attached to a register. Never log its payload or asset URLs.
-#[derive(Clone, Deserialize)]
-#[non_exhaustive]
-pub struct StaticQr {
-    /// Provider code identifier.
-    pub uuid: Option<String>,
-    /// Image URL.
-    pub image: Option<String>,
-    /// Printable document URL.
-    pub template_document: Option<String>,
-    /// Printable image URL.
-    pub template_image: Option<String>,
-    /// Exact raw payload for encoding.
-    pub qr_code: Option<String>,
+receipt! {
+    /// Reusable code attached to a register. Never log its payload or asset URLs.
+    #[derive(Clone)]
+    #[non_exhaustive]
+    pub struct StaticQr {
+        /// Provider code identifier.
+        pub uuid: Option<String>,
+        /// Image URL.
+        pub image: Option<String>,
+        /// Printable document URL.
+        pub template_document: Option<String>,
+        /// Printable image URL.
+        pub template_image: Option<String>,
+        /// Exact raw payload for encoding.
+        pub qr_code: Option<String>,
+    }
 }
 
 /// One POS v2 result page.

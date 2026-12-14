@@ -15,6 +15,22 @@
 //! # }
 //! ```
 
+// QR receipts mix required, optional and defaulted fields. Keep their
+// public definitions and the private object decoder on one field list.
+macro_rules! receipt {
+    ($(#[$meta:meta])* pub struct $name:ident {
+        $($(#[doc = $doc:expr])* $(#[serde($($rule:tt)*)])? pub $field:ident: $ty:ty,)*
+    }) => {
+        $(#[$meta])*
+        pub struct $name {
+            $($(#[doc = $doc])* pub $field: $ty,)*
+        }
+        $crate::models::object_decoder!($name {
+            $($(#[serde($($rule)*)])? $field: $ty,)*
+        });
+    };
+}
+
 mod orders;
 mod registers;
 mod stores;

@@ -16,14 +16,14 @@ crate::model! {
 }
 
 crate::model! {
-    PaymentSearch {
+    object PaymentSearch {
         paging: PaymentSearchPaging,
         results: Vec<PaymentSearchResult>,
     }
 }
 
 crate::model! {
-    PaymentResponse {
+    object PaymentResponse {
         required id: crate::Id;
         date_created: String,
         date_approved: String,
@@ -175,7 +175,7 @@ crate::patch! {
 }
 
 crate::model! {
-    PaymentSearchPaging {
+    object PaymentSearchPaging {
         total: u64,
         limit: u64,
         offset: u64,
@@ -183,7 +183,7 @@ crate::model! {
 }
 
 crate::model! {
-    PaymentSearchResult {
+    object PaymentSearchResult {
         id: crate::Id,
         date_created: String,
         date_approved: String,

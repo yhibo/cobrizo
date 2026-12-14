@@ -70,7 +70,12 @@ impl Review {
     // Do not equate a Payments ID with a transaction ID from Orders.
     fn payment_search_after_reported_payment(&mut self, page: &PaymentSearch) {
         let mode = match (page.paging.as_ref(), page.results.as_deref()) {
-            (Some(paging), Some([hit])) if paging.total == Some(1) && hit.id.is_some() => {
+            (Some(paging), Some([hit]))
+                if paging.total == Some(1)
+                    && paging.offset.is_none_or(|n| n == 0)
+                    && paging.limit != Some(0)
+                    && hit.id.is_some() =>
+            {
                 hit.live_mode
             }
             _ => None,
@@ -206,6 +211,8 @@ mod tests {
             r#"{"paging":{"total":0},"results":[]}"#,
             r#"{"paging":{"total":1},"results":[{"live_mode":false}]}"#,
             r#"{"paging":{"total":2},"results":[{"id":702,"live_mode":false}]}"#,
+            r#"{"paging":{"total":1,"offset":1},"results":[{"id":702,"live_mode":false}]}"#,
+            r#"{"paging":{"total":1,"limit":0},"results":[{"id":702,"live_mode":false}]}"#,
             r#"{"paging":{"total":1},"results":[{"id":702}]}"#,
         ] {
             let mut review = Review::default();

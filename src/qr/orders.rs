@@ -351,60 +351,62 @@ pub enum Refund {
     },
 }
 
-/// Order snapshot. Status values are retained verbatim for future compatibility.
-#[derive(Clone, Deserialize)]
-#[non_exhaustive]
-pub struct Order {
-    /// Provider order ID.
-    pub id: Id,
-    /// Optional environment signal. Absence cannot establish test mode.
-    #[serde(default, deserialize_with = "crate::models::present")]
-    pub live_mode: Option<bool>,
-    /// Order state. A processed order can also be partially refunded.
-    pub status: String,
-    /// Finer state, including `partially_refunded`.
-    pub status_detail: Option<String>,
-    /// Product discriminator when included.
-    #[serde(rename = "type")]
-    pub kind: Option<String>,
-    /// Integrator-assigned order identifier.
-    pub external_reference: Option<String>,
-    /// Account that collects this payment.
-    pub user_id: Option<Id>,
-    /// Expected seller country, such as `ARG`.
-    pub country_code: Option<String>,
-    /// Expected order currency, such as `ARS`.
-    pub currency: Option<Currency>,
-    /// Product description when present.
-    pub description: Option<String>,
-    /// Processing strategy set by the provider.
-    pub processing_mode: Option<String>,
-    /// Partner identifiers including the originating application.
-    pub integration_data: Option<OrderIntegration>,
-    /// Marketplace fee returned for an OAuth integration.
-    pub marketplace_fee: Option<Amount>,
-    /// Line items where included.
-    #[serde(default)]
-    pub items: Vec<Item>,
-    /// Prices offered for specific payment methods.
-    pub discounts: Option<OrderDiscounts>,
-    /// Original order amount.
-    pub total_amount: Option<Amount>,
-    /// Total paid, when supplied by retrieval.
-    pub total_paid_amount: Option<Amount>,
-    /// Server creation timestamp.
-    pub created_date: Option<String>,
-    /// Last state change timestamp.
-    pub last_updated_date: Option<String>,
-    /// Time until expiry as an ISO 8601 duration.
-    pub expiration_time: Option<String>,
-    /// Register assignment.
-    pub config: Option<OrderConfig>,
-    /// Payment and refund records provided in this response.
-    #[serde(default)]
-    pub transactions: Transactions,
-    /// Dynamic code data for dynamic and hybrid orders.
-    pub type_response: Option<QrPayload>,
+receipt! {
+    /// Order snapshot. Status values are retained verbatim for future compatibility.
+    #[derive(Clone)]
+    #[non_exhaustive]
+    pub struct Order {
+        /// Provider order ID.
+        pub id: Id,
+        /// Optional environment signal. Absence cannot establish test mode.
+        #[serde(default, deserialize_with = "crate::models::present")]
+        pub live_mode: Option<bool>,
+        /// Order state. A processed order can also be partially refunded.
+        pub status: String,
+        /// Finer state, including `partially_refunded`.
+        pub status_detail: Option<String>,
+        /// Product discriminator when included.
+        #[serde(rename = "type")]
+        pub kind: Option<String>,
+        /// Integrator-assigned order identifier.
+        pub external_reference: Option<String>,
+        /// Account that collects this payment.
+        pub user_id: Option<Id>,
+        /// Expected seller country, such as `ARG`.
+        pub country_code: Option<String>,
+        /// Expected order currency, such as `ARS`.
+        pub currency: Option<Currency>,
+        /// Product description when present.
+        pub description: Option<String>,
+        /// Processing strategy set by the provider.
+        pub processing_mode: Option<String>,
+        /// Partner identifiers including the originating application.
+        pub integration_data: Option<OrderIntegration>,
+        /// Marketplace fee returned for an OAuth integration.
+        pub marketplace_fee: Option<Amount>,
+        /// Line items where included.
+        #[serde(default)]
+        pub items: Vec<Item>,
+        /// Prices offered for specific payment methods.
+        pub discounts: Option<OrderDiscounts>,
+        /// Original order amount.
+        pub total_amount: Option<Amount>,
+        /// Total paid, when supplied by retrieval.
+        pub total_paid_amount: Option<Amount>,
+        /// Server creation timestamp.
+        pub created_date: Option<String>,
+        /// Last state change timestamp.
+        pub last_updated_date: Option<String>,
+        /// Time until expiry as an ISO 8601 duration.
+        pub expiration_time: Option<String>,
+        /// Register assignment.
+        pub config: Option<OrderConfig>,
+        /// Payment and refund records provided in this response.
+        #[serde(default)]
+        pub transactions: Transactions,
+        /// Dynamic code data for dynamic and hybrid orders.
+        pub type_response: Option<QrPayload>,
+    }
 }
 
 impl Order {
@@ -428,18 +430,20 @@ impl Order {
     }
 }
 
-/// Provider and partner identifiers returned by the order.
-#[derive(Clone, Deserialize)]
-#[non_exhaustive]
-pub struct OrderIntegration {
-    /// Application responsible for this order.
-    pub application_id: Option<Id>,
-    /// Platform that originated the request.
-    pub platform_id: Option<Id>,
-    /// Developer account.
-    pub integrator_id: Option<Id>,
-    /// Integrator user.
-    pub sponsor: Option<Sponsor>,
+receipt! {
+    /// Provider and partner identifiers returned by the order.
+    #[derive(Clone)]
+    #[non_exhaustive]
+    pub struct OrderIntegration {
+        /// Application responsible for this order.
+        pub application_id: Option<Id>,
+        /// Platform that originated the request.
+        pub platform_id: Option<Id>,
+        /// Developer account.
+        pub integrator_id: Option<Id>,
+        /// Integrator user.
+        pub sponsor: Option<Sponsor>,
+    }
 }
 
 /// Discounts offered to the buyer.
@@ -461,70 +465,80 @@ pub struct MethodPrice {
     pub new_total_amount: Amount,
 }
 
-/// Register configuration returned with an order.
-#[derive(Clone, Deserialize)]
-#[non_exhaustive]
-pub struct OrderConfig {
-    /// QR-specific register details.
-    pub qr: OrderQr,
+receipt! {
+    /// Register configuration returned with an order.
+    #[derive(Clone)]
+    #[non_exhaustive]
+    pub struct OrderConfig {
+        /// QR-specific register details.
+        pub qr: OrderQr,
+    }
 }
 
-/// Register and mode associated with this order.
-#[derive(Clone, Deserialize)]
-#[non_exhaustive]
-pub struct OrderQr {
-    /// Integrator-assigned register ID.
-    pub external_pos_id: String,
-    /// Provider's mode name.
-    pub mode: Option<String>,
+receipt! {
+    /// Register and mode associated with this order.
+    #[derive(Clone)]
+    #[non_exhaustive]
+    pub struct OrderQr {
+        /// Integrator-assigned register ID.
+        pub external_pos_id: String,
+        /// Provider's mode name.
+        pub mode: Option<String>,
+    }
 }
 
-/// Sensitive dynamic code returned for one order.
-#[derive(Clone, Deserialize)]
-#[non_exhaustive]
-pub struct QrPayload {
-    /// Encoded contents of the generated QR.
-    pub qr_data: Option<String>,
+receipt! {
+    /// Sensitive dynamic code returned for one order.
+    #[derive(Clone)]
+    #[non_exhaustive]
+    pub struct QrPayload {
+        /// Encoded contents of the generated QR.
+        pub qr_data: Option<String>,
+    }
 }
 
-/// Transactions present in this response. Refund responses can omit payments.
-#[derive(Clone, Default, Deserialize)]
-#[non_exhaustive]
-pub struct Transactions {
-    /// Payment snapshots, if included.
-    #[serde(default)]
-    pub payments: Vec<Payment>,
-    /// Refund snapshots, if included.
-    #[serde(default)]
-    pub refunds: Vec<RefundRecord>,
+receipt! {
+    /// Transactions present in this response. Refund responses can omit payments.
+    #[derive(Clone, Default)]
+    #[non_exhaustive]
+    pub struct Transactions {
+        /// Payment snapshots, if included.
+        #[serde(default)]
+        pub payments: Vec<Payment>,
+        /// Refund snapshots, if included.
+        #[serde(default)]
+        pub refunds: Vec<RefundRecord>,
+    }
 }
 
-/// A QR payment transaction.
-#[derive(Clone, Deserialize)]
-#[non_exhaustive]
-pub struct Payment {
-    /// Use this ID for a partial refund.
-    pub id: Id,
-    /// Check every reported mode, even if the order itself has no mode.
-    #[serde(default, deserialize_with = "crate::models::present")]
-    pub live_mode: Option<bool>,
-    /// Payment state can differ from the order state.
-    pub status: String,
-    /// More precise processing reason.
-    pub status_detail: Option<String>,
-    /// Original amount.
-    pub amount: Amount,
-    /// Applied payment amount when provided.
-    pub paid_amount: Option<Amount>,
-    /// Amount the provider has already refunded.
-    pub refunded_amount: Option<Amount>,
-    /// Actual method chosen by the payer.
-    pub payment_method: Option<PaymentMethod>,
-    /// Applied discounts. The provider may return one object or a list.
-    #[serde(default, deserialize_with = "applied_discounts")]
-    pub discounts: Vec<AppliedDiscount>,
-    /// Provider cross-reference where supplied.
-    pub reference_id: Option<Id>,
+receipt! {
+    /// A QR payment transaction.
+    #[derive(Clone)]
+    #[non_exhaustive]
+    pub struct Payment {
+        /// Use this ID for a partial refund.
+        pub id: Id,
+        /// Check every reported mode, even if the order itself has no mode.
+        #[serde(default, deserialize_with = "crate::models::present")]
+        pub live_mode: Option<bool>,
+        /// Payment state can differ from the order state.
+        pub status: String,
+        /// More precise processing reason.
+        pub status_detail: Option<String>,
+        /// Original amount.
+        pub amount: Amount,
+        /// Applied payment amount when provided.
+        pub paid_amount: Option<Amount>,
+        /// Amount the provider has already refunded.
+        pub refunded_amount: Option<Amount>,
+        /// Actual method chosen by the payer.
+        pub payment_method: Option<PaymentMethod>,
+        /// Applied discounts. The provider may return one object or a list.
+        #[serde(default, deserialize_with = "applied_discounts")]
+        pub discounts: Vec<AppliedDiscount>,
+        /// Provider cross-reference where supplied.
+        pub reference_id: Option<Id>,
+    }
 }
 
 /// Payment method details from authenticated retrieval.
@@ -563,20 +577,22 @@ fn applied_discounts<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<AppliedDisco
     })
 }
 
-/// One refund, including its own independent status.
-#[derive(Clone, Deserialize)]
-#[non_exhaustive]
-pub struct RefundRecord {
-    /// Refund ID.
-    pub id: Id,
-    /// Payment transaction being refunded.
-    pub transaction_id: Id,
-    /// Amount represented by this record.
-    pub amount: Amount,
-    /// Refund state. Reconcile pending results before further action.
-    pub status: String,
-    /// Optional refund cross-reference.
-    pub reference_id: Option<Id>,
+receipt! {
+    /// One refund, including its own independent status.
+    #[derive(Clone)]
+    #[non_exhaustive]
+    pub struct RefundRecord {
+        /// Refund ID.
+        pub id: Id,
+        /// Payment transaction being refunded.
+        pub transaction_id: Id,
+        /// Amount represented by this record.
+        pub amount: Amount,
+        /// Refund state. Reconcile pending results before further action.
+        pub status: String,
+        /// Optional refund cross-reference.
+        pub reference_id: Option<Id>,
+    }
 }
 
 crate::redact!(

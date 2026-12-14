@@ -3,7 +3,7 @@
 use crate::response_fields::{empty_as_none, integer_or_text, object, objects, shared_model};
 
 crate::model! {
-    PreferenceResponse {
+    object PreferenceResponse {
         required id: crate::Id;
         /// Environment signal when supplied. Absence cannot confirm test mode.
         #[serde(default, deserialize_with = "crate::models::present")]

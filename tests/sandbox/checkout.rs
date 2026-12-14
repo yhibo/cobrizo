@@ -1150,3 +1150,37 @@ async fn nested_preference_counts_do_not_replace_identity_or_mode_checks() {
         .await;
     }
 }
+
+#[tokio::test]
+async fn positional_receipts_stop_before_the_next_read() {
+    use serde_json::{Value, json};
+
+    let mut seller = vec![Value::Null; 29];
+    seller[0] = json!(42);
+    seller[12] = json!(["test_user"]);
+    seller[16] = json!("MLA");
+    let mut preference = vec![Value::Null; 40];
+    preference[0] = json!("pref-3");
+    preference[1] = json!(false);
+    preference[7] = json!(81);
+    preference[8] = json!(42);
+    preference[17] = json!("case-7");
+    preference[20] = json!([{"currency_id":"ARS","unit_price":1250.50,"quantity":2}]);
+
+    let first = simulate(
+        fixture("pref-3"),
+        Product::Preference("81"),
+        &[&Value::Array(seller).to_string()],
+        Err("seller lookup failed"),
+    )
+    .await;
+    assert_eq!(first.len(), 1);
+    let second = simulate(
+        fixture("pref-3"),
+        Product::Preference("81"),
+        &[USER, &Value::Array(preference).to_string()],
+        Err("preference lookup failed"),
+    )
+    .await;
+    assert_eq!(second.len(), 2);
+}

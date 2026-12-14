@@ -287,25 +287,30 @@ fn malformed_fields_never_turn_into_missing_values_or_valid_amounts() {
 
 #[tokio::test]
 async fn malformed_creation_receipt_still_requires_reconciliation() {
-    let (client, rx) = common::mock(
-        201,
+    let list = positional(40, &[(0, json!("pref-1")), (1, json!(false))]).to_string();
+    for receipt in [
         r#"{"id":"pref-1","items":[{"id":"","unit_price":"bad"}]}"#,
-    );
-    let error = client
-        .preference()
-        .create(&preference::Create::default(), &"intent".parse().unwrap())
-        .await
-        .unwrap_err();
-    assert!(matches!(
-        error,
-        Error::Request {
-            kind: Failure::Decode,
-            indeterminate: true,
-            status: Some(201),
-            ..
-        }
-    ));
-    assert_eq!(rx.await.unwrap().method, "POST");
+        &list,
+    ] {
+        let (client, rx) = common::mock(201, receipt);
+        let error = client
+            .preference()
+            .create(&preference::Create::default(), &"intent".parse().unwrap())
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            error,
+            Error::Request {
+                kind: Failure::Decode,
+                indeterminate: true,
+                status: Some(201),
+                ..
+            }
+        ));
+        let req = rx.await.unwrap();
+        assert_eq!(req.method, "POST");
+        assert_eq!(req.headers["x-idempotency-key"], "intent");
+    }
 }
 
 #[tokio::test]
@@ -445,4 +450,95 @@ async fn preference_mode_comes_from_the_result_even_when_the_envelope_disagrees(
             "/checkout/preferences/search?limit=1&offset=0&site_id=MLA",
         );
     }
+}
+
+// Full-length sequences used to satisfy derived struct decoders. A value at
+// an index is not evidence of a named field, even when its type is correct.
+fn positional(len: usize, slots: &[(usize, Value)]) -> Value {
+    let mut values = vec![Value::Null; len];
+    for (index, value) in slots {
+        values[*index] = value.clone();
+    }
+    Value::Array(values)
+}
+
+#[test]
+fn positional_booleans_cannot_establish_checkout_mode() {
+    use cobrizo::{card_token::CardTokenResponse, order};
+
+    fn accepts<T: DeserializeOwned>(len: usize, flag_index: usize) -> bool {
+        let list = positional(len, &[(0, json!("resource")), (flag_index, json!(false))]);
+        serde_json::from_str::<T>(&list.to_string()).is_ok()
+    }
+
+    assert_eq!(
+        [
+            accepts::<CardTokenResponse>(16, 12),
+            accepts::<preference::PreferenceResponse>(40, 1),
+            accepts::<payment::PaymentResponse>(68, 17),
+            accepts::<payment::PaymentSearchResult>(67, 14),
+            accepts::<order::OrderResponse>(32, 1),
+            accepts::<order::PaymentResponse>(24, 1),
+        ],
+        [false; 6]
+    );
+}
+
+#[test]
+fn positional_pages_cannot_report_one_payment_or_recovered_order() {
+    use cobrizo::order::OrderSearchResponse;
+    rejects::<payment::PaymentSearch>(r#"[{"total":1},[{"id":52,"live_mode":false}]]"#);
+    rejects::<payment::PaymentSearch>(
+        r#"{"paging":[1,2,0],"results":[{"id":52,"live_mode":false}]}"#,
+    );
+    rejects::<OrderSearchResponse>(r#"[[{"id":"order-1"}],{"total":"1"}]"#);
+    rejects::<OrderSearchResponse>(r#"{"paging":["1","1","0","30"],"data":[{"id":"order-1"}]}"#);
+}
+
+#[test]
+fn positional_order_details_cannot_supply_checkout_evidence() {
+    use cobrizo::order::OrderResponse;
+    let item = positional(
+        14,
+        &[(1, json!("ARS")), (3, json!("1250.50")), (4, json!(2))],
+    );
+    let method = positional(
+        19,
+        &[(0, json!("visa")), (2, json!("credit_card")), (4, json!(1))],
+    );
+    let shipment = positional(11, &[(2, json!("0.00"))]);
+    let config = positional(8, &[(6, json!({"external_pos_id":"POS3"}))]);
+    let cases = [
+        json!({"integration_data":[null,81,null,null,null]}),
+        json!({"transactions":[[{"live_mode":false}],null,null,null]}),
+        json!({"transactions":{"payments":[{"payment_method":method}]}}),
+        json!({"items":[item]}),
+        json!({"discounts":[[]]}),
+        json!({"shipment":shipment}),
+        json!({"config":config}),
+        json!({"config":{"qr":["POS3","dynamic"]}}),
+    ];
+    let accepted = cases.map(|mut receipt| {
+        receipt["id"] = json!("order-1");
+        serde_json::from_str::<OrderResponse>(&receipt.to_string()).is_ok()
+    });
+    assert_eq!(accepted, [false; 8]);
+}
+
+#[test]
+fn order_items_retain_the_same_object_shape_in_requests() {
+    use cobrizo::order::Create;
+    let body = json!({"items":[{"currency_id":"ARS","quantity":2,"type":"service","unit_price":"1250.50"}]});
+    let request: Create = serde_json::from_str(&body.to_string()).unwrap();
+    assert_eq!(serde_json::to_value(request).unwrap(), body);
+    let item = positional(
+        14,
+        &[
+            (1, json!("ARS")),
+            (3, json!("1250.50")),
+            (4, json!(2)),
+            (7, json!("service")),
+        ],
+    );
+    rejects::<Create>(&json!({"items":[item]}).to_string());
 }

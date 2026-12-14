@@ -30,7 +30,7 @@ crate::model! {
 }
 
 crate::model! {
-    OrderResponse {
+    object OrderResponse {
         required id: crate::Id;
         /// A defensive signal when supplied. Absence gives no environment guarantee.
         #[serde(default, deserialize_with = "crate::models::present")]
@@ -107,7 +107,7 @@ crate::model! {
 }
 
 crate::model! {
-    OrderSearchResponse {
+    object OrderSearchResponse {
         data: Vec<OrderResponse>,
         paging: PagingResponse,
     }
@@ -159,7 +159,7 @@ crate::model! {
 }
 
 crate::model! {
-    Item {
+    object Item {
         id: crate::Id,
         currency_id: crate::Currency,
         title: String,
@@ -242,7 +242,7 @@ crate::model! {
 }
 
 crate::model! {
-    IntegrationDataResponse {
+    object IntegrationDataResponse {
         corporation_id: String,
         application_id: crate::Id,
         integrator_id: String,
@@ -265,7 +265,7 @@ crate::model! {
 }
 
 crate::model! {
-    TransactionsResponse {
+    object TransactionsResponse {
         payments: Vec<PaymentResponse>,
         cash_outs: Vec<CashOutResponse>,
         refunds: Vec<RefundResponse>,
@@ -274,7 +274,7 @@ crate::model! {
 }
 
 crate::model! {
-    Config {
+    object Config {
         statement_descriptor: String,
         default_payment_due_date: String,
         location: CreateOrderConfigLocation,
@@ -296,7 +296,7 @@ crate::model! {
 }
 
 crate::model! {
-    DiscountsResponse {
+    object DiscountsResponse {
         payment_methods: Vec<DiscountPaymentMethodResponse>,
     }
 }
@@ -308,7 +308,7 @@ crate::model! {
 }
 
 crate::model! {
-    OrderShipmentResponse {
+    object OrderShipmentResponse {
         mode: String,
         local_pickup: bool,
         cost: crate::Amount,
@@ -340,7 +340,7 @@ crate::model! {
 }
 
 crate::model! {
-    PagingResponse {
+    object PagingResponse {
         total: String,
         total_pages: String,
         offset: String,
@@ -349,7 +349,7 @@ crate::model! {
 }
 
 crate::model! {
-    PaymentResponse {
+    object PaymentResponse {
         id: crate::Id,
         /// Check every reported mode, even if the order itself has no mode.
         #[serde(default, deserialize_with = "crate::models::present")]
@@ -393,7 +393,7 @@ crate::model! {
 }
 
 crate::model! {
-    PaymentMethodResponse {
+    object PaymentMethodResponse {
         id: crate::Id,
         card_id: String,
         #[serde(rename = "type")]
@@ -658,7 +658,7 @@ crate::model! {
 }
 
 crate::model! {
-    QrConfigResponse {
+    object QrConfigResponse {
         external_pos_id: String,
         mode: String,
     }

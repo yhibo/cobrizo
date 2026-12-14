@@ -1,7 +1,7 @@
 //! Wire models for User. Sensitive fields are redacted in Debug.
 
 crate::model! {
-    UserResponse {
+    object UserResponse {
         required id: crate::Id;
         nickname: String,
         registration_date: String,

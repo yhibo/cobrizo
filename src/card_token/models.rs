@@ -14,7 +14,7 @@ crate::model! {
 }
 
 crate::model! {
-    CardTokenResponse {
+    object CardTokenResponse {
         required id: crate::Id;
         card_id: String,
         first_six_digits: String,
