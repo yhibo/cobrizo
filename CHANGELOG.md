@@ -11,7 +11,7 @@
 - Verified an [empty second page in Argentine Checkout API Orders](docs/argentina-tests.md#checkout-api-orders-search). The [QR recovery example](docs/qr.md#recovery-and-limits) now stops before looking up an order if the returned limit differs from the requested page size.
 
 - Added [full refunds for one split participant](docs/migration.md#orders-and-recurring-payments). Orders search now omits automatic offset and limit for page-based queries. QR, discount and refund records require named fields.
-- Corrected the expansion header and preserved Mastercard network link IDs. Subscription update and search results now use strings for references and dates. Review the [source compatibility changes](docs/migration.md#orders-and-recurring-payments) and [Go and Node comparison](docs/upstream.md#go-and-node-check-on-december-13-2026).
+- Corrected the expansion header and preserved Mastercard network link IDs. Subscription update and search results now use strings for references and dates. Review the [source compatibility changes](docs/migration.md#orders-and-recurring-payments) and [Go and Node comparison](docs/upstream.md#go-and-node-check).
 
 - Rejected positional arrays that could supply a test-mode flag, seller ID or QR code without named fields. The [migration notes](docs/migration.md#named-checkout-and-qr-records) cover the affected records and order items. The offline Checkout example now holds Payments search results with an inconsistent offset or limit for review.
 
