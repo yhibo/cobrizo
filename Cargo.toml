@@ -29,6 +29,7 @@ tokio = { version = "1", features = ["time"] }
 url = "2"
 
 [dev-dependencies]
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
 stats_alloc = "0.1.10"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync"] }
 proptest = { version = "1", default-features = false, features = ["std"] }
@@ -41,15 +42,11 @@ name = "offline"
 harness = false
 
 [[example]]
-name = "qr"
+name = "chargebacks"
 test = true
 
 [[example]]
-name = "qr_recovery"
-test = true
-
-[[example]]
-name = "qr_refund"
+name = "checkout_mode"
 test = true
 
 [[example]]
@@ -61,5 +58,57 @@ name = "checkout_pro_orders"
 test = true
 
 [[example]]
-name = "checkout_mode"
+name = "customers"
+test = true
+
+[[example]]
+name = "marketplace"
+test = true
+
+[[example]]
+name = "oauth"
+test = true
+
+[[example]]
+name = "point"
+test = true
+
+[[example]]
+name = "point_legacy"
+test = true
+
+[[example]]
+name = "qr"
+test = true
+
+[[example]]
+name = "qr_cart"
+test = true
+
+[[example]]
+name = "qr_full_refund"
+test = true
+
+[[example]]
+name = "qr_recovery"
+test = true
+
+[[example]]
+name = "qr_refund"
+test = true
+
+[[example]]
+name = "subscriptions"
+test = true
+
+[[example]]
+name = "terminals"
+test = true
+
+[[example]]
+name = "vouchers"
+test = true
+
+[[example]]
+name = "webhook_axum"
 test = true

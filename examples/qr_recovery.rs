@@ -1,5 +1,5 @@
 //! Recover a missing QR order ID after a lost reply, without a second write.
-mod support;
+pub mod support;
 
 use cobrizo::{
     Amount, Client, Id, IdempotencyKey,

@@ -1,5 +1,5 @@
 //! Reconcile a second partial QR refund for exactly the same amount as the first.
-mod support;
+pub mod support;
 
 use std::collections::HashMap;
 

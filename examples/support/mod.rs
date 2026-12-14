@@ -1,5 +1,5 @@
-//! Shared setup for the two offline reconciliation examples.
-mod server;
+//! Shared setup for the offline QR reconciliation and webhook examples.
+pub mod server;
 
 pub use server::{Step, simulate};
 
@@ -72,4 +72,36 @@ pub fn order_fixture() -> Value {
             "live_mode":false
         }]}
     })
+}
+
+/// A synthetic payment that explicitly reports both paid amounts and zero refunded.
+pub fn paid_fixture() -> Value {
+    let mut receipt = order_fixture();
+    receipt["status"] = json!("processed");
+    receipt["status_detail"] = json!("processed");
+    receipt["total_paid_amount"] = json!("49.98");
+    let payment = &mut receipt["transactions"]["payments"][0];
+    payment["status"] = json!("processed");
+    payment["status_detail"] = json!("accredited");
+    payment["paid_amount"] = json!("49.98");
+    payment["refunded_amount"] = json!("0.00");
+    receipt
+}
+
+/// Check the local sale and its single payment against an authenticated snapshot.
+pub fn accredited(order: &Order, id: &Id, payment_id: &Id) -> bool {
+    let Some(payment) = SALE.payment(order, id, payment_id) else {
+        return false;
+    };
+    order.status == "processed"
+        && matches!(
+            order.status_detail.as_deref(),
+            Some("processed" | "accredited")
+        )
+        && order.transactions.refunds.is_empty()
+        && order.total_paid_amount.as_ref().and_then(cents) == Some(SALE.total_cents)
+        && payment.status == "processed"
+        && payment.status_detail.as_deref() == Some("accredited")
+        && payment.paid_amount.as_ref().and_then(cents) == Some(SALE.total_cents)
+        && payment.refunded_amount.as_ref().and_then(cents) == Some(0)
 }

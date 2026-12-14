@@ -9,7 +9,8 @@ import tomllib
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
-PACKAGE = tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]
+MANIFEST = tomllib.loads((ROOT / "Cargo.toml").read_text())
+PACKAGE = MANIFEST["package"]
 REPO = PACKAGE["repository"]
 BLOB = REPO + "/blob/main/"
 INLINE_CODE = re.compile(r"(`+).*?\1")
@@ -94,7 +95,17 @@ def readme_examples(page: Path) -> list[str]:
     return snippets
 
 
+def check_example_tests() -> None:
+    """Keep tests declared inside example programs in the default suite."""
+    registered = {entry["name"] for entry in MANIFEST.get("example", []) if entry.get("test")}
+    for path in (ROOT / "examples").glob("*.rs"):
+        if re.search(r"(?m)^\s*#\[(?:tokio::)?test(?:\(.*\))?\]", path.read_text()):
+            if path.stem not in registered:
+                raise ValueError(f"Enable test = true for example {path.stem}")
+
+
 if __name__ == "__main__":
+    check_example_tests()
     for page in [*ROOT.glob("*.md"), *(ROOT / "docs").glob("*.md"), ROOT / "llms.txt"]:
         check_links(page)
     if readme_examples(ROOT / "README.md") != readme_examples(ROOT / "README.es.md"):

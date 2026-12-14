@@ -3,7 +3,7 @@
 //! Mercado Pago measures [order validity](https://www.mercadopago.com.ar/developers/en/docs/checkout-pro-orders/additional-settings/define-order-validity)
 //! from creation. The earlier local cutoff makes no claim about the remote status.
 #[path = "support/server.rs"]
-mod server;
+pub mod server;
 
 use cobrizo::{Amount, Client, IdempotencyKey, order};
 use serde_json::{Value, json};

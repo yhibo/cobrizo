@@ -1,6 +1,6 @@
 //! Create and retrieve a synthetic Checkout Pro preference on loopback.
 #[path = "support/server.rs"]
-mod server;
+pub mod server;
 
 use cobrizo::{
     Client, IdempotencyKey, NumberAmount,

@@ -16,17 +16,42 @@ pub struct Step {
     key: Option<IdempotencyKey>,
     body: Vec<u8>,
     response: Option<Value>,
+    status: u16,
+    bearer: bool,
+    caller: Option<String>,
+    json_body: bool,
+    at_terminal: bool,
 }
 
 impl Step {
+    /// A synthetic request. Missing response simulates a lost reply.
+    pub fn request(
+        method: &str,
+        target: &str,
+        key: Option<&IdempotencyKey>,
+        body: Vec<u8>,
+        response: Option<Value>,
+    ) -> Self {
+        Self {
+            request_line: format!("{method} {target} HTTP/1.1"),
+            key: key.cloned(),
+            body,
+            response,
+            status: if method == "POST" && target == "/v1/orders" {
+                201
+            } else {
+                200
+            },
+            caller: None,
+            bearer: true,
+            json_body: false,
+            at_terminal: false,
+        }
+    }
+
     /// Expect the exact encoded target, including any query string.
     pub fn get(target: &str, response: Value) -> Self {
-        Self {
-            request_line: format!("GET {target} HTTP/1.1"),
-            key: None,
-            body: Vec::new(),
-            response: Some(response),
-        }
+        Self::request("GET", target, None, Vec::new(), Some(response))
     }
 
     /// With `None`, lose the response only after receiving the entire write.
@@ -36,12 +61,50 @@ impl Step {
         body: Vec<u8>,
         response: Option<Value>,
     ) -> Self {
-        Self {
-            request_line: format!("POST {target} HTTP/1.1"),
-            key: Some(key.clone()),
-            body,
-            response,
-        }
+        Self::request("POST", target, Some(key), body, response)
+    }
+
+    /// Match a JSON fixture independently of object field order.
+    pub fn json(
+        method: &str,
+        target: &str,
+        key: Option<&IdempotencyKey>,
+        body: Value,
+        response: Value,
+    ) -> Self {
+        Self::request(
+            method,
+            target,
+            key,
+            body.to_string().into_bytes(),
+            Some(response),
+        )
+        .json_body()
+    }
+
+    pub fn json_body(mut self) -> Self {
+        self.json_body = true;
+        self
+    }
+
+    pub fn status(mut self, status: u16) -> Self {
+        self.status = status;
+        self
+    }
+
+    pub fn without_bearer(mut self) -> Self {
+        self.bearer = false;
+        self
+    }
+
+    pub fn caller(mut self, seller: &str) -> Self {
+        self.caller = Some(seller.into());
+        self
+    }
+
+    pub fn at_terminal(mut self) -> Self {
+        self.at_terminal = true;
+        self
     }
 
     fn check_headers(&self, head: &str) -> io::Result<()> {
@@ -63,7 +126,10 @@ impl Step {
             }
         }
         // Determine the allocation from the fixture, never from the peer.
-        if headers.get("authorization").copied() != Some("Bearer fixture")
+        if headers.get("authorization").copied() != self.bearer.then_some("Bearer fixture")
+            || headers.get("x-caller-id").copied() != self.caller.as_deref()
+            || headers.get("x-allow-cancelable-status").copied()
+                != self.at_terminal.then_some("at_terminal")
             || headers.get("x-idempotency-key").copied()
                 != self.key.as_ref().map(IdempotencyKey::as_str)
             || headers.contains_key("transfer-encoding")
@@ -91,20 +157,25 @@ impl Step {
         }
         let mut body = vec![0; self.body.len()];
         reader.read_exact(&mut body).await?;
-        if body != self.body || !reader.buffer().is_empty() {
+        let matches = if self.json_body {
+            serde_json::from_slice::<Value>(&body)? == serde_json::from_slice::<Value>(&self.body)?
+        } else {
+            body == self.body
+        };
+        if !matches || !reader.buffer().is_empty() {
             return Err(io::Error::other("unexpected fixture body"));
         }
         if let Some(response) = self.response {
-            let status = if self.request_line == "POST /v1/orders HTTP/1.1" {
-                "201 Created"
+            let status = reqwest::StatusCode::from_u16(self.status).map_err(io::Error::other)?;
+            let reply = if status == reqwest::StatusCode::NO_CONTENT {
+                format!("HTTP/1.1 {status}\r\nConnection: close\r\n\r\n")
             } else {
-                "200 OK"
+                let json = serde_json::to_string(&response)?;
+                format!(
+                    "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{json}",
+                    json.len()
+                )
             };
-            let json = serde_json::to_string(&response)?;
-            let reply = format!(
-                "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{json}",
-                json.len()
-            );
             stream.write_all(reply.as_bytes()).await?;
         }
         Ok(())

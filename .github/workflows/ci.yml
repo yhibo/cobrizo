@@ -40,14 +40,14 @@ jobs:
         run: |
           cargo test --frozen
           cargo test --frozen --all-features
-          cargo run --frozen --example qr
-          cargo run --frozen --example qr_recovery
-          cargo run --frozen --example qr_refund
-          cargo run --frozen --example payment
-          cargo run --frozen --example checkout_pro
-          cargo run --frozen --example checkout_pro_orders
-          cargo run --frozen --example checkout_mode
-          cargo run --frozen --example webhook
+      - name: Run every example on loopback or offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          for path in examples/*.rs; do
+            name="$(basename "$path" .rs)"
+            cargo run --frozen --example "$name"
+          done
       - name: Check style and API documentation
         if: matrix.rust == 'stable'
         run: |

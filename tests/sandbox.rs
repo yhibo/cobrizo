@@ -365,6 +365,9 @@ async fn readback_requires_register_ownership_before_querying_the_order() {
     assert_eq!(read_fixtures(&[USER, POS, ORDER]).await, Ok(()));
 }
 
+#[path = "sandbox/catalog.rs"]
+mod catalog;
+
 #[path = "sandbox/checkout.rs"]
 mod checkout;
 
@@ -428,3 +431,6 @@ fn mode_signals_are_optional_strict_booleans_in_both_order_views() {
 
 #[path = "sandbox/qr_accredited.rs"]
 mod qr_accredited;
+
+#[path = "sandbox/point.rs"]
+mod point;

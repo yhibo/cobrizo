@@ -1,4 +1,4 @@
-//! Strict reads for a pre-existing full-price QR purchase and its eventual full refund.
+//! Strict reads for a pre-existing full-price QR purchase or a single refund.
 use std::ffi::OsStr;
 
 use super::{Expected, POS, USER, common, fixture, required, required_id, sequence};
@@ -18,6 +18,14 @@ struct Purchase {
 enum Outcome {
     Accredited,
     FullyRefunded(Id),
+    PartiallyRefunded { id: Id, cents: u64 },
+}
+
+fn positive_cents(value: &str) -> Option<u64> {
+    value
+        .parse::<u64>()
+        .ok()
+        .filter(|n| *n > 0 && n.to_string() == value)
 }
 
 fn qr_mode(value: &str) -> Option<Mode> {
@@ -39,23 +47,19 @@ impl Purchase {
         let valid_payment = payment.as_str().strip_prefix("PAY").is_some_and(|suffix| {
             (1..=61).contains(&suffix.len()) && suffix.bytes().all(|b| b.is_ascii_alphanumeric())
         });
-        let amount = cents
-            .parse::<u64>()
-            .ok()
-            .filter(|n| *n > 0 && n.to_string() == cents);
         if !valid_payment {
             return Err("invalid QR payment ID");
         }
         Ok(Self {
             expected,
             payment,
-            cents: amount.ok_or("invalid QR cents")?,
+            cents: positive_cents(cents).ok_or("invalid QR cents")?,
             mode,
             outcome: Outcome::Accredited,
         })
     }
 
-    fn after_full_refund(mut self, id: Id) -> Result<Self> {
+    fn refund_id(&self, id: Id) -> Result<Id> {
         if id == self.payment
             || id == self.expected.order
             || !(1..=64).contains(&id.as_str().len())
@@ -63,7 +67,22 @@ impl Purchase {
         {
             return Err("invalid QR refund ID");
         }
-        self.outcome = Outcome::FullyRefunded(id);
+        Ok(id)
+    }
+
+    fn after_full_refund(mut self, id: Id) -> Result<Self> {
+        self.outcome = Outcome::FullyRefunded(self.refund_id(id)?);
+        Ok(self)
+    }
+
+    fn after_partial_refund(mut self, id: Id, cents: &str) -> Result<Self> {
+        let cents = positive_cents(cents)
+            .filter(|n| *n < self.cents)
+            .ok_or("invalid QR partial refund cents")?;
+        self.outcome = Outcome::PartiallyRefunded {
+            id: self.refund_id(id)?,
+            cents,
+        };
         Ok(self)
     }
 
@@ -81,15 +100,15 @@ impl Purchase {
             .ok_or(match self.outcome {
                 Outcome::Accredited => "QR accreditation not established",
                 Outcome::FullyRefunded(_) => "QR full refund not established",
+                Outcome::PartiallyRefunded { .. } => "QR partial refund not established",
             })
     }
 
     fn matches(&self, order: &OrderResponse, pos: &str) -> bool {
-        let Some([payment]) = order
-            .transactions
-            .as_ref()
-            .and_then(|t| t.payments.as_deref())
-        else {
+        let Some(tx) = order.transactions.as_ref() else {
+            return false;
+        };
+        let Some([payment]) = tx.payments.as_deref() else {
             return false;
         };
         let Some(config) = &order.config else {
@@ -98,6 +117,19 @@ impl Purchase {
         let Some(qr) = &config.qr else { return false };
         let full = |v: &cobrizo::Amount| v.to_minor_units(2) == Some(self.cents);
         let zero = |v: &cobrizo::Amount| v.to_minor_units(2) == Some(0);
+        let single_refund = |id: &Id, cents: u64| {
+            let Some([refund]) = tx.refunds.as_deref() else {
+                return false;
+            };
+            let exact = |v: &cobrizo::Amount| v.to_minor_units(2) == Some(cents);
+            refund.id.as_ref() == Some(id)
+                && refund.transaction_id.as_deref() == Some(self.payment.as_str())
+                && refund.status.as_deref() == Some("processed")
+                && refund.amount.as_ref().is_some_and(exact)
+                && payment.refunded_amount.as_ref().is_some_and(exact)
+                && refund.items.as_ref().is_none_or(Vec::is_empty)
+                && super::full_price_cart(order, self.cents)
+        };
         let outcome_matches = match &self.outcome {
             Outcome::Accredited => {
                 order.status.as_deref() == Some("processed")
@@ -111,24 +143,20 @@ impl Purchase {
                     && super::simple_cart(order, self.cents)
             }
             Outcome::FullyRefunded(id) => {
-                let Some([refund]) = order
-                    .transactions
-                    .as_ref()
-                    .and_then(|tx| tx.refunds.as_deref())
-                else {
-                    return false;
-                };
                 order.status.as_deref() == Some("refunded")
                     && order.status_detail.as_deref() == Some("refunded")
                     && payment.status.as_deref() == Some("refunded")
                     && payment.status_detail.as_deref() == Some("refunded")
-                    && payment.refunded_amount.as_ref().is_some_and(full)
-                    && refund.id.as_ref() == Some(id)
-                    && refund.transaction_id.as_deref() == Some(self.payment.as_str())
-                    && refund.status.as_deref() == Some("processed")
-                    && refund.amount.as_ref().is_some_and(full)
-                    && refund.items.as_ref().is_none_or(Vec::is_empty)
-                    && super::full_price_cart(order, self.cents)
+                    && single_refund(id, self.cents)
+            }
+            Outcome::PartiallyRefunded { id, cents } => {
+                // As in examples/qr_refund.rs, require the original accredited
+                // payment to retain its gross paid amount after a partial refund.
+                order.status.as_deref() == Some("processed")
+                    && order.status_detail.as_deref() == Some("partially_refunded")
+                    && payment.status.as_deref() == Some("processed")
+                    && payment.status_detail.as_deref() == Some("accredited")
+                    && single_refund(id, *cents)
             }
         };
         let expected = &self.expected;
@@ -190,6 +218,21 @@ async fn isolated_qr_refunded_readback() -> Result<()> {
         return Err("QR refund readback disabled");
     }
     let sale = private_purchase()?.after_full_refund(required_id("COBRIZO_TEST_REFUND")?)?;
+    sale.read(&private_client()?).await
+}
+
+#[tokio::test]
+#[ignore = "requires one existing partial QR test refund and its original receipt"]
+async fn isolated_qr_partially_refunded_readback() -> Result<()> {
+    if std::env::var_os("CI").is_some()
+        || required("COBRIZO_TEST_CONTEXT")? != "confirmed-dedicated-mla-qr-partial-refund"
+    {
+        return Err("QR partial refund readback disabled");
+    }
+    let sale = private_purchase()?.after_partial_refund(
+        required_id("COBRIZO_TEST_REFUND")?,
+        &required("COBRIZO_TEST_REFUND_CENTS")?,
+    )?;
     sale.read(&private_client()?).await
 }
 
@@ -418,13 +461,142 @@ fn fully_refunded() -> Value {
     value
 }
 
+fn partially_refunded() -> Value {
+    let mut value = receipt();
+    value["status_detail"] = json!("partially_refunded");
+    value["transactions"]["payments"][0]["refunded_amount"] = json!("5");
+    value["transactions"]["refunds"] = json!([{
+        "id":"REF6", "transaction_id":"PAY5", "amount":"5.00", "status":"processed"
+    }]);
+    value
+}
+
 #[tokio::test]
 async fn only_the_requested_qr_outcome_passes_three_read_only_lookups() -> Result<()> {
     let refunded = fully_refunded();
+    let partial = partially_refunded();
     assert!(simulate(&refunded).await.is_err());
+    assert!(simulate(&partial).await.is_err());
     let check = purchase(None)?.after_full_refund("REF6".parse().unwrap())?;
     assert!(simulate_sale(&check, &receipt()).await.is_err());
+    assert!(simulate_sale(&check, &partial).await.is_err());
     assert_eq!(simulate_sale(&check, &refunded).await, Ok(()));
+    let check = purchase(None)?.after_partial_refund("REF6".parse().unwrap(), "500")?;
+    for other in [receipt(), refunded] {
+        assert_eq!(
+            simulate_sale(&check, &other).await,
+            Err("QR partial refund not established")
+        );
+    }
+    assert_eq!(simulate_sale(&check, &partial).await, Ok(()));
+    Ok(())
+}
+
+#[test]
+fn qr_partial_refund_requires_independent_cents_below_the_sale_total() -> Result<()> {
+    let sale = |cents: &str| purchase(None)?.after_partial_refund("REF6".parse().unwrap(), cents);
+    for cents in [
+        "",
+        "0",
+        "0500",
+        "+500",
+        "-1",
+        "5.00",
+        "500 ",
+        "2470",
+        "2471",
+        "18446744073709551616",
+    ] {
+        assert!(sale(cents).is_err(), "accepted {cents:?}");
+    }
+    for id in ["PAY5", "ORD4", "REF/6", "REF?6"] {
+        assert!(
+            purchase(None)?
+                .after_partial_refund(id.parse().unwrap(), "500")
+                .is_err()
+        );
+    }
+    let valid: OrderResponse = serde_json::from_value(partially_refunded()).unwrap();
+    // Even if the row agrees with the cumulative refund, the intent must match.
+    assert!(!sale("499")?.matches(&valid, "POS3"));
+    for (cents, amount) in [("1", "0.01"), ("2469", "24.69")] {
+        let mut value = partially_refunded();
+        value["transactions"]["payments"][0]["refunded_amount"] = json!(amount);
+        value["transactions"]["refunds"][0]["amount"] = json!(amount);
+        assert!(sale(cents)?.matches(&serde_json::from_value(value).unwrap(), "POS3"));
+    }
+    Ok(())
+}
+
+#[test]
+fn qr_partial_refund_rejects_other_activity_and_inconsistent_receipts() -> Result<()> {
+    let sale = purchase(None)?.after_partial_refund("REF6".parse().unwrap(), "500")?;
+    let check = |body: Value| sale.matches(&serde_json::from_value(body).unwrap(), "POS3");
+    let valid = partially_refunded();
+    let tx = "/transactions";
+    let p = "/transactions/payments/0";
+    let r = "/transactions/refunds/0";
+    let payment = &valid["transactions"]["payments"][0];
+    let row = &valid["transactions"]["refunds"][0];
+    assert!(check(valid.clone()));
+    for (path, key, value) in [
+        ("", "id", json!("ORD7")),
+        ("", "user_id", json!(9)),
+        ("/integration_data", "application_id", json!(9)),
+        ("", "external_reference", json!("other")),
+        ("/config/qr", "mode", json!("hybrid")),
+        ("/config/qr", "external_pos_id", json!("POS4")),
+        ("", "live_mode", json!(true)),
+        ("", "status", json!("refunded")),
+        ("", "status_detail", json!("processed")),
+        ("", "status_detail", json!("refunded")),
+        ("", "total_amount", json!("24.69")),
+        ("", "total_paid_amount", json!("19.70")),
+        ("", "total_paid_amount", Value::Null),
+        ("", "items", Value::Null),
+        ("/items/0", "unit_price", json!("12.34")),
+        ("", "discounts", json!({"payment_methods":[{}]})),
+        ("", "splits", json!([{}])),
+        (tx, "cash_outs", json!([{}])),
+        (tx, "chargebacks", json!([{}])),
+        (tx, "payments", json!([payment, payment])),
+        (tx, "refunds", Value::Null),
+        (tx, "refunds", json!([])),
+        (tx, "refunds", json!([row, row])),
+        (
+            tx,
+            "refunds",
+            json!([row, {"id":"REF7", "status":"processing"}]),
+        ),
+        (p, "id", json!("PAY7")),
+        (p, "live_mode", json!(true)),
+        (p, "status", json!("refunded")),
+        (p, "status_detail", json!("refunded")),
+        (p, "status_detail", Value::Null),
+        (p, "amount", json!("24.69")),
+        (p, "paid_amount", json!("19.70")),
+        (p, "discounts", json!([{}])),
+        (p, "refunded_amount", Value::Null),
+        (p, "refunded_amount", json!("0")),
+        (p, "refunded_amount", json!("4.99")),
+        (p, "refunded_amount", json!("5.000")),
+        (p, "refunded_amount", json!("24.70")),
+        (r, "items", json!([{"amount":"5.00"}])),
+        (r, "id", Value::Null),
+        (r, "id", json!("REF7")),
+        (r, "transaction_id", Value::Null),
+        (r, "transaction_id", json!("PAY7")),
+        (r, "amount", Value::Null),
+        (r, "amount", json!("5.01")),
+        (r, "amount", json!("5.000")),
+        (r, "status", json!("processing")),
+        (r, "status", json!("failed")),
+        (r, "status", Value::Null),
+    ] {
+        let mut changed = valid.clone();
+        changed.pointer_mut(path).unwrap()[key] = value;
+        assert!(!check(changed), "accepted {path}/{key}");
+    }
     Ok(())
 }
 
