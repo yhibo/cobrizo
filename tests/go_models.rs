@@ -238,3 +238,38 @@ fn customer_receipt_preserves_phone_digits_alongside_provider_placeholders() {
         assert!(serde_json::from_str::<customer::CustomerResponse>(invalid).is_err());
     }
 }
+
+#[test]
+fn customer_search_keeps_missing_links_distinct_from_the_profile_id() {
+    let created: customer::CustomerResponse = serde_json::from_str(
+        r#"{"id":"fixture","live_mode":false,"user_id":21,"merchant_id":32,"client_id":43}"#,
+    )
+    .unwrap();
+    let results: customer::CustomerSearchResultsPage = serde_json::from_str(
+        r#"{
+            "paging":{"total":1,"limit":1,"offset":0},
+            "results":[{
+                "id":"fixture","live_mode":false,
+                "address":{"id":null,"street_name":null,"street_number":null,"zip_code":null},
+                "addresses":[],"cards":[],
+                "metadata":{"extra":"fixture","user_id":54}
+            }]
+        }"#,
+    )
+    .unwrap();
+    let rows = results.results.unwrap();
+    let [customer] = rows.as_slice() else {
+        panic!("expected the matching synthetic profile")
+    };
+    assert_eq!(customer.id, created.id);
+    assert_eq!(customer.live_mode, Some(false));
+    assert_eq!(created.user_id, Some(21));
+    assert_eq!(created.merchant_id, Some(32));
+    assert_eq!(created.client_id, Some(43));
+    assert_eq!(customer.user_id, None);
+    assert_eq!(customer.merchant_id, None);
+    assert_eq!(customer.client_id, None);
+    assert_eq!(customer.metadata.as_ref().unwrap()["user_id"], 54);
+    assert!(customer.address.as_ref().unwrap().id.is_none());
+    assert!(customer.cards.as_ref().unwrap().is_empty());
+}
