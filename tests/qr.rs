@@ -245,13 +245,12 @@ async fn ten_qr_lines_can_contain_eleven_units_and_four_wallet_prices() {
     let data = body(&rx.await.unwrap());
     let lines = data["items"].as_array().unwrap();
     assert_eq!(lines.len(), 10);
-    assert_eq!(
-        lines
-            .iter()
-            .map(|i| i["quantity"].as_u64().unwrap())
-            .sum::<u64>(),
-        11
-    );
+    for (n, line) in (1..=10).zip(lines) {
+        assert_eq!(line["title"], format!("Item {n}"));
+        assert_eq!(line["unit_price"], format!("100.{n:02}"));
+        assert_eq!(line["unit_measure"], "unit");
+        assert_eq!(line["quantity"], if n == 1 { 2 } else { 1 });
+    }
     assert_eq!(data["total_amount"], "1100.56");
     assert_eq!(
         data["transactions"]["payments"],
@@ -272,6 +271,8 @@ async fn ten_qr_lines_can_contain_eleven_units_and_four_wallet_prices() {
 fn qr_rejects_invalid_precision_and_checked_arithmetic_overflow() {
     let line = |price, quantity| Item::new("Item", amount(price), quantity, "unit");
     let maximum = format!("{}.{:02}", u128::MAX / 100, u128::MAX % 100);
+    let valid = CreateOrder::new("cart", "POS", Mode::Dynamic, vec![line(&maximum, 1)]).unwrap();
+    assert_eq!(valid.total_amount().as_str(), maximum);
     for items in [
         vec![line("1.00", 0), line("1", 1)],
         vec![line("1.0", 1)],
