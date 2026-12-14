@@ -446,23 +446,27 @@ receipt! {
     }
 }
 
-/// Discounts offered to the buyer.
-#[derive(Clone, Deserialize)]
-#[non_exhaustive]
-pub struct OrderDiscounts {
-    /// Prices by eligible method, including future provider method names.
-    pub payment_methods: Vec<MethodPrice>,
+receipt! {
+    /// Discounts offered to the buyer.
+    #[derive(Clone)]
+    #[non_exhaustive]
+    pub struct OrderDiscounts {
+        /// Prices by eligible method, including future provider method names.
+        pub payment_methods: Vec<MethodPrice>,
+    }
 }
 
-/// Order price for one eligible payment source.
-#[derive(Clone, Deserialize)]
-#[non_exhaustive]
-pub struct MethodPrice {
-    /// Funding method.
-    #[serde(rename = "type")]
-    pub kind: String,
-    /// Total after discount.
-    pub new_total_amount: Amount,
+receipt! {
+    /// Order price for one eligible payment source.
+    #[derive(Clone)]
+    #[non_exhaustive]
+    pub struct MethodPrice {
+        /// Funding method.
+        #[serde(rename = "type")]
+        pub kind: String,
+        /// Total after discount.
+        pub new_total_amount: Amount,
+    }
 }
 
 receipt! {
@@ -541,26 +545,30 @@ receipt! {
     }
 }
 
-/// Payment method details from authenticated retrieval.
-#[derive(Clone, Deserialize)]
-#[non_exhaustive]
-pub struct PaymentMethod {
-    /// Funding method family.
-    #[serde(rename = "type")]
-    pub kind: Option<String>,
-    /// Number of installments.
-    pub installments: Option<u32>,
-    /// Method or brand identifier.
-    pub id: Option<Id>,
+receipt! {
+    /// Payment method details from authenticated retrieval.
+    #[derive(Clone)]
+    #[non_exhaustive]
+    pub struct PaymentMethod {
+        /// Funding method family.
+        #[serde(rename = "type")]
+        pub kind: Option<String>,
+        /// Number of installments.
+        pub installments: Option<u32>,
+        /// Method or brand identifier.
+        pub id: Option<Id>,
+    }
 }
 
-/// Discount applied to a particular transaction.
-#[derive(Clone, Deserialize)]
-#[non_exhaustive]
-pub struct AppliedDiscount {
-    /// Associated method name.
-    #[serde(rename = "type")]
-    pub kind: String,
+receipt! {
+    /// Discount applied to a particular transaction.
+    #[derive(Clone)]
+    #[non_exhaustive]
+    pub struct AppliedDiscount {
+        /// Associated method name.
+        #[serde(rename = "type")]
+        pub kind: String,
+    }
 }
 
 fn applied_discounts<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<AppliedDiscount>, D::Error> {

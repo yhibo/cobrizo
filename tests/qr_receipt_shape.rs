@@ -1,6 +1,9 @@
 //! Synthetic Argentine QR receipts. Verify named fields along the payment and refund paths.
 
-use cobrizo::qr::{Order, Register};
+use cobrizo::{
+    order::OrderResponse,
+    qr::{Order, Register},
+};
 use serde_json::{Value, from_str, json};
 
 // Reproduce Serde's positional struct layout, including every optional slot.
@@ -113,4 +116,148 @@ fn qr_data_must_come_from_a_named_field() {
     );
     assert!(order(json!(["synthetic"])).is_err());
     assert!(register(json!([null, null, null, null, "synthetic"])).is_err());
+}
+
+#[test]
+fn general_order_requires_named_qr_and_financial_records() {
+    let body = json!({
+        "id":"ORD1", "type_response":{"qr_data":"synthetic","future":true},
+        "transactions":{
+            "refunds":[{
+                "id":"R1", "transaction_id":"P1", "reference_id":"ref", "amount":"5.00",
+                "status":"processed", "items":[{"id":"I1","e2e_id":"E1","amount":"5.00"}],
+                "e2e_id":"E2","future":true
+            }],
+            "cash_outs":[{"id":"C1","status":"processed","amount":"3.00"}],
+            "chargebacks":[{"id":"CB1","transaction_id":"P1","status":"opened"}]
+        }
+    });
+    let decoded: OrderResponse = from_str(&body.to_string()).unwrap();
+    assert_eq!(
+        decoded.type_response.unwrap().qr_data.as_deref(),
+        Some("synthetic")
+    );
+    let transactions = decoded.transactions.unwrap();
+    let refund = transactions.refunds.unwrap().remove(0);
+    assert_eq!(refund.transaction_id.as_deref(), Some("P1"));
+    assert_eq!(refund.items.unwrap()[0].e2e_id.as_deref(), Some("E1"));
+    assert_eq!(transactions.cash_outs.unwrap().len(), 1);
+    assert_eq!(transactions.chargebacks.unwrap().len(), 1);
+
+    for (path, fields) in [
+        ("/type_response", "qr_data"),
+        (
+            "/transactions/refunds/0",
+            "id transaction_id reference_id amount status items e2e_id",
+        ),
+        ("/transactions/refunds/0/items/0", "id e2e_id amount"),
+        (
+            "/transactions/cash_outs/0",
+            "reference_id id amount status status_detail additional_info",
+        ),
+        (
+            "/transactions/chargebacks/0",
+            "id transaction_id case_id status references",
+        ),
+    ] {
+        let mut changed = body.clone();
+        let record = changed.pointer_mut(path).unwrap();
+        *record = positional(record, fields);
+        assert!(
+            from_str::<OrderResponse>(&changed.to_string()).is_err(),
+            "accepted positional record at ${path}"
+        );
+    }
+}
+
+fn discounted_order(applied: Value) -> Value {
+    json!({
+        "id":"ORD2","type":"qr","status":"processed",
+        "discounts":{"payment_methods":[
+            {"type":"account_money","new_total_amount":"9.50","future":true}
+        ]},
+        "transactions":{"payments":[{
+            "id":"P2","status":"processed","amount":"10.00","paid_amount":"9.50",
+            "payment_method":{"type":"account_money","id":"wallet","future":true},
+            "discounts":applied
+        }]}
+    })
+}
+
+#[test]
+fn both_clients_preserve_discount_objects_and_lists() {
+    let entry = json!({"type":"account_money","future":true});
+    for (applied, expected) in [
+        (entry.clone(), vec!["account_money"]),
+        (json!([entry]), vec!["account_money"]),
+        (
+            json!([entry, {"type":"future"}]),
+            vec!["account_money", "future"],
+        ),
+        (json!([]), vec![]),
+        (Value::Null, vec![]),
+    ] {
+        let body = discounted_order(applied).to_string();
+        let qr: Order = from_str(&body).unwrap();
+        let general: OrderResponse = from_str(&body).unwrap();
+        let payment = general.transactions.unwrap().payments.unwrap().remove(0);
+        let qr_payment = &qr.transactions.payments[0];
+        assert_eq!(
+            qr_payment
+                .discounts
+                .iter()
+                .map(|d| d.kind.as_str())
+                .collect::<Vec<_>>(),
+            expected
+        );
+        assert_eq!(
+            payment
+                .discounts
+                .iter()
+                .flatten()
+                .map(|d| d.kind.as_deref().unwrap())
+                .collect::<Vec<_>>(),
+            expected
+        );
+        let offered = general
+            .discounts
+            .unwrap()
+            .payment_methods
+            .unwrap()
+            .remove(0);
+        let price = &qr.discounts.unwrap().payment_methods[0];
+        assert_eq!(price.new_total_amount.as_str(), "9.50");
+        assert_eq!(
+            offered.new_total_amount.as_ref(),
+            Some(&price.new_total_amount)
+        );
+        assert_eq!(offered.kind.as_ref(), Some(&price.kind));
+    }
+}
+
+#[test]
+fn both_clients_require_named_prices_methods_and_applied_discounts() {
+    let body = discounted_order(json!([{"type":"account_money"}]));
+    for (path, fields) in [
+        ("/discounts", "payment_methods"),
+        ("/discounts/payment_methods/0", "type new_total_amount"),
+        ("/transactions/payments/0/discounts/0", "type"),
+        (
+            "/transactions/payments/0/payment_method",
+            "type installments id",
+        ),
+    ] {
+        let mut changed = body.clone();
+        let record = changed.pointer_mut(path).unwrap();
+        *record = positional(record, fields);
+        let raw = changed.to_string();
+        assert!(from_str::<Order>(&raw).is_err(), "QR accepted ${path}");
+        assert!(
+            from_str::<OrderResponse>(&raw).is_err(),
+            "general order accepted ${path}"
+        );
+    }
+    let raw = discounted_order(json!(["account_money"])).to_string();
+    assert!(from_str::<Order>(&raw).is_err());
+    assert!(from_str::<OrderResponse>(&raw).is_err());
 }

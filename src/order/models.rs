@@ -302,7 +302,7 @@ crate::model! {
 }
 
 crate::model! {
-    TypeResponse {
+    object TypeResponse {
         qr_data: String,
     }
 }
@@ -585,7 +585,7 @@ crate::model! {
 }
 
 crate::model! {
-    CashOutResponse {
+    object CashOutResponse {
         reference_id: String,
         id: crate::Id,
         amount: crate::Amount,
@@ -596,7 +596,7 @@ crate::model! {
 }
 
 crate::model! {
-    RefundResponse {
+    object RefundResponse {
         id: crate::Id,
         transaction_id: String,
         reference_id: String,
@@ -608,7 +608,7 @@ crate::model! {
 }
 
 crate::model! {
-    ChargebackResponse {
+    object ChargebackResponse {
         id: crate::Id,
         transaction_id: String,
         case_id: String,
@@ -665,7 +665,7 @@ crate::model! {
 }
 
 crate::model! {
-    DiscountPaymentMethodResponse {
+    object DiscountPaymentMethodResponse {
         #[serde(rename = "type")]
         kind: String,
         new_total_amount: crate::Amount,
@@ -747,7 +747,7 @@ crate::model! {
 }
 
 crate::model! {
-    DiscountResponse {
+    object DiscountResponse {
         #[serde(rename = "type")]
         kind: String,
     }
@@ -1104,7 +1104,7 @@ crate::model! {
 }
 
 crate::model! {
-    RefundItem {
+    object RefundItem {
         id: crate::Id,
         e2e_id: String,
         amount: crate::Amount,
