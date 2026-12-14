@@ -42,7 +42,7 @@ For a heading and one line per product, you can include line feeds in the same d
 draft.description = Some("Kit escolar\n2 lápices · $300\n1 regla · $300\n1 cuaderno · $900".into());
 ```
 
-In an [Argentine test](argentina-tests.md#qr-preview-checks), both the create response and a later GET preserved the line feeds within a single description. We have yet to confirm how the wallet displays those lines on a phone. If every line must be visible, display the itemized ticket next to the code. Encode the original QR payload unchanged.
+In an [Argentine test](argentina-tests.md#qr-preview-checks), both the create response and a later GET preserved the line feeds within a single description. The phone preview showed just the heading with an ellipsis and the total. None of the three subtotals appeared. If every line must be visible, display the itemized ticket next to the code. Encode the original QR payload unchanged.
 
 The [local tests](../tests/qr.rs) check both descriptions independently of the priced items and distinguish the payment transaction ID from the reference on the buyer's receipt.
 

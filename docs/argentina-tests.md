@@ -90,7 +90,7 @@ We reused the same three products and total in separate dynamic test orders. Eac
 |---|---|
 | Short summary, first attempt | POST returned 201 and GET returned 200. The buyer missed the scan. A later GET confirmed `expired` on the order and its only payment, with no paid amount reported. |
 | Short summary, new order | The phone displayed the complete description with all three quantities and product names together in the heading. The preview showed the total without separate item rows. A subsequent GET still showed `created` with no paid amount reported. |
-| Heading and three subtotals | The POST response (201) and GET response (200) preserved all three line feeds in `description`. The three structured items also matched. A later GET still showed `created` with no paid amount reported. We verified the [multiline text](qr.md#show-the-cart) through the API only. The display on the phone remains unconfirmed. |
+| Heading and three subtotals | The POST response (201) and GET response (200) preserved all three line feeds in `description`. The three structured items also matched. The phone preview showed the heading followed by an ellipsis and the total. It omitted all three [product lines](qr.md#show-the-cart). A GET after the scan still showed `created` with no paid amount reported. How this description appears in the buyer’s activity after payment remains unverified. |
 
 Static and hybrid payments, QR declines, notification delivery and the refund endpoint remain unverified.
 
