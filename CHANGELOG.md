@@ -3,7 +3,7 @@
 ## 0.1.0 · Unreleased
 
 - Recorded a [Point refund request that returned 412](docs/argentina-tests.md#point-refund-after-simulated-accreditation). A local regression checks that only the follow-up read can retry.
-- [Merchant order search results](docs/migration.md#merchant-order-search-results) require named records and an explicit list.
+- [Merchant order search results](docs/migration.md#merchant-order-search-results) preserve the difference between `elements: null` and an empty list. Named records and the `elements` key are required.
 - Fixed [customer response decoding](docs/migration.md#named-checkout-and-qr-records) for numeric phone fields and unassigned address IDs. Added a local test for an isolated profile from creation through removal.
 - Verified [customer creation, email searches with zero and one result and a read by ID](docs/argentina-tests.md#matching-a-customer-by-email-and-id) in the Argentine Checkout API test application.
 - Verified a [full Argentine QR refund](docs/argentina-tests.md#full-refund-of-a-dynamic-qr-order) and added a [local regression](tests/qr_lifecycle.rs) for a refund still processing after acceptance. The [accreditation check](docs/verification.md#qr-payment-accreditation) now matches an explicitly selected QR mode and defaults to `dynamic`.

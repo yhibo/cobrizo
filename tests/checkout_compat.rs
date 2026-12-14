@@ -233,20 +233,25 @@ async fn merchant_order_search_sends_the_exact_reference_and_a_short_creation_wi
         offset: Some(0),
         ..Default::default()
     };
-    let (client, rx) = common::mock(200, r#"{"elements":[],"next_offset":0,"total":0}"#);
-    let page = client.merchant_order().search(&query).await.unwrap();
-    assert!(page.elements.unwrap().is_empty());
-    assert_eq!(page.total, Some(0));
-    assert_eq!(page.next_offset, Some(0));
-    read(
-        rx.await.unwrap(),
-        concat!(
-            "/merchant_orders/search?application_id=81",
-            "&date_created_from=2026-12-12T14%3A00%3A00-03%3A00",
-            "&date_created_to=2026-12-12T14%3A05%3A00-03%3A00",
-            "&external_reference=synthetic-order-7A%2B01&limit=1&offset=0&site_id=MLA"
-        ),
-    );
+    for (body, rows) in [
+        (r#"{"elements":[],"next_offset":0,"total":0}"#, Some(0)),
+        (r#"{"elements":null,"next_offset":0,"total":0}"#, None),
+    ] {
+        let (client, rx) = common::mock(200, body);
+        let page = client.merchant_order().search(&query).await.unwrap();
+        assert_eq!(page.elements.as_ref().map(Vec::len), rows);
+        assert_eq!(page.total, Some(0));
+        assert_eq!(page.next_offset, Some(0));
+        read(
+            rx.await.unwrap(),
+            concat!(
+                "/merchant_orders/search?application_id=81",
+                "&date_created_from=2026-12-12T14%3A00%3A00-03%3A00",
+                "&date_created_to=2026-12-12T14%3A05%3A00-03%3A00",
+                "&external_reference=synthetic-order-7A%2B01&limit=1&offset=0&site_id=MLA"
+            ),
+        );
+    }
 }
 
 #[test]
@@ -273,6 +278,21 @@ fn empty_merchant_order_pages_preserve_reported_totals_and_offsets() {
 }
 
 #[test]
+fn merchant_order_search_keeps_null_rows_distinct_from_an_empty_array() {
+    for (body, total) in [
+        (r#"{"elements":null}"#, None),
+        (r#"{"elements":null,"total":0}"#, Some(0)),
+        (r#"{"elements":null,"total":7,"next_offset":7}"#, Some(7)),
+    ] {
+        let page: merchant_order::MerchantOrderSearchResultsPage =
+            serde_json::from_str(body).unwrap();
+        assert!(page.elements.is_none());
+        assert_eq!(page.total, total);
+        assert_eq!(json!(page), serde_json::from_str::<Value>(body).unwrap());
+    }
+}
+
+#[test]
 fn merchant_order_search_rejects_invalid_or_ambiguous_pages() {
     use merchant_order::MerchantOrderSearchResultsPage;
     // Decode raw JSON so duplicate fields reach the SDK.
@@ -280,7 +300,8 @@ fn merchant_order_search_rejects_invalid_or_ambiguous_pages() {
         r#"{}"#,
         r#"{"id":7}"#,
         r#"{"total":0}"#,
-        r#"{"elements":null,"total":0}"#,
+        r#"{"elements":null,"elements":[]}"#,
+        r#"{"elements":null,"total":null}"#,
         r#"{"elements":{}}"#,
         r#"{"elements":[{}]}"#,
         r#"{"elements":[],"total":null}"#,

@@ -89,16 +89,30 @@ crate::model! {
     }
 }
 
-crate::model! {
-    object MerchantOrderSearchResultsPage {
-        /// Search responses must supply an array, even on a page with no orders.
-        #[serde(deserialize_with = "crate::models::present")]
-        elements: Vec<MerchantOrderResponse>,
+/// A Merchant Orders search page. Read the reported total independently of the rows.
+#[derive(Default, Clone, serde::Serialize)]
+pub struct MerchantOrderSearchResultsPage {
+    /// `None` preserves an explicit JSON null. An empty array is `Some(vec![])`.
+    /// Neither establishes that the search has zero matches across all pages.
+    pub elements: Option<Vec<MerchantOrderResponse>>,
+    /// The next offset, when supplied by the service.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub next_offset: Option<u64>,
+    /// The reported match count, if present.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub total: Option<u64>,
+}
+crate::redact!(MerchantOrderSearchResultsPage);
+
+crate::models::object_decoder! {
+    MerchantOrderSearchResultsPage {
+        // Require the key even though its value can be null.
+        #[serde(deserialize_with = "serde::Deserialize::deserialize")]
+        elements: Option<Vec<MerchantOrderResponse>>,
         #[serde(default, deserialize_with = "crate::models::present")]
-        next_offset: u64,
-        /// An empty page alone cannot establish the total across all pages.
+        next_offset: Option<u64>,
         #[serde(default, deserialize_with = "crate::models::present")]
-        total: u64,
+        total: Option<u64>,
     }
 }
 

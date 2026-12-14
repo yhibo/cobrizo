@@ -79,7 +79,7 @@ Keep arrays for actual lists such as `items` and `payments`. The shared `order::
 
 ## Merchant order search results
 
-The [Merchant Orders search](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/merchant-orders/search-merchant-order/get) now requires a JSON object with an explicit `elements` array. Use `{"elements":[],"total":0}` for an empty fixture with a known total. A missing total remains unknown. If supplied, `total` and `next_offset` must be unsigned integers. Positional arrays for order records, payments and other nested records fail decoding. The [compatibility tests](../tests/checkout_compat.rs) cover exact references, creation windows and empty pages. Request fields are unchanged.
+The [Merchant Orders search](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/merchant-orders/search-merchant-order/get) requires a JSON object with an explicit `elements` key. The Argentine test service returned `null` for that key. Cobrizo preserves `null` as `None` and an empty array as `Some(vec![])`. Serializing `None` now writes the key with a null value. Neither value proves a zero total or justifies retrying a write. A missing total remains unknown. If supplied, `total` and `next_offset` must be unsigned integers. Positional arrays for order records, payments and other nested records fail decoding. The [compatibility tests](../tests/checkout_compat.rs) cover exact references, creation windows and empty pages. Request fields are unchanged.
 
 ## Guard against accidental capture
 
