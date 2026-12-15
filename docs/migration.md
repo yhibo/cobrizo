@@ -79,6 +79,8 @@ Keep arrays for actual lists such as `items` and `payments`. The shared `order::
 
 ## Merchant order search results
 
+`MerchantOrderResponse` now preserves an optional `live_mode` alongside `is_test`. Each `MerchantOrderPayment` can report its own `live_mode` and `is_test`. The new fields require booleans when present. If you construct these records with exhaustive literals, add the new fields or use a struct update where available. A missing flag is inconclusive. The [offline example](../examples/merchant_orders.rs) checks for conflicts on every reported payment. Synthetic tests cover these defensive fields. We have not confirmed that the provider returns them. Explicit null, a non-boolean or a duplicate key in these new fields fails decoding, including after a write. Reconcile that write before trying again.
+
 The [Merchant Orders search](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/merchant-orders/search-merchant-order/get) requires a JSON object with an explicit `elements` key. The Argentine test service returned `null` for that key. Cobrizo preserves `null` as `None` and an empty array as `Some(vec![])`. Serializing `None` now writes the key with a null value. Neither value proves a zero total or justifies retrying a write. A missing total remains unknown. If supplied, `total` and `next_offset` must be unsigned integers. Positional arrays for order records, payments and other nested records fail decoding. The [compatibility tests](../tests/checkout_compat.rs) cover exact references, creation windows and empty pages. Request fields are unchanged.
 
 ## Guard against accidental capture

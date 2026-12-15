@@ -45,7 +45,7 @@ Reemplazá `qr_cart` por cualquier nombre de la tabla. El ticket lo muestra el c
 | [`point_legacy`](examples/point_legacy.rs) | Consultá dispositivos, intenciones de pago y eventos de la API anterior de Point. |
 | [`checkout_pro`](examples/checkout_pro.rs) | Creá y consultá una [preferencia de Checkout Pro](docs/checkout-pro.es.md). |
 | [`checkout_pro_orders`](examples/checkout_pro_orders.rs) | Verificá un enlace de Checkout Pro y conciliá la orden. |
-| [`checkout_api`](examples/checkout_api.rs) | Procesá un token de tarjeta, editá transacciones, capturá y devolvé incluso a un receptor del pago dividido. |
+| [`checkout_api`](examples/checkout_api.rs) | Verificá una aprobación de Visa, conciliá un rechazo tras un HTTP 402, editá transacciones, capturá y devolvé incluso a un receptor del pago dividido. |
 | [`vouchers`](examples/vouchers.rs) | Verificá cupones impagos de Rapipago y Pago Fácil. Cancelá el de Pago Fácil. |
 | [`checkout_mode`](examples/checkout_mode.rs) | Detectá señales contradictorias de `live_mode` antes de avanzar. |
 | [`merchant_orders`](examples/merchant_orders.rs) | Recuperá una preferencia y vinculá la orden comercial con su pago. |
@@ -81,7 +81,7 @@ Cobrizo todavía no está publicado en crates.io. Para usar una revisión fija d
 ```toml
 [dependencies.cobrizo]
 git = "https://github.com/yhibo/cobrizo"
-rev = "c462a6adddadb59078318b1034edfe8c01842cc8"
+rev = "17e72998299ea1367fe9a77510e9c981753de90d"
 ```
 
 Si ya usás Cobrizo, revisá [qué cambió en órdenes, suscripciones y cobros recurrentes](docs/migration.md#orders-and-recurring-payments) antes de actualizar.
@@ -167,7 +167,9 @@ El [mapa de la API](docs/coverage.md) cubre los 81 métodos de 19 recursos del [
 | [Checkout Pro con Orders](docs/checkout-pro.es.md) | El [panel de Prueba de Argentina y Orders](docs/argentina-tests.md#guest-card-approval) mostraron una compra como invitado con Visa en una cuota por ARS 3.153,75. La orden y el pago devolvieron `processed/accredited`. Una [búsqueda en Payments](docs/argentina-tests.md#payments-search-environment-conflict) devolvió un posible pago con `live_mode: true`. **La discrepancia de entorno sigue abierta.** |
 | [Checkout Pro con Preferencias](docs/argentina-tests.md#checkout-pro-via-preferences) | Un carrito nuevo de ARS 2.501,00 pasó el [control de identidad](docs/verification.md#preference-identity-only). El GET no informó un valor booleano para `live_mode`. La búsqueda devolvió `true` para la misma preferencia. Falta verificar el pago del comprador. |
 | [Búsqueda de órdenes de Checkout API](docs/argentina-tests.md#checkout-api-orders-search) | Pedimos la página 2 con un resultado por página y una referencia ficticia nueva. Recibimos una lista vacía con `offset=1` y `limit=1`. |
-| [Checkout API con Orders](docs/argentina-tests.md#checkout-api-via-orders-with-rapipago) | Verificamos cupones impagos de Rapipago y [Pago Fácil](docs/argentina-tests.md#checkout-api-via-orders-with-pago-fácil). Tras cancelar el de Pago Fácil, la API seguía mostrando un enlace y un código de barras. Una [consulta de catálogo en el navegador](docs/argentina-tests.md#checkout-api-card-catalog) confirmó Visa, emisor y cuotas. [Fields devolvió `live_mode: true` dos veces](docs/argentina-tests.md#checkout-environment-diagnostics). En la segunda prueba, la clave pública devuelta coincidió exactamente con la del panel de Prueba. No enviamos ninguna orden con tarjeta. |
+| [Checkout API con Orders](docs/argentina-tests.md#automatic-visa-approval) | Una orden automática de ARS 2.501,00 con Visa crédito en una cuota devolvió `processed/accredited` en la orden y en el pago. La [consulta independiente](docs/verification.md#optional-checkout-readback) confirmó ambos identificadores originales. Fields informó `live_mode: true` en el token del navegador. |
+| [Rechazo de Visa tras un HTTP 402](docs/argentina-tests.md#visa-issuer-decline-after-http-402) | La segunda búsqueda por referencia encontró la orden. Dos consultas confirmaron `rejected_by_issuer` y un total pagado de cero. Enviamos la orden una sola vez. |
+| [Cupones de pago en efectivo](docs/argentina-tests.md#checkout-api-via-orders-with-rapipago) | Verificamos cupones impagos de Rapipago y [Pago Fácil](docs/argentina-tests.md#checkout-api-via-orders-with-pago-fácil). Tras cancelar el cupón de Pago Fácil, la API seguía mostrando un enlace y un código de barras. |
 | [Point en Argentina](docs/argentina-tests.md#point-with-a-virtual-terminal) | Confirmamos por GET los seis estados simulables en una terminal virtual, entre ellos [un rechazo de Visa Débito](docs/argentina-tests.md#point-debit-decline), [la devolución total tras simular QR en Point](docs/argentina-tests.md#point-qr-method-and-refund-receipt) y [la transición demorada a `action_required`](docs/argentina-tests.md#point-qr-decline-and-terminal-check). También consultamos la lista de terminales y verificamos la [cancelación por API](docs/argentina-tests.md#point-api-cancellation) desde `created`. Otro [pedido de devolución por API](docs/argentina-tests.md#point-refund-after-simulated-accreditation) recibió un 412. Al volver a consultar, el pago seguía acreditado. Quedan por probar la terminal física y `cancel_at_terminal`. Una [preselección de tres cuotas](docs/argentina-tests.md#point-installment-preset) devolvió HTTP 400. El [catálogo](docs/argentina-tests.md#point-catalog-check) devolvió distintos tipos para Visa. Verificamos una oferta explícita de crédito por ARS 1.000 en una y en varias cuotas. Falta verificar la financiación en la terminal. |
 | [Conciliación de Checkout Pro](tests/hosted_checkout.rs) | Las pruebas locales cubren Preferencias y Orders, un aviso firmado, la consulta del pago, la conciliación de la orden comercial, avisos duplicados y [cancelación con respuesta incierta](tests/hosted_cancel.rs). Cobrizo interpretó una [respuesta de órdenes comerciales en Argentina](docs/argentina-tests.md#merchant-orders-search) con `elements: null` y un total explícito de cero. |
 | [Checkout API y Payments](tests/checkout_flows.rs) | Por HTTP local, creación, captura, recuperación de respuestas inciertas, reservas, rechazos, cupones pendientes y devoluciones parciales. |
@@ -183,7 +185,7 @@ cargo test --locked --test platform_flows --test point_response --test node_vari
 cargo test --locked --features sandbox --test sandbox
 ```
 
-Falta verificar con el proveedor los pagos en Checkout Pro con Preferencias, Checkout API y órdenes QR con `mode=static`, además de la entrega de webhooks y las devoluciones parciales de QR. La [consulta opcional](docs/verification.md#optional-checkout-readback) comprueba una venta de prueba existente sin emitir otro cobro.
+Falta verificar con el proveedor los pagos en Checkout Pro con Preferencias y órdenes QR con `mode=static`, además de la entrega de webhooks y las devoluciones parciales de QR. La [consulta opcional](docs/verification.md#optional-checkout-readback) comprueba una venta de prueba existente sin emitir otro cobro.
 
 ## Verificá el código y colaborá
 

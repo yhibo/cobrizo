@@ -45,7 +45,7 @@ Replace `qr_cart` with any name below. The merchant displays the ticket. The [bu
 | [`point_legacy`](examples/point_legacy.rs) | Inspect devices, payment intents and events on the original Point API. |
 | [`checkout_pro`](examples/checkout_pro.rs) | Create and read a [Checkout Pro preference](docs/checkout-pro.md). |
 | [`checkout_pro_orders`](examples/checkout_pro_orders.rs) | Check a hosted checkout URL and reconcile the order. |
-| [`checkout_api`](examples/checkout_api.rs) | Process a card token, edit transactions, capture and refund, including one split recipient. |
+| [`checkout_api`](examples/checkout_api.rs) | Verify Visa approval, recover a decline after HTTP 402, edit transactions, capture and refund, including one split recipient. |
 | [`vouchers`](examples/vouchers.rs) | Check unpaid Rapipago and Pago Fácil vouchers, then cancel Pago Fácil. |
 | [`checkout_mode`](examples/checkout_mode.rs) | Detect conflicting `live_mode` signals before proceeding. |
 | [`merchant_orders`](examples/merchant_orders.rs) | Recover a preference and match the merchant order to its payment. |
@@ -81,7 +81,7 @@ Cobrizo is not published on crates.io. To use a pinned Git revision, add this bl
 ```toml
 [dependencies.cobrizo]
 git = "https://github.com/yhibo/cobrizo"
-rev = "c462a6adddadb59078318b1034edfe8c01842cc8"
+rev = "17e72998299ea1367fe9a77510e9c981753de90d"
 ```
 
 Updating Cobrizo? Check the [Orders, subscription and recurring payment changes](docs/migration.md#orders-and-recurring-payments) before switching revisions.
@@ -167,7 +167,9 @@ The [API map](docs/coverage.md) covers 81 methods across 19 resources from the [
 | [Checkout Pro via Orders](docs/checkout-pro.md) | The [Argentine test panel and Orders](docs/argentina-tests.md#guest-card-approval) showed one guest Visa payment of ARS 3,153.75 in one installment. The order and payment returned `processed/accredited`. A separate [Payments search](docs/argentina-tests.md#payments-search-environment-conflict) returned a candidate with `live_mode: true`. **Environment conflict unresolved.** |
 | [Checkout Pro via Preferences](docs/argentina-tests.md#checkout-pro-via-preferences) | A fresh ARS 2,501.00 cart passed the [identity check](docs/verification.md#preference-identity-only). The GET returned no boolean for `live_mode`. Search returned `true` for the same preference. Buyer payment remains unverified. |
 | [Checkout API order search](docs/argentina-tests.md#checkout-api-orders-search) | Page 2 with a page size of 1 returned an empty list with offset 1 and limit 1. We used a new synthetic reference. |
-| [Checkout API via Orders](docs/argentina-tests.md#checkout-api-via-orders-with-rapipago) | We verified unpaid Rapipago and [Pago Fácil](docs/argentina-tests.md#checkout-api-via-orders-with-pago-fácil) vouchers. After cancellation, the Pago Fácil payment still included a link and barcode. A [browser catalog lookup](docs/argentina-tests.md#checkout-api-card-catalog) matched Visa, issuer and installment options. [Fields returned `live_mode: true` twice](docs/argentina-tests.md#checkout-environment-diagnostics). In the second check the returned public key exactly matched the test panel. No card order was submitted. |
+| [Checkout API via Orders](docs/argentina-tests.md#automatic-visa-approval) | One automatic Visa credit order for ARS 2,501.00 in one installment returned `processed/accredited` on both the order and its payment. The [independent readback](docs/verification.md#optional-checkout-readback) matched both original IDs. Fields reported `live_mode: true` on the browser token. |
+| [Visa decline after HTTP 402](docs/argentina-tests.md#visa-issuer-decline-after-http-402) | A second search by reference found the order. Two reads confirmed `rejected_by_issuer` and a zero paid total. We sent the order once. |
+| [Cash vouchers](docs/argentina-tests.md#checkout-api-via-orders-with-rapipago) | We verified unpaid Rapipago and [Pago Fácil](docs/argentina-tests.md#checkout-api-via-orders-with-pago-fácil) vouchers. After cancellation, the Pago Fácil payment still included a link and barcode. |
 | [Point in Argentina](docs/argentina-tests.md#point-with-a-virtual-terminal) | GETs confirmed all six simulated statuses on a virtual terminal, including [a Visa Debit decline](docs/argentina-tests.md#point-debit-decline), [a full refund after a QR simulation](docs/argentina-tests.md#point-qr-method-and-refund-receipt) and [a delayed transition to `action_required`](docs/argentina-tests.md#point-qr-decline-and-terminal-check). We also queried the terminal list and verified [API cancellation](docs/argentina-tests.md#point-api-cancellation) from `created`. A separate [refund request](docs/argentina-tests.md#point-refund-after-simulated-accreditation) returned 412. A later GET still showed the payment as accredited. Hardware and `cancel_at_terminal` remain unverified. A [three-installment preset](docs/argentina-tests.md#point-installment-preset) returned HTTP 400. The [catalog](docs/argentina-tests.md#point-catalog-check) returned different types for Visa. We verified one Visa credit quote for ARS 1,000 with single and multiple installment options. Terminal financing remains unverified. |
 | [Checkout Pro reconciliation](tests/hosted_checkout.rs) | Local tests cover Preferences and Orders, a signed test event, a fresh payment lookup, Merchant Order reconciliation, duplicate delivery and [uncertain cancellation](tests/hosted_cancel.rs). Cobrizo decoded an [Argentine Merchant Orders response](docs/argentina-tests.md#merchant-orders-search) with `elements: null` and an explicit zero total. |
 | [Checkout API and Payments](tests/checkout_flows.rs) | Local HTTP checks for creation, capture, uncertain responses, holds, rejection, pending cash vouchers and partial refunds. |
@@ -183,7 +185,7 @@ cargo test --locked --test platform_flows --test point_response --test node_vari
 cargo test --locked --features sandbox --test sandbox
 ```
 
-We still need to verify buyer payments through Checkout Pro via Preferences, Checkout API and QR orders using `mode=static`, plus webhook delivery and partial QR refunds. The [optional readback](docs/verification.md#optional-checkout-readback) checks an existing test sale without creating another charge.
+We still need to verify buyer payments through Checkout Pro via Preferences and QR orders using `mode=static`, plus webhook delivery and partial QR refunds. The [optional readback](docs/verification.md#optional-checkout-readback) checks an existing test sale without creating another charge.
 
 ## Verify and contribute
 

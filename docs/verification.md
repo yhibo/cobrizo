@@ -229,7 +229,7 @@ The [Argentine cancellation run](argentina-tests.md#static-qr-cancellation-with-
 
 Follow the [Checkout preparation](#optional-checkout-readback) with the test seller, application, access token, original resource ID, reference and amount. Use a separate context, `COBRIZO_TEST_CONTEXT=confirmed-dedicated-mla-preference-identity`, without a product or status variable. Run the compiled executable with `--ignored --exact checkout::isolated_preference_identity_only --nocapture`. Never provide a checkout link or card token.
 
-The [Argentine run](argentina-tests.md#checkout-pro-via-preferences) matched one cart with `GET live_mode=None` and `search live_mode=Some(true)`. A missing or null value is distinct from an explicit `false`.
+The [Argentine run](argentina-tests.md#checkout-pro-via-preferences) matched one cart with `GET live_mode=None` and `search live_mode=Some(true)`. The direct GET omitted the field. Explicit null on the direct receipt fails decoding.
 
 This test performs three GETs. It requires an exact Argentine test seller and a matching ARS subtotal. The direct receipt and the unique search result must agree on ID, application, collector and reference. The search must report MLA. An explicit country mismatch stops the check. It records both `live_mode` observations as `Some(true)`, `Some(false)` or `None`. These observations do not decide whether the two reads refer to the same cart. Malformed flags still fail decoding. A pass confirms identity only. The separate strict `preference` test continues to check the environment flag. Neither test opens the checkout or attempts a charge.
 
@@ -244,14 +244,16 @@ The [Checkout readback](../tests/sandbox/checkout.rs) is a separate, ignored tes
 | Variable | Expected input |
 |---|---|
 | `COBRIZO_TEST_CONTEXT` | `confirmed-dedicated-mla-checkout-test` |
-| `COBRIZO_TEST_PRODUCT` | `preference`, `order`, `pro_created`, `pro_accredited`, `api_card_accredited`, `rapipago`, `pagofacil` or `payment` |
+| `COBRIZO_TEST_PRODUCT` | `preference`, `order`, `pro_created`, `pro_accredited`, `api_card_accredited`, `api_card_declined`, `rapipago`, `pagofacil` or `payment` |
 | `COBRIZO_TEST_ACCESS_TOKEN`, `COBRIZO_TEST_SELLER` | Test access token and independently established test seller ID |
 | `COBRIZO_TEST_RESOURCE` | The preference ID, an online test order ID starting with `ORDTST`, or a numeric payment ID |
 | `COBRIZO_TEST_EXTERNAL_REFERENCE`, `COBRIZO_TEST_CENTS` | Unique sale reference and positive integer ARS centavos for the full sale |
 | `COBRIZO_TEST_APPLICATION` | Expected test application ID for all products except `payment` |
-| `COBRIZO_TEST_STATUS` | Independently expected status for `order` or `payment`. Use `created` for `pro_created`, `processed` for `pro_accredited` or `api_card_accredited` and `action_required` for `rapipago` or `pagofacil` |
+| `COBRIZO_TEST_STATUS` | Independently expected status for `order` or `payment`. Use `created` for `pro_created`, `processed` for `pro_accredited` or `api_card_accredited`, `failed` for `api_card_declined` and `action_required` for `rapipago` or `pagofacil` |
 
-For `api_card_accredited` also provide `COBRIZO_TEST_PAYMENT` with the original Orders payment ID starting with `PAY`. Use the dedicated Checkout API Orders test application. The seller must explicitly report Argentina. The order must use automatic processing. The reader expects a single Visa credit payment in one installment, exact paid amounts and `processed/accredited` on both resources. It checks line arithmetic when items are supplied and rejects other activity, mismatched transaction IDs and explicit live signals on the order or payment. The reader never accepts a browser token. Use the provider's test panel to verify the operation independently.
+For the [automatic Visa check in Argentina](argentina-tests.md#automatic-visa-approval) with `api_card_accredited`, also provide `COBRIZO_TEST_PAYMENT` with the original Orders payment ID starting with `PAY`. Use the dedicated Checkout API Orders test application. The seller must explicitly report Argentina. The order must use automatic processing. The reader expects a single Visa credit payment in one installment, exact paid amounts and `processed/accredited` on both resources. It checks line arithmetic when items are supplied and rejects other activity, mismatched transaction IDs and explicit live signals on the order or payment. The reader never accepts a browser token. Use the provider's test panel to verify the operation independently.
+
+For `api_card_declined`, use the same seller and application checks with the **declined** order and payment IDs. If [HTTP 402](argentina-tests.md#visa-issuer-decline-after-http-402) left no IDs, reconcile the original reference first. Supply the verified payment ID as `COBRIZO_TEST_PAYMENT`. The reader expects `failed/failed` on the order, `failed/rejected_by_issuer` on its only payment, an explicit zero paid total and no positive payment activity. The issuer reason describes this one test case. Other failure details fail the check.
 
 Order and payment statuses use different vocabularies. The check accepts the [Orders states](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro/get-order/get), including `processing`, `expired` and `canceled`, and the [Payments states](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/get-payment/get), including `in_process`, `in_mediation` and `cancelled`, only for the corresponding resource. Both allow `charged_back`. A match only confirms the expected state. An online GET cannot establish which checkout product created a sale, whether the creation response contained a link or whether anyone opened it.
 
@@ -268,6 +270,8 @@ For a [simulated card approval](https://www.mercadopago.com.ar/developers/es/doc
 Run the approval and environment checks with synthetic data and no credentials.
 
 ```sh
+cargo run --locked --example checkout_api
+cargo test --locked --features sandbox --test sandbox api_card_
 cargo test --locked --features sandbox --test sandbox pro_accredited
 cargo test --locked --features sandbox --test sandbox contradictory_mode
 ```
