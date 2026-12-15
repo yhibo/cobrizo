@@ -2,6 +2,7 @@
 
 ## 0.1.0 · Unreleased
 
+- Added read-only checks for [static QR cancellation](docs/verification.md#static-qr-cancellation), [preference identity](docs/verification.md#preference-identity-only) and an [automatic Visa order](docs/verification.md#optional-checkout-readback). The preference check can compare two receipts independently of the environment flags.
 - Expanded the [local example set](docs/coverage.md#executable-examples) from eight to 25 programs. CI executes each one. Added a synthetic Axum webhook receiver and explicit checks for changed payment state, duplicate notifications and ambiguous refund responses.
 - Added [read-only test variants](docs/verification.md#provider-readbacks) for catalog quotes, a previously canceled Point order and a single partial QR refund. Recorded [Point test outcomes](docs/argentina-tests.md#point-installment-preset).
 - Updated the example and the credit check to validate every matching [Visa entry](docs/argentina-tests.md#point-catalog-check) before quoting. Duplicate method IDs alone no longer cause a rejection.

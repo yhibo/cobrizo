@@ -11,6 +11,12 @@ The [example](../examples/qr.rs) creates a hybrid order, retrieves it and confir
 
 For a merchant-side itemized ticket run `cargo run --locked --example qr_cart`. The [cart](../examples/qr_cart.rs) checks three modes and four separate wallet prices before canceling the unpaid sale. The [wallet preview](argentina-tests.md#qr-preview-checks) can omit the rows even when the API returns them. See also [store and register setup](../examples/qr_stores.rs) and [a full refund](../examples/qr_full_refund.rs) with a pending first response.
 
+## An open order after a scan
+
+The [QR migration guide](https://www.mercadopago.com.ar/developers/es/docs/qr-code/resources/migrate-dynamic-qr-model-to-orders) explains that Orders does not expose rejected attempts. A buyer who saw a decline can leave the same `created` state as a buyer who has yet to scan. Keep the sale pending, reconcile the original order and withhold fulfillment. Never create a replacement from that observation alone.
+
+The [static QR regression](../tests/qr_lifecycle.rs) reads `created/ready_to_process` twice, then cancels the original order through the API. A separate [read-only check](verification.md#static-qr-cancellation) verifies an existing cancellation. Neither observation establishes a mobile decline.
+
 ## Choose the right identifiers
 
 1. Create the store for the test seller's `user_id`. Supply a unique alphanumeric store `external_id` of up to 60 characters. Keep address details and coordinates accurate in the intended environment. The service uses them for location and tax handling. The SDK checks coordinate ranges and allows up to four intervals per weekday.

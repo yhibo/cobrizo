@@ -34,7 +34,7 @@ The temporary setup used to check updates and removal was separate from the regi
 
 ## Reproduce safely
 
-Run the [QR lifecycle and recovery checks](../tests/qr_lifecycle.rs), Point simulations and Checkout cases locally without credentials. All eight external readbacks are opt-in and remain ignored in this run.
+Run the [QR lifecycle and recovery checks](../tests/qr_lifecycle.rs), Point simulations and Checkout cases locally without credentials. All ten external readbacks are opt-in and remain ignored in this run.
 
 ```sh
 cargo test --locked --test qr_lifecycle --example qr_recovery
@@ -417,7 +417,7 @@ Keep the [Fields response](https://github.com/mercadopago/sdk-js/blob/main/docs/
 
 ## Checkout environment diagnostics
 
-**Can `live_mode: true` appear during a test?** We observed it in three different places in Argentina. The cause is unconfirmed. Keep the affected test on hold. A flag alone cannot establish that money moved.
+**Can `live_mode: true` appear during a test?** We observed it in three different places in Argentina. The cause is unconfirmed. A flag alone cannot establish that money moved or that a credential is safe to use. Verify the application and test seller independently.
 
 | Source | What we could establish on December 13, 2026 | Where we stopped |
 |---|---|---|
@@ -435,7 +435,9 @@ Keep the [Fields response](https://github.com/mercadopago/sdk-js/blob/main/docs/
 
 **Where the descriptions differ.** The [Go search model](https://github.com/mercadopago/sdk-go/blob/a6faa108d825a51cbf18c7bfef6350cbc32d92fb/pkg/preference/search_response.go#L63-L64) describes the environment of the preference. The [Node search type](https://github.com/mercadopago/sdk-nodejs/blob/5215c03d77573ca6ae746ced6a3faab48ad299a3/src/clients/preference/search/types.ts#L68-L69) relates it to the access token used at creation. This could explain a signal before checkout. Neither establishes how the service classifies an automatic test seller. The [Go server token](https://github.com/mercadopago/sdk-go/blob/a6faa108d825a51cbf18c7bfef6350cbc32d92fb/pkg/cardtoken/response.go#L37-L38) is a different response from browser Fields. The [offline comparison](go-differential.md#checkout-mode-decoding) covers both server models.
 
-**Safe next step.** Ask Mercado Pago which signal independently proves isolation for each of those endpoints with an automatically assigned test seller. Keep the original reference private. Avoid retries, production credentials, alternate URLs or custom headers to force a different result. The [direct redirect contract](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/get-preference/get) still specifies `init_point` for testing.
+**Independent reports.** A [Mexican Checkout Pro integrator](https://github.com/mercadopago/sdk-nodejs/issues/419) and a [Brazilian integration](https://github.com/Bunzina/bunzina-billing/issues/4) reported a payment marked `true` while testing. They concern payment and refund behavior. Neither proves how Argentina classifies a browser token or an unpaid preference.
+
+**Test scope.** Check the exact product and **Prueba** selector before using the matching key pair. The [Checkout API Orders application guide](https://www.mercadopago.com.ar/developers/es/docs/checkout-api-orders/create-application) and [Preferences application guide](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/create-application) distinguish these test credentials from the merchant's production credentials. Use a separate test buyer or the product's documented fictional payer and test cards only. An application mismatch, missing test seller, unknown instrument or unverified key provenance must stop the run. Check receipts in the test panel. Keep Fields, preference, order and payment observations separate. The [identity reader](verification.md#preference-identity-only) and [card order reader](verification.md#optional-checkout-readback) can check different assertions without converting a flag or treating a token as a payment. Keep the original reference private. Avoid retries, production credentials, alternate URLs or custom headers to force a different result. The [direct redirect contract](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/get-preference/get) still specifies `init_point` for testing.
 
 Run the [offline replay](../examples/checkout_mode.rs) with `cargo run --locked --example checkout_mode`. It uses synthetic data and keeps the first conflict for each sale even after a later response omits the flag. Payments search in this example applies only after a reported payment. Identity checks, durable storage and the decision to fulfill a sale remain the caller's responsibility.
 
@@ -451,7 +453,7 @@ On December 13, 2026, a separate **Checkout Pro** application used the **Prefere
 
 The [Orders logs](https://www.mercadopago.com.ar/developers/es/docs/your-integrations/application-details) were unavailable in this Preferences view. We had discarded the exact ID and reference after the original check. A site filter and a limit of one could select an unrelated preference. We stopped after identity verification. No new preference search, direct preference lookup or write was made, and the original raw response cannot be replayed. For an integration, retain the original ID and exact reference privately with the sale.
 
-When reproducing the check, verify the product and credentials independently. Use [`single_result()`](migration.md#preference-response-fields) and compare the returned ID, application, seller, site and reference. Stop if search fails to confirm `live_mode: false`. Do not switch to a different URL, credential or buyer to work around conflicting evidence.
+When reproducing the check, verify the product and credentials independently. Use [`single_result()`](migration.md#preference-response-fields) and compare the returned ID, application, seller, site and reference. The strict mode test requires `live_mode: false` in search. The identity-only test records both observations independently. Do not switch to a different URL, credential or buyer to work around conflicting evidence.
 
 ## Merchant Orders search
 

@@ -134,7 +134,7 @@ The Checkout and QR test readers require the expected seller, site `MLA` and tag
 
 ## Provider readbacks
 
-All eight external checks are ignored by default, including with `--all-features`. They accept only explicit test contexts outside CI. Use the [protected build and execution procedure](#optional-sandbox-readback) for each test. Only the applicable product-specific variables belong in the process. Check the application, country, test seller and **Prueba** selector independently. Never use production credentials. These tests issue GET requests only. A passing simulation or quote cannot establish production eligibility.
+All ten external checks are ignored by default, including with `--all-features`. They accept only explicit test contexts outside CI. Use the [protected build and execution procedure](#optional-sandbox-readback) for each test. Only the applicable product-specific variables belong in the process. Check the application, country, test seller and **Prueba** selector independently. Never use production credentials. These tests issue GET requests only. A passing simulation or quote cannot establish production eligibility.
 
 | Scenario | Exact test filter after `--ignored --exact` |
 |---|---|
@@ -142,6 +142,8 @@ All eight external checks are ignored by default, including with `--all-features
 | [QR accreditation](#qr-payment-accreditation) | `qr_accredited::isolated_qr_accredited_readback` |
 | [Full QR refund](#qr-full-refund-readback) | `qr_accredited::isolated_qr_refunded_readback` |
 | [Partial QR refund](#qr-partial-refund-readback) | `qr_accredited::isolated_qr_partially_refunded_readback` |
+| [Static QR cancellation](#static-qr-cancellation) | `qr_accredited::isolated_qr_static_canceled_readback` |
+| [Preference identity only](#preference-identity-only) | `checkout::isolated_preference_identity_only` |
 | [Checkout](#optional-checkout-readback) | `checkout::isolated_checkout_readback` |
 | [Uniform Visa catalog](#catalog-and-installments) | `catalog::isolated_catalog_readback` |
 | [Visa credit offer](#catalog-and-installments) | `catalog::isolated_credit_offer_readback` |
@@ -217,6 +219,16 @@ The [partial reader](../tests/sandbox/qr_accredited.rs) has synthetic coverage o
 
 The specific fixture expects one partial refund in `processed`, linked to the payment, and an exact cumulative refund amount. It conservatively expects the order to show `processed/partially_refunded` and payment to show `processed/accredited`. More than one refund or a pending result needs separate reconciliation. For multiple refunds see [the local example](../examples/qr_refund.rs).
 
+## Static QR cancellation
+
+Use the [QR purchase inputs](#qr-payment-accreditation) for a previously canceled test sale. Set `COBRIZO_TEST_CONTEXT=confirmed-dedicated-mla-qr-static-cancellation` and explicitly supply `COBRIZO_TEST_QR_MODE=static`. Run only `--ignored --exact qr_accredited::isolated_qr_static_canceled_readback`. The three reads verify the seller, register and original order. The order must report `canceled/canceled` and its only payment `canceled/canceled_by_api`. Reported paid, confirmed and refunded totals must be zero. The reader checks cart arithmetic and the original transaction ID. It cannot cancel an order or identify a [buyer decline](qr.md#an-open-order-after-a-scan).
+
+## Preference identity only
+
+Follow the [Checkout preparation](#optional-checkout-readback) with the test seller, application, access token, original resource ID, reference and amount. Use a separate context, `COBRIZO_TEST_CONTEXT=confirmed-dedicated-mla-preference-identity`, without a product or status variable. Run the compiled executable with `--ignored --exact checkout::isolated_preference_identity_only --nocapture`. Never provide a checkout link or card token.
+
+This test performs three GETs. It requires an exact Argentine test seller and a matching ARS subtotal. The direct receipt and the unique search result must agree on ID, application, collector and reference. The search must report MLA. An explicit country mismatch stops the check. It records both `live_mode` observations as `Some(true)`, `Some(false)` or `None`. These observations do not decide whether the two reads refer to the same cart. Malformed flags still fail decoding. A pass confirms identity only. The separate strict `preference` test continues to check the environment flag. Neither test opens the checkout or attempts a charge.
+
 ## Optional Checkout readback
 
 The [Checkout readback](../tests/sandbox/checkout.rs) is a separate, ignored test. It issues only GET requests and requires a pre-existing synthetic sale. Its [loopback checks](flows.md) run with the sandbox feature in CI. The [Argentine Checkout Pro Orders run](argentina-tests.md#checkout-pro-via-orders) verified the same created order with both `order` and `pro_created`. The [two-line cancellation](argentina-tests.md#cancellation-before-payment) used a separate controlled run. On December 13, 2026, `pro_accredited` passed twice on the same [third cart](argentina-tests.md#guest-card-approval). Its scope ends at Orders. A separate [Payments search](argentina-tests.md#payments-search-environment-conflict) produced an unresolved environment signal. An ordinary run that skips it provides no external evidence.
@@ -228,12 +240,14 @@ The [Checkout readback](../tests/sandbox/checkout.rs) is a separate, ignored tes
 | Variable | Expected input |
 |---|---|
 | `COBRIZO_TEST_CONTEXT` | `confirmed-dedicated-mla-checkout-test` |
-| `COBRIZO_TEST_PRODUCT` | `preference`, `order`, `pro_created`, `pro_accredited`, `rapipago`, `pagofacil` or `payment` |
+| `COBRIZO_TEST_PRODUCT` | `preference`, `order`, `pro_created`, `pro_accredited`, `api_card_accredited`, `rapipago`, `pagofacil` or `payment` |
 | `COBRIZO_TEST_ACCESS_TOKEN`, `COBRIZO_TEST_SELLER` | Test access token and independently established test seller ID |
 | `COBRIZO_TEST_RESOURCE` | The preference ID, an online test order ID starting with `ORDTST`, or a numeric payment ID |
 | `COBRIZO_TEST_EXTERNAL_REFERENCE`, `COBRIZO_TEST_CENTS` | Unique sale reference and positive integer ARS centavos for the full sale |
 | `COBRIZO_TEST_APPLICATION` | Expected test application ID for all products except `payment` |
-| `COBRIZO_TEST_STATUS` | Independently expected status for `order` or `payment`. Use `created` for `pro_created`, `processed` for `pro_accredited` and `action_required` for `rapipago` or `pagofacil` |
+| `COBRIZO_TEST_STATUS` | Independently expected status for `order` or `payment`. Use `created` for `pro_created`, `processed` for `pro_accredited` or `api_card_accredited` and `action_required` for `rapipago` or `pagofacil` |
+
+For `api_card_accredited` also provide `COBRIZO_TEST_PAYMENT` with the original Orders payment ID starting with `PAY`. Use the dedicated Checkout API Orders test application. The seller must explicitly report Argentina. The order must use automatic processing. The reader expects a single Visa credit payment in one installment, exact paid amounts and `processed/accredited` on both resources. It checks line arithmetic when items are supplied and rejects other activity, mismatched transaction IDs and explicit live signals on the order or payment. The reader never accepts a browser token. Use the provider's test panel to verify the operation independently.
 
 Order and payment statuses use different vocabularies. The check accepts the [Orders states](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro/get-order/get), including `processing`, `expired` and `canceled`, and the [Payments states](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/get-payment/get), including `in_process`, `in_mediation` and `cancelled`, only for the corresponding resource. Both allow `charged_back`. A match only confirms the expected state. An online GET cannot establish which checkout product created a sale, whether the creation response contained a link or whether anyone opened it.
 

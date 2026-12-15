@@ -11,7 +11,7 @@ Check which API is selected in the [integration details](https://www.mercadopago
 
 For direct redirects with Preferences, [Mercado Pago specifies `init_point` even for tests](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/get-preference/get). Cobrizo preserves `sandbox_init_point` for compatibility. If the expected link is missing, keep the ID, stop the redirect and reconcile the operation. Avoid reconstructing a link, logging it or repeating the create request.
 
-**Verify test mode before opening a test checkout.** In [our Argentine run](argentina-tests.md#checkout-pro-via-preferences), a test seller returned a matching preference and an HTTPS link whose `pref_id` matched the preference. Search reported `live_mode: true`. We stopped. Only an explicit `false` on the matching search row passes the mode check. On any other value or a decoding error, keep the link private and resolve the discrepancy with Mercado Pago first.
+The [identity check](verification.md#preference-identity-only) compares the preference with its search result even when `live_mode` is `true`. It records the flags separately. A match only identifies the cart. Verify the application, test credential source and seller independently before proceeding.
 
 Run `cargo run --locked --example checkout_mode` to [replay the three conflicts locally](argentina-tests.md#checkout-environment-diagnostics). A test access token can start with `APP_USR`. Keep the original sale on hold even if a later response omits the flag. Save the preference ID and reference privately with the sale. The seller registration date cannot identify the application or date the preference.
 
