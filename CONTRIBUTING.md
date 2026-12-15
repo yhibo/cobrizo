@@ -11,3 +11,7 @@ Check the [distribution status](docs/licenses.md) before sharing code. Use Engli
 CI uses read-only repository access. It runs loopback examples, ordinary tests and formatting, lint, documentation and release checks. It must never use account secrets or run ignored tests.
 
 When you add an example, link it from both READMEs. For documentation changes, run `python3 .github/scripts/check_docs.py` with Python 3.11+ from the checkout. This offline check compares code blocks, validates local paths and checks that the [plain-text index](llms.txt) points to this repository. Review heading anchors and external sources separately.
+
+## Git workflow and releases
+
+Cobrizo follows **Trunk-Based Development** with [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `perf:`, `docs:`, `refactor:`, `test:`, `build:`, `ci:`, `chore:`). PR titles are validated automatically by [PR & workflow checks](.github/workflows/pr-checks.yml). Sign commits and release tags cryptographically and do not add AI co-author trailers. See the [release guide](docs/releasing.md) for preparing signed releases with `scripts/release.py`.

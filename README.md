@@ -81,7 +81,7 @@ Cobrizo is not published on crates.io. To use a pinned Git revision, add this bl
 ```toml
 [dependencies.cobrizo]
 git = "https://github.com/yhibo/cobrizo"
-rev = "245aecdfe70f4653cad5e6015f7f4986885644cf"
+rev = "c462a6adddadb59078318b1034edfe8c01842cc8"
 ```
 
 Updating Cobrizo? Check the [Orders, subscription and recurring payment changes](docs/migration.md#orders-and-recurring-payments) before switching revisions.

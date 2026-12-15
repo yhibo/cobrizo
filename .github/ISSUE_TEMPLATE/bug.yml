@@ -1,0 +1,23 @@
+name: Bug report
+description: Report unexpected Mercado Pago request/response, webhook, or QR behavior
+title: "fix: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Never paste live or test access tokens, webhook secrets, buyer emails, card tokens, or raw provider captures. Use synthetic loopback fixtures only.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe expected vs observed behavior and cite the upstream API docs or country guide.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal offline reproduction
+      description: Rust version, Cargo features, and loopback test or example command.
+    validations:
+      required: true

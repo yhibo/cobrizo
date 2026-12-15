@@ -1,0 +1,41 @@
+name: Dependency security
+
+"on":
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  dependencies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    env:
+      RUSTUP_TOOLCHAIN: stable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned security tools
+        run: |
+          rustup toolchain install stable --profile minimal
+          cargo install --locked --version 0.23.0 cargo-audit
+          cargo install --locked --version 0.22.3 cargo-deny
+          cargo install --locked --version 0.10.1 cargo-machete
+      - name: Check unused direct dependencies
+        run: cargo machete --skip-target-dir
+      - name: Audit locked dependency graph
+        run: |
+          cargo fetch --locked
+          cargo audit -D warnings
+          cargo deny --locked check -D warnings

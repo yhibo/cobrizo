@@ -81,7 +81,7 @@ Cobrizo todavía no está publicado en crates.io. Para usar una revisión fija d
 ```toml
 [dependencies.cobrizo]
 git = "https://github.com/yhibo/cobrizo"
-rev = "245aecdfe70f4653cad5e6015f7f4986885644cf"
+rev = "c462a6adddadb59078318b1034edfe8c01842cc8"
 ```
 
 Si ya usás Cobrizo, revisá [qué cambió en órdenes, suscripciones y cobros recurrentes](docs/migration.md#orders-and-recurring-payments) antes de actualizar.

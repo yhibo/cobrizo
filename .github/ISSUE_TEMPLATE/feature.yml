@@ -1,0 +1,17 @@
+name: Feature or API resource request
+description: Propose a new Mercado Pago endpoint, payment workflow, or ergonomic helper
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Use case and endpoint
+      description: Describe the Mercado Pago resource, HTTP routes, and target country/product.
+    validations:
+      required: true
+  - type: textarea
+    id: reference
+    attributes:
+      label: Official API documentation or SDK reference
+      description: Link to Mercado Pago API documentation or pinned upstream SDK contract.

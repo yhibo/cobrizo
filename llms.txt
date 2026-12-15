@@ -41,4 +41,6 @@
 - [External observations](https://github.com/yhibo/cobrizo/blob/main/docs/argentina-tests.md): what was tested with a test seller and what remains open.
 - [Verification](https://github.com/yhibo/cobrizo/blob/main/docs/verification.md): offline reproduction and version-specific results.
 - [Security](https://github.com/yhibo/cobrizo/blob/main/SECURITY.md): credentials and reporting.
+- [Release process](https://github.com/yhibo/cobrizo/blob/main/docs/releasing.md): SemVer, signed tags, SLSA provenance and crates.io readiness.
+- [Agent guidelines](https://github.com/yhibo/cobrizo/blob/main/AGENTS.md): repository map, verification commands and invariants.
 - [Distribution](https://github.com/yhibo/cobrizo/blob/main/docs/licenses.md): third-party notices and status of original work.

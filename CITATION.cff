@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use cobrizo in software or research, please cite it using this metadata."
+type: software
+title: "Cobrizo: Unofficial Async Mercado Pago SDK for Rust"
+abstract: "Unofficial async Rust server SDK for Mercado Pago covering Payments, Checkout Pro, Orders, dynamic and hybrid QR, Point virtual terminals, Refunds, Subscriptions, Customers, and HMAC webhook verification."
+authors:
+  - alias: "yhibo"
+    name: "Yhibo"
+version: "0.1.0"
+date-released: "2026-12-15"
+repository-code: "https://github.com/yhibo/cobrizo"
+keywords:
+  - rust
+  - mercadopago
+  - mercado-pago
+  - payments
+  - checkout-pro
+  - qr
+  - webhooks
+  - argentina
+  - tokio
+  - sdk
