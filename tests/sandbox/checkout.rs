@@ -28,8 +28,23 @@ enum OrderCheck<'a> {
     Generic,
     ProCreated,
     ProAccredited,
-    ApiCard(&'a str),
+    ApiCard(&'a str, CardOutcome),
     Ticket(&'a str),
+}
+
+#[derive(Clone, Copy)]
+enum CardOutcome {
+    Accredited,
+    IssuerDeclined,
+}
+
+impl CardOutcome {
+    fn status(self) -> &'static str {
+        match self {
+            Self::Accredited => "processed",
+            Self::IssuerDeclined => "failed",
+        }
+    }
 }
 
 impl<'a> Product<'a> {
@@ -78,12 +93,12 @@ fn pro_accredited(order: &OrderResponse, cents: u64) -> bool {
             .capture_mode
             .as_deref()
             .is_none_or(|mode| mode == "automatic_async")
-        && visa_accredited(order, cents, None)
+        && visa_result(order, cents, None, CardOutcome::Accredited)
 }
 
 // The automatic Orders fixture is a single card charge. It may omit line items.
 // Bind the exact transaction to the original intent, never to the browser token.
-fn api_card(order: &OrderResponse, cents: u64, payment: &str) -> bool {
+fn api_card(order: &OrderResponse, cents: u64, payment: &str, outcome: CardOutcome) -> bool {
     order.processing_mode.as_deref() == Some("automatic")
         && order
             .capture_mode
@@ -95,10 +110,15 @@ fn api_card(order: &OrderResponse, cents: u64, payment: &str) -> bool {
             .as_ref()
             .is_some_and(|tx| tx.refunds.as_ref().is_none_or(Vec::is_empty))
         && (order.items.is_none() || super::simple_cart(order, cents))
-        && visa_accredited(order, cents, Some(payment))
+        && visa_result(order, cents, Some(payment), outcome)
 }
 
-fn visa_accredited(order: &OrderResponse, cents: u64, expected: Option<&str>) -> bool {
+fn visa_result(
+    order: &OrderResponse,
+    cents: u64,
+    expected: Option<&str>,
+    outcome: CardOutcome,
+) -> bool {
     let Some([payment]) = order
         .transactions
         .as_ref()
@@ -111,28 +131,41 @@ fn visa_accredited(order: &OrderResponse, cents: u64, expected: Option<&str>) ->
     };
     let full = |amount: &Amount| amount.to_minor_units(2) == Some(cents);
     let zero = |amount: &Amount| amount.to_minor_units(2) == Some(0);
-    order.status_detail.as_deref() == Some("accredited")
-        && payment
-            .id
-            .as_ref()
-            .is_some_and(|id| expected.is_none_or(|v| v == id.as_str()))
-        && payment.status.as_deref() == Some("processed")
-        && payment.status_detail.as_deref() == Some("accredited")
+    payment
+        .id
+        .as_ref()
+        .is_some_and(|id| expected.is_none_or(|v| v == id.as_str()))
+        && payment.status.as_deref() == Some(outcome.status())
         && payment.attempt_number.is_none_or(|n| n == 1)
         && payment.attempts.as_ref().is_none_or(Vec::is_empty)
         && payment.discounts.as_ref().is_none_or(Vec::is_empty)
         && method.kind.as_deref() == Some("credit_card")
         && method.id.as_ref().map(Id::as_str) == Some("visa")
         && method.installments == Some(1)
-        && order.total_paid_amount.as_ref().is_some_and(full)
         && payment.amount.as_ref().is_some_and(full)
-        && payment.paid_amount.as_ref().is_some_and(full)
-        && payment.confirmed_amount.as_ref().is_none_or(full)
         && payment.installment_amount.as_ref().is_none_or(full)
         && method.installment_amount.as_ref().is_none_or(full)
         && payment.refunded_amount.as_ref().is_none_or(zero)
         && payment.tip_amount.as_ref().is_none_or(zero)
         && payment.taxes_amount.as_ref().is_none_or(zero)
+        && match outcome {
+            CardOutcome::Accredited => {
+                order.status_detail.as_deref() == Some("accredited")
+                    && payment.status_detail.as_deref() == Some("accredited")
+                    && order.total_paid_amount.as_ref().is_some_and(full)
+                    && payment.paid_amount.as_ref().is_some_and(full)
+                    && payment.confirmed_amount.as_ref().is_none_or(full)
+            }
+            // This specific fixture requires the issuer detail observed in Argentina.
+            // An HTTP 402 or a different failure reason cannot establish that outcome.
+            CardOutcome::IssuerDeclined => {
+                order.status_detail.as_deref() == Some("failed")
+                    && payment.status_detail.as_deref() == Some("rejected_by_issuer")
+                    && order.total_paid_amount.as_ref().is_some_and(zero)
+                    && payment.paid_amount.as_ref().is_none_or(zero)
+                    && payment.confirmed_amount.as_ref().is_none_or(zero)
+            }
+        }
 }
 
 // A voucher is an instruction to pay. Never open its link or log the barcode.
@@ -208,8 +241,8 @@ impl Sale {
                         OrderCheck::Ticket(_) => *status == "action_required",
                         OrderCheck::ProCreated => *status == "created",
                         OrderCheck::ProAccredited => *status == "processed",
-                        OrderCheck::ApiCard(payment) => {
-                            *status == "processed"
+                        OrderCheck::ApiCard(payment, outcome) => {
+                            *status == outcome.status()
                                 && payment.strip_prefix("PAY").is_some_and(|suffix| {
                                     (1..=61).contains(&suffix.len())
                                         && suffix.bytes().all(|c| c.is_ascii_alphanumeric())
@@ -267,7 +300,7 @@ impl Sale {
             &product,
             Product::PreferenceIdentity(_)
                 | Product::Order {
-                    check: OrderCheck::ApiCard(_),
+                    check: OrderCheck::ApiCard(..),
                     ..
                 }
         );
@@ -292,7 +325,9 @@ impl Sale {
                     OrderCheck::Generic => true,
                     OrderCheck::ProCreated => pro_created(&order, self.cents),
                     OrderCheck::ProAccredited => pro_accredited(&order, self.cents),
-                    OrderCheck::ApiCard(payment) => api_card(&order, self.cents, payment),
+                    OrderCheck::ApiCard(payment, outcome) => {
+                        api_card(&order, self.cents, payment, outcome)
+                    }
                     OrderCheck::Ticket(method) => unpaid_ticket(&order, self.cents, method),
                 };
                 matched
@@ -453,14 +488,19 @@ async fn isolated_checkout_readback() -> Check {
             app = required("COBRIZO_TEST_APPLICATION")?;
             Product::Preference(&app)
         }
-        "api_card_accredited" => {
+        "api_card_accredited" | "api_card_declined" => {
+            let outcome = if kind == "api_card_accredited" {
+                CardOutcome::Accredited
+            } else {
+                CardOutcome::IssuerDeclined
+            };
             app = required("COBRIZO_TEST_APPLICATION")?;
             payment = required("COBRIZO_TEST_PAYMENT")?;
             status = required("COBRIZO_TEST_STATUS")?;
             Product::Order {
                 app: &app,
                 status: &status,
-                check: OrderCheck::ApiCard(&payment),
+                check: OrderCheck::ApiCard(&payment, outcome),
             }
         }
         "payment" => {
@@ -1362,7 +1402,7 @@ fn api_card_product(payment: &str) -> Product<'_> {
     Product::Order {
         app: "81",
         status: "processed",
-        check: OrderCheck::ApiCard(payment),
+        check: OrderCheck::ApiCard(payment, CardOutcome::Accredited),
     }
 }
 
@@ -1444,6 +1484,96 @@ async fn api_card_approval_requires_the_original_automatic_order_and_visa_transa
             product(),
             &[AR_USER, &changed.to_string()],
             Err("unexpected checkout test receipt"),
+        )
+        .await;
+    }
+}
+
+#[tokio::test]
+async fn api_card_decline_requires_an_issuer_rejection_and_no_paid_amount() {
+    let product = |status| Product::Order {
+        app: "81",
+        status,
+        check: OrderCheck::ApiCard("PAYTST1", CardOutcome::IssuerDeclined),
+    };
+    let mut receipt = pro_visa();
+    receipt["processing_mode"] = "automatic".into();
+    receipt["capture_mode"] = "automatic".into();
+    receipt["status"] = "failed".into();
+    receipt["status_detail"] = "failed".into();
+    receipt["total_paid_amount"] = "0.00".into();
+    let payment = &mut receipt["transactions"]["payments"][0];
+    payment["status"] = "failed".into();
+    payment["status_detail"] = "rejected_by_issuer".into();
+    payment.as_object_mut().unwrap().remove("paid_amount");
+    assert!(fixture("ORDTST1").validate(&product("processed")).is_err());
+    let got = simulate(
+        fixture("ORDTST1"),
+        product("failed"),
+        &[AR_USER, &receipt.to_string()],
+        Ok(()),
+    )
+    .await;
+    assert_eq!(got.len(), 2);
+    assert_eq!(got[1].target, "/v1/orders/ORDTST1");
+    let mut explicit = receipt.clone();
+    explicit.as_object_mut().unwrap().remove("items");
+    for key in ["paid_amount", "confirmed_amount"] {
+        explicit["transactions"]["payments"][0][key] = "0".into();
+    }
+    simulate(
+        fixture("ORDTST1"),
+        product("failed"),
+        &[AR_USER, &explicit.to_string()],
+        Ok(()),
+    )
+    .await;
+    let failure = Err("unexpected checkout test receipt");
+    explicit
+        .as_object_mut()
+        .unwrap()
+        .remove("total_paid_amount");
+    simulate(
+        fixture("ORDTST1"),
+        product("failed"),
+        &[AR_USER, &explicit.to_string()],
+        failure,
+    )
+    .await;
+    simulate(
+        fixture("ORDTST1"),
+        api_card_product("PAYTST1"),
+        &[AR_USER, &receipt.to_string()],
+        failure,
+    )
+    .await;
+    let row = "/transactions/payments/0";
+    for (ptr, key, value) in [
+        ("", "status", "processed".into()),
+        ("", "status_detail", "pending".into()),
+        ("", "total_paid_amount", serde_json::Value::Null),
+        ("", "total_paid_amount", "0.01".into()),
+        ("", "live_mode", true.into()),
+        (row, "id", "PAYTST2".into()),
+        (row, "status", "processed".into()),
+        (row, "status_detail", "processing_error".into()),
+        (row, "paid_amount", "0.01".into()),
+        (row, "confirmed_amount", "0.01".into()),
+        (row, "refunded_amount", "1".into()),
+        (row, "live_mode", true.into()),
+        (
+            "/transactions",
+            "refunds",
+            serde_json::json!([{"status":"processing"}]),
+        ),
+    ] {
+        let mut changed = receipt.clone();
+        changed.pointer_mut(ptr).unwrap()[key] = value;
+        simulate(
+            fixture("ORDTST1"),
+            product("failed"),
+            &[AR_USER, &changed.to_string()],
+            failure,
         )
         .await;
     }

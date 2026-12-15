@@ -1,5 +1,6 @@
-//! Checkout API via online Orders. Three independent sales on loopback.
-//! Manual processing, manual capture and a refund to one split participant.
+//! Checkout API via online Orders. Five independent sales on loopback.
+//! Run `cargo run --frozen --example checkout_api` with dependencies cached.
+//! Automatic Visa approval and decline, manual processing, manual capture and a split refund.
 //! Tokens are inert placeholders for buyer-side tokenization. Persist the
 //! request and a unique key per intent before each write outside this fixture.
 //! Loopback provides isolation. Missing mode fields cannot establish test mode.
@@ -8,7 +9,7 @@ mod fixture;
 #[path = "support/server.rs"]
 pub mod server;
 
-use cobrizo::{Amount, Client, Id, order};
+use cobrizo::{Amount, Client, Error, Failure, Id, order};
 
 type Result<T = ()> = std::result::Result<T, Box<dyn std::error::Error>>;
 
@@ -16,19 +17,13 @@ fn cents(value: Option<&Amount>) -> Option<u64> {
     value?.to_minor_units(2)
 }
 
-// These local sales each have one card payment for ARS 1,200.00.
-fn payment<'a>(
-    receipt: &'a order::OrderResponse,
-    reference: &str,
-) -> Result<&'a order::PaymentResponse> {
-    let tx = receipt
-        .transactions
-        .as_ref()
-        .ok_or("missing transactions")?;
-    let Some([card]) = tx.payments.as_deref() else {
-        return Err("expected a single card payment".into());
-    };
-    let method = card.payment_method.as_ref().ok_or("missing card method")?;
+// The three refund examples each start with a sale of ARS 1,200.00.
+const REFUND_SALE_CENTS: u64 = 120_000;
+// The automatic Visa examples each request ARS 2,501.00 in one installment.
+const VISA_CENTS: u64 = 250_100;
+const DECLINE_REFERENCE: &str = "card-5";
+
+fn check_sale(receipt: &order::OrderResponse, reference: &str, expected_cents: u64) -> Result {
     if receipt.reports_live_mode()
         || receipt.kind.as_deref() != Some("online")
         || receipt.external_reference.as_deref() != Some(reference)
@@ -41,38 +36,68 @@ fn payment<'a>(
             != Some("43")
         || receipt.country_code.as_deref() != Some("ARG")
         || receipt.currency.as_ref().map(|c| c.as_str()) != Some("ARS")
-        || cents(receipt.total_amount.as_ref()) != Some(120_000)
-        || card.id.is_none()
+        || cents(receipt.total_amount.as_ref()) != Some(expected_cents)
+    {
+        return Err("reconcile the online sale before proceeding".into());
+    }
+    Ok(())
+}
+
+fn payment<'a>(
+    receipt: &'a order::OrderResponse,
+    reference: &str,
+    expected_cents: u64,
+) -> Result<&'a order::PaymentResponse> {
+    check_sale(receipt, reference, expected_cents)?;
+    let tx = receipt
+        .transactions
+        .as_ref()
+        .ok_or("missing transactions")?;
+    let Some([card]) = tx.payments.as_deref() else {
+        return Err("expected a single card payment".into());
+    };
+    let method = card.payment_method.as_ref().ok_or("missing card method")?;
+    if card.id.is_none()
         || method.kind.as_deref() != Some("credit_card")
-        || cents(card.amount.as_ref()) != Some(120_000)
+        || cents(card.amount.as_ref()) != Some(expected_cents)
         || tx.cash_outs.as_ref().is_some_and(|items| !items.is_empty())
         || tx
             .chargebacks
             .as_ref()
             .is_some_and(|items| !items.is_empty())
     {
-        return Err("reconcile the online sale before proceeding".into());
+        return Err("reconcile the card payment before proceeding".into());
     }
     Ok(card)
 }
 
-fn accredited<'a>(receipt: &'a order::OrderResponse, reference: &str, id: &Id) -> Result<&'a Id> {
-    let card = payment(receipt, reference)?;
-    if &receipt.id != id
-        || receipt.status.as_deref() != Some("processed")
+fn accredited_card<'a>(
+    receipt: &'a order::OrderResponse,
+    reference: &str,
+    expected_cents: u64,
+) -> Result<&'a order::PaymentResponse> {
+    let card = payment(receipt, reference, expected_cents)?;
+    if receipt.status.as_deref() != Some("processed")
         || receipt.status_detail.as_deref() != Some("accredited")
         || card.status != receipt.status
         || card.status_detail != receipt.status_detail
-        || cents(receipt.total_paid_amount.as_ref()) != Some(120_000)
-        || cents(card.paid_amount.as_ref()) != Some(120_000)
-        || cents(card.refunded_amount.as_ref()) != Some(0)
+        || cents(receipt.total_paid_amount.as_ref()) != Some(expected_cents)
+        || cents(card.paid_amount.as_ref()) != Some(expected_cents)
         || receipt
             .transactions
             .as_ref()
             .and_then(|tx| tx.refunds.as_ref())
             .is_some_and(|v| !v.is_empty())
     {
-        return Err("expected one accredited payment without reversals".into());
+        return Err("expected one accredited payment without reported refunds".into());
+    }
+    Ok(card)
+}
+
+fn accredited<'a>(receipt: &'a order::OrderResponse, reference: &str, id: &Id) -> Result<&'a Id> {
+    let card = accredited_card(receipt, reference, REFUND_SALE_CENTS)?;
+    if &receipt.id != id || cents(card.refunded_amount.as_ref()) != Some(0) {
+        return Err("expected the original order and a zero refund balance".into());
     }
     card.id
         .as_ref()
@@ -90,12 +115,12 @@ async fn confirm_refund(
         .external_reference
         .as_deref()
         .ok_or("missing local sale")?;
-    let transaction = payment(original, reference)?
+    let transaction = payment(original, reference, REFUND_SALE_CENTS)?
         .id
         .as_ref()
         .ok_or("missing transaction")?;
     let refund = |order: &order::OrderResponse| -> Result<Id> {
-        let card = payment(order, reference)?;
+        let card = payment(order, reference, REFUND_SALE_CENTS)?;
         let Some([refund]) = order
             .transactions
             .as_ref()
@@ -103,7 +128,7 @@ async fn confirm_refund(
         else {
             return Err("expected one refund".into());
         };
-        let (status, detail) = if amount == 120_000 {
+        let (status, detail) = if amount == REFUND_SALE_CENTS {
             ("refunded", "refunded")
         } else {
             ("processed", "partially_refunded")
@@ -131,25 +156,24 @@ async fn confirm_refund(
     Ok(())
 }
 
-async fn manual_processing(client: &Client) -> Result {
-    let orders = client.order();
-    let draft = order::Create {
+fn visa_order(reference: &str, amount: &str, token: &str) -> Result<order::Create> {
+    let amount: Amount = amount.parse()?;
+    Ok(order::Create {
         kind: Some("online".into()),
-        processing_mode: Some("manual".into()),
-        external_reference: Some("card-1".into()),
-        total_amount: Some("1200.00".parse()?),
+        external_reference: Some(reference.into()),
+        total_amount: Some(amount.clone()),
         payer: Some(order::PayerRequest {
             email: Some("buyer@example.invalid".into()),
             ..Default::default()
         }),
         transactions: Some(order::TransactionsRequest {
             payments: Some(vec![order::PaymentRequest {
-                amount: Some("1200.00".parse()?),
+                amount: Some(amount),
                 payment_method: Some(order::CreatePaymentMethodRequest {
                     id: Some("visa".parse()?),
                     kind: Some("credit_card".into()),
                     installments: Some(1),
-                    token: Some("fixture-first".into()),
+                    token: Some(token.into()),
                     ..Default::default()
                 }),
                 ..Default::default()
@@ -157,9 +181,216 @@ async fn manual_processing(client: &Client) -> Result {
             ..Default::default()
         }),
         ..Default::default()
+    })
+}
+
+// Reject conflicts on the search summary as well as the direct reads.
+// Neither automatic sale has line items or adjustments.
+fn automatic_terms(receipt: &order::OrderResponse) -> Result {
+    if receipt.processing_mode.as_deref() != Some("automatic")
+        || receipt.capture_mode.as_deref() != Some("automatic")
+        || receipt.items.as_ref().is_some_and(|v| !v.is_empty())
+        || receipt.splits.as_ref().is_some_and(|v| !v.is_empty())
+        || receipt.taxes.as_ref().is_some_and(|v| !v.is_empty())
+        || receipt
+            .discounts
+            .as_ref()
+            .and_then(|d| d.payment_methods.as_ref())
+            .is_some_and(|v| !v.is_empty())
+        || [
+            receipt.marketplace_fee.as_ref(),
+            receipt.shipment.as_ref().and_then(|s| s.cost.as_ref()),
+        ]
+        .into_iter()
+        .flatten()
+        .any(|a| a.to_minor_units(2) != Some(0))
+    {
+        return Err("unexpected automatic order terms".into());
+    }
+    Ok(())
+}
+
+// Missing optional amounts cannot establish a zero refund balance or authorize fulfillment.
+fn visa_id<'a>(receipt: &order::OrderResponse, card: &'a order::PaymentResponse) -> Result<&'a Id> {
+    automatic_terms(receipt)?;
+    let method = card.payment_method.as_ref().ok_or("missing Visa method")?;
+    if method.id.as_ref().map(Id::as_str) != Some("visa")
+        || method.installments != Some(1)
+        || card.attempt_number.is_some_and(|n| n != 1)
+        || card.attempts.as_ref().is_some_and(|v| !v.is_empty())
+        || card.discounts.as_ref().is_some_and(|v| !v.is_empty())
+        || [
+            card.installment_amount.as_ref(),
+            method.installment_amount.as_ref(),
+        ]
+        .into_iter()
+        .flatten()
+        .any(|a| a.to_minor_units(2) != Some(VISA_CENTS))
+        || [
+            card.refunded_amount.as_ref(),
+            card.tip_amount.as_ref(),
+            card.taxes_amount.as_ref(),
+        ]
+        .into_iter()
+        .flatten()
+        .any(|a| a.to_minor_units(2) != Some(0))
+    {
+        return Err("unexpected automatic Visa payment".into());
+    }
+    card.id
+        .as_ref()
+        .filter(|id| fixture_id(id, "PAY"))
+        .ok_or_else(|| "unexpected Visa payment ID".into())
+}
+
+fn fixture_id(id: &Id, prefix: &str) -> bool {
+    id.as_str().strip_prefix(prefix).is_some_and(|suffix| {
+        !suffix.is_empty()
+            && id.as_str().len() <= 64
+            && suffix.bytes().all(|b| b.is_ascii_alphanumeric())
+    })
+}
+
+fn automatic_visa(receipt: &order::OrderResponse) -> Result<&Id> {
+    let card = accredited_card(receipt, "card-4", VISA_CENTS)?;
+    if card
+        .confirmed_amount
+        .as_ref()
+        .is_some_and(|a| a.to_minor_units(2) != Some(VISA_CENTS))
+    {
+        return Err("unexpected confirmed amount".into());
+    }
+    visa_id(receipt, card)
+}
+
+fn automatic_draft(reference: &str, token: &str) -> Result<order::Create> {
+    Ok(order::Create {
+        processing_mode: Some("automatic".into()),
+        capture_mode: Some("automatic".into()),
+        ..visa_order(reference, "2501.00", token)?
+    })
+}
+
+async fn automatic_processing(client: &Client) -> Result {
+    let orders = client.order();
+    let draft = automatic_draft("card-4", "fixture-automatic")?;
+    let created = orders.create(&draft, &"open-4".parse()?).await?;
+    // Save the returned IDs with the original intent before checking the status.
+    // If a real order is still pending, reconcile it by ID without another POST.
+    let original_payment = automatic_visa(&created)?;
+    let current = orders.get(&created.id).await?;
+    if current.id != created.id || automatic_visa(&current)? != original_payment {
+        return Err("automatic order or payment changed on readback".into());
+    }
+    Ok(())
+}
+
+// This fixture models one OTHE test. Neither that label nor HTTP 402 alone
+// establishes the issuer detail or even whether an order was created.
+fn failed_order(receipt: &order::OrderResponse) -> bool {
+    receipt.status.as_deref() == Some("failed")
+        && receipt.status_detail.as_deref() == Some("failed")
+        && cents(receipt.total_paid_amount.as_ref()) == Some(0)
+}
+
+fn decline_candidate(page: &order::OrderSearchResponse) -> Result<Option<&Id>> {
+    let paging = page.paging.as_ref().ok_or("missing search metadata")?;
+    if paging.offset.as_deref() != Some("0") || paging.limit.as_deref() != Some("2") {
+        return Err("unexpected search window".into());
+    }
+    match (
+        page.data.as_deref(),
+        paging.total.as_deref(),
+        paging.total_pages.as_deref(),
+    ) {
+        (Some([]), Some("0"), Some("0")) => Ok(None),
+        (Some([hit]), Some("1"), Some("1")) => {
+            // This synthetic summary omits transactions. The first verified
+            // direct read supplies the payment ID.
+            check_sale(hit, DECLINE_REFERENCE, VISA_CENTS)?;
+            automatic_terms(hit)?;
+            if !fixture_id(&hit.id, "ORDTST") || !failed_order(hit) || hit.transactions.is_some() {
+                return Err("unexpected decline candidate".into());
+            }
+            Ok(Some(&hit.id))
+        }
+        _ => Err("ambiguous or incomplete order search".into()),
+    }
+}
+
+fn declined_visa<'a>(receipt: &'a order::OrderResponse, id: &Id) -> Result<&'a Id> {
+    let card = payment(receipt, DECLINE_REFERENCE, VISA_CENTS)?;
+    if &receipt.id != id
+        || !failed_order(receipt)
+        || card.status.as_deref() != Some("failed")
+        || card.status_detail.as_deref() != Some("rejected_by_issuer")
+        || [card.paid_amount.as_ref(), card.confirmed_amount.as_ref()]
+            .into_iter()
+            .flatten()
+            .any(|a| a.to_minor_units(2) != Some(0))
+        || receipt
+            .transactions
+            .as_ref()
+            .and_then(|tx| tx.refunds.as_ref())
+            .is_some_and(|v| !v.is_empty())
+    {
+        return Err("inconsistent Visa decline".into());
+    }
+    visa_id(receipt, card)
+}
+
+async fn automatic_decline(client: &Client) -> Result {
+    let orders = client.order();
+    let draft = automatic_draft(DECLINE_REFERENCE, "fixture-decline")?;
+    match orders.create(&draft, &"open-5".parse()?).await {
+        Err(
+            error @ Error::Request {
+                kind: Failure::Payment,
+                status: Some(402),
+                ..
+            },
+        ) if error.is_indeterminate() => {}
+        Err(error) => return Err(error.into()),
+        Ok(_) => return Err("expected an indeterminate HTTP 402".into()),
+    }
+
+    // No order ID is available from the error. Advance only the simulated
+    // clock after an empty page. Never replay the POST.
+    for end in ["2026-01-15T12:01:00Z", "2026-01-15T12:02:00Z"] {
+        let page = orders
+            .search(&order::Search {
+                begin_date: Some("2026-01-15T12:00:00Z".into()),
+                end_date: Some(end.into()),
+                external_reference: Some(DECLINE_REFERENCE.into()),
+                kind: Some("online".into()),
+                page: Some(1),
+                page_size: Some(2),
+                ..Default::default()
+            })
+            .await?;
+        let Some(id) = decline_candidate(&page)? else {
+            continue;
+        };
+        let first = orders.get(id).await?;
+        let original_payment = declined_visa(&first, id)?;
+        // Save this verified pair with the intent. From now on read by ID only.
+        let current = orders.get(id).await?;
+        if declined_visa(&current, id)? != original_payment {
+            return Err("declined payment changed on readback".into());
+        }
+        return Ok(());
+    }
+    Err("creation unresolved after both searches".into())
+}
+
+async fn manual_processing(client: &Client) -> Result {
+    let orders = client.order();
+    let draft = order::Create {
+        processing_mode: Some("manual".into()),
+        ..visa_order("card-1", "1200.00", "fixture-first")?
     };
     let opened = orders.create(&draft, &"open-1".parse()?).await?;
-    let initial = payment(&opened, "card-1")?;
+    let initial = payment(&opened, "card-1", REFUND_SALE_CENTS)?;
     if opened.processing_mode != draft.processing_mode
         || opened.status.as_deref() != Some("created")
         || initial.status != opened.status
@@ -190,7 +421,7 @@ async fn manual_processing(client: &Client) -> Result {
     if changed.id.as_ref() != Some(old_id)
         || changed.live_mode == Some(true)
         || changed.status.as_deref() != Some("created")
-        || cents(changed.amount.as_ref()) != Some(120_000)
+        || cents(changed.amount.as_ref()) != Some(REFUND_SALE_CENTS)
         || changed.payment_method.as_ref().and_then(|m| m.installments) != Some(2)
     {
         return Err("unexpected transaction edit".into());
@@ -226,7 +457,7 @@ async fn manual_processing(client: &Client) -> Result {
     if new_id == old_id
         || new_card.live_mode == Some(true)
         || new_card.status.as_deref() != Some("created")
-        || cents(new_card.amount.as_ref()) != Some(120_000)
+        || cents(new_card.amount.as_ref()) != Some(REFUND_SALE_CENTS)
         || method.id.as_ref().map(Id::as_str) != Some("master")
         || method.kind.as_deref() != Some("credit_card")
         || method.installments != Some(1)
@@ -244,7 +475,7 @@ async fn manual_processing(client: &Client) -> Result {
 
     // Separate decision by the simulated shop to return the entire purchase.
     let receipt = orders.refund_total(&paid.id, &"full-1".parse()?).await?;
-    confirm_refund(client, &paid, &receipt, 120_000).await
+    confirm_refund(client, &paid, &receipt, REFUND_SALE_CENTS).await
 }
 
 async fn manual_capture(client: &Client) -> Result {
@@ -252,7 +483,7 @@ async fn manual_capture(client: &Client) -> Result {
     // Another order was processed automatically with capture_mode set to manual.
     let id = "ORD2".parse()?;
     let hold = orders.get(&id).await?;
-    let card = payment(&hold, "card-2")?;
+    let card = payment(&hold, "card-2", REFUND_SALE_CENTS)?;
     if hold.id != id
         || hold.processing_mode.as_deref() != Some("automatic")
         || hold.capture_mode.as_deref() != Some("manual")
@@ -341,10 +572,132 @@ async fn one_participant(client: &Client) -> Result {
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result {
     let (client, server) = server::simulate(fixture::steps()?).await?;
+    automatic_processing(&client).await?;
+    automatic_decline(&client).await?;
     manual_processing(&client).await?;
     manual_capture(&client).await?;
     one_participant(&client).await?;
     server.await??;
-    println!("Verified local card processing, capture recovery and three refund scopes.");
+    println!(
+        "Verified local card processing, decline recovery, capture recovery and three refund scopes."
+    );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn five_sales_follow_the_script() -> Result {
+        main()
+    }
+
+    async fn rejected(run: impl AsyncFn(&Client) -> Result, steps: Vec<server::Step>) -> Result {
+        let (client, server) = server::simulate(steps).await?;
+        let result = run(&client).await;
+        server.await??;
+        // An extra GET after a rejected POST would hit a closed listener.
+        // Transport and decoding failures cannot count as validation.
+        match result {
+            Err(error) if error.is::<cobrizo::Error>() => Err(error),
+            Err(_) => Ok(()),
+            Ok(()) => Err("accepted a conflicting Visa receipt".into()),
+        }
+    }
+
+    #[tokio::test]
+    async fn automatic_readback_requires_the_original_order_and_payment() -> Result {
+        for (path, value) in [
+            ("/id", "ORDTST5"),
+            ("/transactions/payments/0/id", "PAYTST5"),
+            ("/transactions/payments/0/paid_amount", "2500.99"),
+            ("/total_paid_amount", "2501.01"),
+        ] {
+            let mut current = fixture::automatic();
+            *current.pointer_mut(path).ok_or("missing fixture field")? = json!(value);
+            rejected(
+                automatic_processing,
+                vec![
+                    fixture::automatic_post(fixture::automatic())?,
+                    server::Step::get("/v1/orders/ORDTST4", current),
+                ],
+            )
+            .await?;
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn live_signals_or_reversals_stop_the_sale_at_either_step() -> Result {
+        for (path, field, value) in [
+            ("", "live_mode", json!(true)),
+            ("/transactions/payments/0", "live_mode", json!(true)),
+            ("/transactions/payments/0", "refunded_amount", json!("0.01")),
+            ("/transactions", "refunds", json!([{"status":"processing"}])),
+        ] {
+            let mut changed = fixture::automatic();
+            changed.pointer_mut(path).ok_or("missing fixture field")?[field] = value;
+            rejected(
+                automatic_processing,
+                vec![fixture::automatic_post(changed.clone())?],
+            )
+            .await?;
+            rejected(
+                automatic_processing,
+                vec![
+                    fixture::automatic_post(fixture::automatic())?,
+                    server::Step::get("/v1/orders/ORDTST4", changed),
+                ],
+            )
+            .await?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn ambiguous_or_conflicting_search_cannot_select_an_order() -> Result {
+        let hit = &fixture::found()["data"][0];
+        for (path, field, value) in [
+            ("", "data", json!([hit, hit])),
+            ("", "data", json!(null)),
+            ("/paging", "total", json!("2")),
+            ("/paging", "limit", json!("1")),
+            ("/data/0", "live_mode", json!(true)),
+            ("/data/0", "capture_mode", json!("manual")),
+            ("/data/0", "marketplace_fee", json!("0.01")),
+            ("/data/0", "external_reference", json!("other")),
+        ] {
+            let mut page = fixture::found();
+            page.pointer_mut(path).ok_or("missing search field")?[field] = value;
+            assert!(
+                decline_candidate(&serde_json::from_value(page)?).is_err(),
+                "{path}/{field}"
+            );
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn decline_must_match_the_verified_pair_and_outcome() -> Result {
+        let pay = "/transactions/payments/0";
+        for (path, field, value) in [
+            ("", "id", json!("ORDTST6")),
+            (pay, "id", json!("PAYTST6")),
+            ("", "status_detail", json!("pending")),
+            (pay, "status_detail", json!("high_risk")),
+            ("", "total_amount", json!("2501.01")),
+            ("", "total_paid_amount", json!(null)),
+            (pay, "paid_amount", json!("0.01")),
+            (pay, "confirmed_amount", json!("0.01")),
+            (pay, "live_mode", json!(true)),
+            ("/transactions", "refunds", json!([{"status":"processing"}])),
+        ] {
+            let mut changed = fixture::declined();
+            changed.pointer_mut(path).ok_or("missing receipt field")?[field] = value;
+            rejected(automatic_decline, fixture::decline_steps(changed)?).await?;
+        }
+        Ok(())
+    }
 }

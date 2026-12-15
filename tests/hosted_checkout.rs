@@ -5,7 +5,9 @@ mod common;
 mod sequence;
 
 use cobrizo::{
-    Amount, Id, NumberAmount, order, payment, preference,
+    Amount, Id, NumberAmount,
+    merchant_order::MerchantOrderResponse,
+    order, payment, preference,
     webhook::{Delivery, Notification},
 };
 use serde_json::{Value, json};
@@ -52,6 +54,90 @@ fn approved(payment: &payment::PaymentResponse, id: &Id) -> bool {
         && payment.transaction_amount_refunded.as_ref().and_then(cents) == Some(0)
 }
 
+// This fixture requires exactly one full payment. A zero at one level
+// cannot resolve a missing or conflicting refund balance at another.
+fn matches_merchant_order(
+    order: &MerchantOrderResponse,
+    order_id: &Id,
+    preference_id: &Id,
+    payment_id: &Id,
+) -> bool {
+    let Some([part]) = order.payments.as_deref() else {
+        return false;
+    };
+    let cents = |n: &NumberAmount| n.to_minor_units(2);
+    order.id == *order_id
+        && order.is_test == Some(true)
+        && order.live_mode != Some(true)
+        && order.application_id.as_deref() == Some(APP)
+        && order.preference_id.as_deref() == Some(preference_id.as_str())
+        && order.collector.as_ref().and_then(|c| c.id) == Some(SELLER)
+        && order.site_id.as_deref() == Some("MLA")
+        && order.external_reference.as_deref() == Some(REFERENCE)
+        && order.status.as_deref() == Some("closed")
+        && order.cancelled == Some(false)
+        && order.refunded_amount.as_ref().and_then(cents) == Some(0)
+        && order.total_amount.as_ref().and_then(cents) == Some(CENTS)
+        && order.paid_amount.as_ref().and_then(cents) == Some(CENTS)
+        && part.live_mode != Some(true)
+        && part.is_test != Some(false)
+        && part
+            .id
+            .is_some_and(|id| id.to_string() == payment_id.as_str())
+        && part.status.as_deref() == Some("approved")
+        && part.currency_id.as_ref().map(|c| c.as_str()) == Some("ARS")
+        && part.transaction_amount.as_ref().and_then(cents) == Some(CENTS)
+        && part.amount_refunded.as_ref().and_then(cents) == Some(0)
+}
+
+fn merchant_receipt() -> Value {
+    json!({"id":501,"is_test":true,"preference_id":"pref-101","application_id":APP,
+        "site_id":"MLA","status":"closed","canceled":false,"external_reference":REFERENCE,
+        "collector":{"id":SELLER},"total_amount":2501,"paid_amount":2501,"refunded_amount":0,
+        "payments":[{"id":701,"transaction_amount":2501,"currency_id":"ARS",
+            "status":"approved","amount_refunded":0}]})
+}
+
+#[test]
+fn a_test_payment_cannot_override_a_conflicting_merchant_order() {
+    let payment = serde_json::from_value(receipt()).unwrap();
+    let id = "701".parse().unwrap();
+    let order_id = "501".parse().unwrap();
+    let preference = "pref-101".parse().unwrap();
+    let allow = |value| {
+        approved(&payment, &id)
+            && matches_merchant_order(
+                &serde_json::from_value(value).unwrap(),
+                &order_id,
+                &preference,
+                &id,
+            )
+    };
+    assert!(allow(merchant_receipt()));
+    for (key, flag) in [("live_mode", true), ("is_test", false)] {
+        for pointer in ["", "/payments/0"] {
+            let mut mismatch = merchant_receipt();
+            mismatch.pointer_mut(pointer).unwrap()[key] = flag.into();
+            assert!(!allow(mismatch));
+        }
+    }
+    for (pointer, key) in [("", "refunded_amount"), ("/payments/0", "amount_refunded")] {
+        let mut mismatch = merchant_receipt();
+        mismatch.pointer_mut(pointer).unwrap()[key] = json!(1);
+        assert!(!allow(mismatch.clone()));
+        mismatch
+            .pointer_mut(pointer)
+            .unwrap()
+            .as_object_mut()
+            .unwrap()
+            .remove(key);
+        assert!(!allow(mismatch));
+    }
+    let mut missing = merchant_receipt();
+    missing.as_object_mut().unwrap().remove("is_test");
+    assert!(!allow(missing));
+}
+
 fn receipt() -> Value {
     json!({"id":701,"status":"approved","captured":true,"live_mode":false,
         "collector_id":SELLER,"external_reference":REFERENCE,"currency_id":"ARS",
@@ -71,10 +157,7 @@ async fn preference_payment_and_merchant_order_gate_one_fulfillment() {
     let (client, listener) = common::listener();
     let mut pending = receipt();
     pending["status"] = json!("pending");
-    let merchant = json!({"id":501,"preference_id":"pref-101","application_id":APP,
-        "site_id":"MLA","status":"closed","canceled":false,"external_reference":REFERENCE,
-        "collector":{"id":SELLER},"total_amount":2501,"paid_amount":2501,"refunded_amount":0,
-        "payments":[{"id":701,"transaction_amount":2501,"currency_id":"ARS","status":"approved"}]});
+    let merchant = merchant_receipt();
     let created = json!({"id":"pref-101","collector_id":SELLER,"client_id":APP,
         "external_reference":REFERENCE,"site_id":"MLA",
         "init_point":"https://checkout.example.invalid/start?pref_id=pref-101",
@@ -153,26 +236,7 @@ async fn preference_payment_and_merchant_order_gate_one_fulfillment() {
         }
         let order_id = payment.order.as_ref().unwrap().id.as_ref().unwrap();
         let mo = client.merchant_order().get(order_id).await.unwrap();
-        assert_eq!(mo.id, *order_id);
-        assert_eq!(mo.application_id.as_deref(), Some(APP));
-        assert_eq!(mo.preference_id.as_deref(), Some(pref.id.as_str()));
-        assert_eq!(mo.collector.unwrap().id, Some(SELLER));
-        assert_eq!(mo.external_reference.as_deref(), Some(REFERENCE));
-        assert_eq!(mo.status.as_deref(), Some("closed"));
-        assert_eq!(mo.cancelled, Some(false));
-        assert_eq!(mo.refunded_amount.unwrap().to_minor_units(2), Some(0));
-        assert_eq!(mo.total_amount.unwrap().to_minor_units(2), Some(CENTS));
-        assert_eq!(mo.paid_amount.unwrap().to_minor_units(2), Some(CENTS));
-        let [part] = mo.payments.as_deref().unwrap() else {
-            panic!("expected one payment")
-        };
-        assert_eq!(part.id, Some(id.as_str().parse().unwrap()));
-        assert_eq!(part.status.as_deref(), Some("approved"));
-        assert_eq!(part.currency_id.as_ref().unwrap().as_str(), "ARS");
-        assert_eq!(
-            part.transaction_amount.as_ref().unwrap().to_minor_units(2),
-            Some(CENTS)
-        );
+        assert!(matches_merchant_order(&mo, order_id, &pref.id, &id));
         assert_eq!(fulfilled.insert(REFERENCE), attempt == 1);
     }
     assert_eq!(fulfilled.len(), 1);

@@ -95,6 +95,18 @@ async fn recover_preference(client: &Client) -> Result<Id> {
     Ok(id)
 }
 
+// This test fixture requires a positive order flag and rejects conflicts on
+// any reported payment. The standalone payment still needs its own GET.
+fn test_order(order: &merchant_order::MerchantOrderResponse) -> bool {
+    order.is_test == Some(true)
+        && order.live_mode != Some(true)
+        && order.payments.as_ref().is_none_or(|payments| {
+            payments
+                .iter()
+                .all(|p| p.live_mode != Some(true) && p.is_test != Some(false))
+        })
+}
+
 async fn reconcile_hosted_sale(client: &Client, preference_id: &Id) -> Result {
     let orders = client.merchant_order();
     let page = orders
@@ -108,7 +120,7 @@ async fn reconcile_hosted_sale(client: &Client, preference_id: &Id) -> Result {
         return Err("missing or ambiguous Merchant Order".into());
     };
     if page.total != Some(1)
-        || candidate.is_test != Some(true)
+        || !test_order(candidate)
         || candidate.preference_id.as_deref() != Some(preference_id.as_str())
     {
         return Err("unexpected Merchant Order search result".into());
@@ -118,7 +130,7 @@ async fn reconcile_hosted_sale(client: &Client, preference_id: &Id) -> Result {
         return Err("this example requires one payment".into());
     };
     if order.id != candidate.id
-        || order.is_test != Some(true)
+        || !test_order(&order)
         || order.preference_id != candidate.preference_id
         || order.application_id.as_deref() != Some("43")
         || order.collector.as_ref().and_then(|c| c.id) != Some(42)
@@ -172,7 +184,7 @@ async fn separate_merchant_order(client: &Client) -> Result {
     };
     let opened = orders.create(&draft, &"local-direct-2".parse()?).await?;
     let matches_draft = |order: &merchant_order::MerchantOrderResponse| {
-        order.is_test == Some(true)
+        test_order(order)
             && order.external_reference == draft.external_reference
             && order.collector.as_ref().and_then(|c| c.id) == Some(42)
             && order.site_id == draft.site_id
@@ -210,4 +222,20 @@ async fn main() -> Result {
         "Recovered a local preference, reconciled one payment and updated a separate unpaid Merchant Order."
     );
     Ok(())
+}
+
+#[test]
+fn a_test_merchant_order_must_not_mask_a_conflicting_payment() {
+    let check = |json| test_order(&serde_json::from_value(json).unwrap());
+    let order = serde_json::json!({"id": 1, "is_test":true, "payments":[{"id":2},{"id":3}]});
+    assert!(check(order.clone()));
+    for (field, value) in [("is_test", false), ("live_mode", true)] {
+        let mut conflict = order.clone();
+        conflict[field] = value.into();
+        assert!(!check(conflict));
+        let mut conflict = order.clone();
+        conflict["payments"][1][field] = value.into();
+        assert!(!check(conflict));
+    }
+    assert!(!check(serde_json::json!({"id":1,"live_mode":false})));
 }

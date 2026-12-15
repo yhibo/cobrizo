@@ -703,3 +703,32 @@ async fn preference_search_preserves_filters_across_pages_and_never_confuses_a_r
         query.offset = page.next_offset;
     }
 }
+
+#[test]
+fn merchant_order_environment_flags_are_independent_and_typed() {
+    use merchant_order::{MerchantOrderResponse, MerchantOrderSearchResultsPage};
+    let data = json!({"id":"7","live_mode":false,"is_test":true,"payments":[
+        {"id":1,"live_mode":true,"is_test":false},{"id":2}
+    ]});
+    let row: MerchantOrderResponse = serde_json::from_value(data.clone()).unwrap();
+    assert_eq!(row.live_mode, Some(false));
+    assert_eq!(row.is_test, Some(true));
+    let payments = row.payments.as_ref().unwrap();
+    assert_eq!(
+        (payments[0].live_mode, payments[0].is_test),
+        (Some(true), Some(false))
+    );
+    assert_eq!((payments[1].live_mode, payments[1].is_test), (None, None));
+    assert_eq!(serde_json::to_value(row).unwrap(), data);
+    for raw in [
+        r#"{"id":7,"live_mode":null}"#,
+        r#"{"id":7,"live_mode":true,"live_mode":false}"#,
+        r#"{"id":7,"payments":[{"is_test":"true"}]}"#,
+        r#"{"id":7,"payments":[{"live_mode":1}]}"#,
+        r#"{"id":7,"payments":[{"live_mode":false,"live_mode":true}]}"#,
+        r#"{"id":7,"payments":[{"is_test":false,"is_test":true}]}"#,
+    ] {
+        rejects::<MerchantOrderResponse>(raw);
+        rejects::<MerchantOrderSearchResultsPage>(&format!(r#"{{"elements":[{raw}]}}"#));
+    }
+}

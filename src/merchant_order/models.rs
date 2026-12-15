@@ -44,6 +44,9 @@ crate::model! {
         order_status: String,
         last_updated: String,
         is_test: bool,
+        /// Optional signal on the order itself, independent of each payment.
+        #[serde(default, deserialize_with = "crate::models::present")]
+        live_mode: bool,
     }
 }
 
@@ -158,6 +161,12 @@ crate::model! {
 
 crate::model! {
     object MerchantOrderPayment {
+        /// Optional signal from this payment. Omission is inconclusive.
+        #[serde(default, deserialize_with = "crate::models::present")]
+        live_mode: bool,
+        /// An explicit false conflicts with a test order.
+        #[serde(default, deserialize_with = "crate::models::present")]
+        is_test: bool,
         status_detail: String,
         id: u64,
         transaction_amount: crate::NumberAmount,

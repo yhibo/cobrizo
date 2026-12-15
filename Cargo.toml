@@ -46,6 +46,10 @@ name = "chargebacks"
 test = true
 
 [[example]]
+name = "checkout_api"
+test = true
+
+[[example]]
 name = "checkout_mode"
 test = true
 
@@ -63,6 +67,10 @@ test = true
 
 [[example]]
 name = "marketplace"
+test = true
+
+[[example]]
+name = "merchant_orders"
 test = true
 
 [[example]]
