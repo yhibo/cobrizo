@@ -15,11 +15,15 @@ fn draft() -> CreateOrder {
 }
 
 fn snapshot(status: &str, payment_detail: &str) -> String {
+    snapshot_for_mode("dynamic", status, payment_detail)
+}
+
+fn snapshot_for_mode(mode: &str, status: &str, payment_detail: &str) -> String {
     json!({
         "id": "ORD1", "type": "qr", "external_reference": "sample_01",
         "country_code": "ARG", "currency": "ARS", "total_amount": "24.70",
         "status": status, "status_detail": status,
-        "config": {"qr": {"external_pos_id": "POS01", "mode": "dynamic"}},
+        "config": {"qr": {"external_pos_id": "POS01", "mode": mode}},
         "transactions": {"payments": [{
             "id": "PAY1", "amount": "24.70", "status": status, "status_detail": payment_detail
         }]}
@@ -29,6 +33,11 @@ fn snapshot(status: &str, payment_detail: &str) -> String {
 
 #[track_caller]
 fn check_order(order: &Order, status: &str, payment_detail: &str) {
+    check_order_for_mode(order, "dynamic", status, payment_detail);
+}
+
+#[track_caller]
+fn check_order_for_mode(order: &Order, mode: &str, status: &str, payment_detail: &str) {
     assert_eq!(order.id.as_str(), "ORD1");
     assert_eq!(order.kind.as_deref(), Some("qr"));
     assert_eq!(order.external_reference.as_deref(), Some("sample_01"));
@@ -39,7 +48,7 @@ fn check_order(order: &Order, status: &str, payment_detail: &str) {
     assert_eq!(order.status_detail.as_deref(), Some(status));
     let qr = &order.config.as_ref().unwrap().qr;
     assert_eq!(qr.external_pos_id, "POS01");
-    assert_eq!(qr.mode.as_deref(), Some("dynamic"));
+    assert_eq!(qr.mode.as_deref(), Some(mode));
     let [payment] = order.transactions.payments.as_slice() else {
         panic!("expected a single payment for {status} order");
     };
@@ -140,6 +149,52 @@ async fn qr_create_replay_and_cancel_preserve_order_and_payment() {
     }
     check_request(cancel, "POST", "/v1/orders/ORD1/cancel", Some("cancel-01"));
     assert!(cancel.body.is_empty());
+}
+
+#[tokio::test]
+async fn two_open_static_reads_cannot_establish_a_decline_before_api_cancellation() {
+    let (client, listener) = common::listener();
+    let created = snapshot_for_mode("static", "created", "ready_to_process");
+    let canceled = snapshot_for_mode("static", "canceled", "canceled_by_api");
+    // The same GET is possible with or without a declined wallet attempt.
+    // A separate merchant decision to cancel is simulated only on loopback.
+    let server = tokio::spawn(sequence::serve(
+        listener,
+        vec![
+            (200, created.clone()),
+            (200, created),
+            (200, canceled.clone()),
+            (200, canceled),
+        ],
+    ));
+    let qr = client.qr();
+    let id = "ORD1".parse().unwrap();
+    for _ in 0..2 {
+        let open = qr.get(&id).await.unwrap();
+        check_order_for_mode(&open, "static", "created", "ready_to_process");
+        assert!(open.total_paid_amount.is_none());
+        assert!(open.transactions.payments[0].paid_amount.is_none());
+        assert!(open.transactions.refunds.is_empty());
+    }
+    let key = "cancel-static".parse().unwrap();
+    let ack = qr.cancel(&id, &key).await.unwrap();
+    check_order_for_mode(&ack, "static", "canceled", "canceled_by_api");
+    let final_read = qr.get(&id).await.unwrap();
+    check_order_for_mode(&final_read, "static", "canceled", "canceled_by_api");
+    let requests = server.await.unwrap();
+    let [first, second, cancel, last] = requests.as_slice() else {
+        panic!("expected three reads and one cancellation");
+    };
+    for request in [first, second, last] {
+        check_request(request, "GET", "/v1/orders/ORD1", None);
+    }
+    check_request(
+        cancel,
+        "POST",
+        "/v1/orders/ORD1/cancel",
+        Some("cancel-static"),
+    );
+    assert!(requests.iter().all(|request| request.body.is_empty()));
 }
 
 #[tokio::test]

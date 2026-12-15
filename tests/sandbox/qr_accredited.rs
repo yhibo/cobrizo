@@ -1,4 +1,4 @@
-//! Strict reads for a pre-existing full-price QR purchase or a single refund.
+//! Strict reads for an existing QR purchase, single refund or static cancellation.
 use std::ffi::OsStr;
 
 use super::{Expected, POS, USER, common, fixture, required, required_id, sequence};
@@ -19,6 +19,7 @@ enum Outcome {
     Accredited,
     FullyRefunded(Id),
     PartiallyRefunded { id: Id, cents: u64 },
+    StaticCanceled,
 }
 
 fn positive_cents(value: &str) -> Option<u64> {
@@ -86,6 +87,14 @@ impl Purchase {
         Ok(self)
     }
 
+    fn after_static_cancellation(mut self) -> Result<Self> {
+        if self.mode != Mode::Static {
+            return Err("static QR mode required");
+        }
+        self.outcome = Outcome::StaticCanceled;
+        Ok(self)
+    }
+
     async fn read(&self, client: &Client) -> Result<()> {
         let pos = self.expected.verified_register(client).await?;
         // Same endpoint as qr().get. The general model also exposes chargebacks,
@@ -101,6 +110,7 @@ impl Purchase {
                 Outcome::Accredited => "QR accreditation not established",
                 Outcome::FullyRefunded(_) => "QR full refund not established",
                 Outcome::PartiallyRefunded { .. } => "QR partial refund not established",
+                Outcome::StaticCanceled => "static QR cancellation not established",
             })
     }
 
@@ -117,6 +127,9 @@ impl Purchase {
         let Some(qr) = &config.qr else { return false };
         let full = |v: &cobrizo::Amount| v.to_minor_units(2) == Some(self.cents);
         let zero = |v: &cobrizo::Amount| v.to_minor_units(2) == Some(0);
+        let gross_paid = order.total_paid_amount.as_ref().is_some_and(full)
+            && payment.paid_amount.as_ref().is_some_and(full)
+            && payment.confirmed_amount.as_ref().is_none_or(full);
         let single_refund = |id: &Id, cents: u64| {
             let Some([refund]) = tx.refunds.as_deref() else {
                 return false;
@@ -132,7 +145,8 @@ impl Purchase {
         };
         let outcome_matches = match &self.outcome {
             Outcome::Accredited => {
-                order.status.as_deref() == Some("processed")
+                gross_paid
+                    && order.status.as_deref() == Some("processed")
                     && matches!(
                         order.status_detail.as_deref(),
                         Some("processed" | "accredited")
@@ -143,7 +157,8 @@ impl Purchase {
                     && super::simple_cart(order, self.cents)
             }
             Outcome::FullyRefunded(id) => {
-                order.status.as_deref() == Some("refunded")
+                gross_paid
+                    && order.status.as_deref() == Some("refunded")
                     && order.status_detail.as_deref() == Some("refunded")
                     && payment.status.as_deref() == Some("refunded")
                     && payment.status_detail.as_deref() == Some("refunded")
@@ -152,11 +167,33 @@ impl Purchase {
             Outcome::PartiallyRefunded { id, cents } => {
                 // As in examples/qr_refund.rs, require the original accredited
                 // payment to retain its gross paid amount after a partial refund.
-                order.status.as_deref() == Some("processed")
+                gross_paid
+                    && order.status.as_deref() == Some("processed")
                     && order.status_detail.as_deref() == Some("partially_refunded")
                     && payment.status.as_deref() == Some("processed")
                     && payment.status_detail.as_deref() == Some("accredited")
                     && single_refund(id, *cents)
+            }
+            Outcome::StaticCanceled => {
+                // A missing balance is inconclusive. Require both cancellation
+                // details and reject any conflicting evidence of payment.
+                order.status.as_deref() == Some("canceled")
+                    && order.status_detail.as_deref() == Some("canceled")
+                    && payment.status.as_deref() == Some("canceled")
+                    && payment.status_detail.as_deref() == Some("canceled_by_api")
+                    && order.total_paid_amount.as_ref().is_none_or(zero)
+                    && payment.paid_amount.as_ref().is_none_or(zero)
+                    && payment.confirmed_amount.as_ref().is_none_or(zero)
+                    && payment.refunded_amount.as_ref().is_none_or(zero)
+                    && payment.payment_method.is_none()
+                    && payment.reference_id.is_none()
+                    && payment.authorization_code.is_none()
+                    && payment.card.is_none()
+                    && payment.provider.is_none()
+                    && payment.automatic_payments.is_none()
+                    && payment.stored_credential.is_none()
+                    && payment.subscription_data.is_none()
+                    && super::simple_cart(order, self.cents)
             }
         };
         let expected = &self.expected;
@@ -180,11 +217,8 @@ impl Purchase {
             && qr.mode.as_deref().and_then(qr_mode) == Some(self.mode)
             && outcome_matches
             && order.total_amount.as_ref().is_some_and(full)
-            && order.total_paid_amount.as_ref().is_some_and(full)
             && payment.id.as_ref() == Some(&self.payment)
             && payment.amount.as_ref().is_some_and(full)
-            && payment.paid_amount.as_ref().is_some_and(full)
-            && payment.confirmed_amount.as_ref().is_none_or(full)
             && payment.installment_amount.as_ref().is_none_or(full)
             && payment.payment_method.as_ref().is_none_or(|method| {
                 method.installments.is_none_or(|n| n == 1)
@@ -233,6 +267,18 @@ async fn isolated_qr_partially_refunded_readback() -> Result<()> {
         required_id("COBRIZO_TEST_REFUND")?,
         &required("COBRIZO_TEST_REFUND_CENTS")?,
     )?;
+    sale.read(&private_client()?).await
+}
+
+#[tokio::test]
+#[ignore = "requires an existing API-canceled static order from a dedicated Argentine QR test application"]
+async fn isolated_qr_static_canceled_readback() -> Result<()> {
+    if std::env::var_os("CI").is_some()
+        || required("COBRIZO_TEST_CONTEXT")? != "confirmed-dedicated-mla-qr-static-cancellation"
+    {
+        return Err("static QR cancellation readback disabled");
+    }
+    let sale = private_purchase()?.after_static_cancellation()?;
     sale.read(&private_client()?).await
 }
 
@@ -296,6 +342,128 @@ async fn simulate_sale(sale: &Purchase, order: &Value) -> Result<()> {
         assert!(!request.headers.contains_key("x-idempotency-key"));
     }
     result
+}
+
+fn static_cancellation() -> Value {
+    let mut value = receipt();
+    value["config"]["qr"]["mode"] = json!("static");
+    value["status"] = json!("canceled");
+    value["status_detail"] = json!("canceled");
+    value.as_object_mut().unwrap().remove("total_paid_amount");
+    let payment = &mut value["transactions"]["payments"][0];
+    payment["status"] = json!("canceled");
+    payment["status_detail"] = json!("canceled_by_api");
+    payment.as_object_mut().unwrap().remove("paid_amount");
+    value
+}
+
+#[tokio::test]
+async fn static_cancellation_requires_a_distinct_read_only_outcome() -> Result<()> {
+    for other in [None, Some("dynamic"), Some("hybrid")] {
+        assert!(purchase(other)?.after_static_cancellation().is_err());
+    }
+    let accredited = purchase(Some("static"))?;
+    let canceled = purchase(Some("static"))?.after_static_cancellation()?;
+    let snapshot = static_cancellation();
+    assert_eq!(simulate_sale(&canceled, &snapshot).await, Ok(()));
+    assert!(simulate_sale(&accredited, &snapshot).await.is_err());
+
+    let mut open = snapshot;
+    open["status"] = json!("created");
+    open["status_detail"] = json!("created");
+    open["transactions"]["payments"][0]["status"] = json!("created");
+    open["transactions"]["payments"][0]["status_detail"] = json!("ready_to_process");
+    let mut paid = receipt();
+    paid["config"]["qr"]["mode"] = json!("static");
+    assert_eq!(simulate_sale(&accredited, &paid).await, Ok(()));
+    for other in [open, paid] {
+        assert_eq!(
+            simulate_sale(&canceled, &other).await,
+            Err("static QR cancellation not established")
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn static_cancellation_rejects_conflicting_identity_cart_state_or_activity() -> Result<()> {
+    let sale = purchase(Some("static"))?.after_static_cancellation()?;
+    let check = |body: Value| sale.matches(&serde_json::from_value(body).unwrap(), "POS3");
+    let tx = "/transactions";
+    let p = "/transactions/payments/0";
+    let mut valid = static_cancellation();
+    for (path, field) in [
+        ("", "total_paid_amount"),
+        (p, "paid_amount"),
+        (p, "confirmed_amount"),
+        (p, "refunded_amount"),
+    ] {
+        for amount in ["0.01", "24.70", "0.000"] {
+            let mut changed = valid.clone();
+            changed.pointer_mut(path).unwrap()[field] = json!(amount);
+            assert!(!check(changed), "accepted {path}/{field}={amount}");
+        }
+        valid.pointer_mut(path).unwrap()[field] = json!("0.00");
+    }
+    assert!(check(valid.clone()));
+    let row = &valid["transactions"]["payments"][0];
+    for (path, key, value) in [
+        ("", "id", json!("ORD6")),
+        ("", "user_id", json!(9)),
+        ("/integration_data", "application_id", json!(9)),
+        ("", "external_reference", json!("other")),
+        ("", "type", json!("point")),
+        ("", "country_code", json!("URY")),
+        ("", "currency", json!("USD")),
+        ("", "processing_mode", json!("manual")),
+        ("/config/qr", "external_pos_id", json!("POS4")),
+        ("/config/qr", "mode", Value::Null),
+        ("/config/qr", "mode", json!("dynamic")),
+        ("/config/qr", "mode", json!("hybrid")),
+        ("", "live_mode", json!(true)),
+        ("", "status", json!("created")),
+        ("", "status_detail", json!("canceled_by_api")),
+        ("", "status_detail", Value::Null),
+        ("", "total_amount", json!("24.69")),
+        ("", "total_amount", Value::Null),
+        ("", "items", Value::Null),
+        ("/items/0", "currency_id", json!("USD")),
+        ("/items/0", "unit_price", json!("12.34")),
+        ("/items/0", "quantity", json!(u64::MAX)),
+        ("", "discounts", json!({"payment_methods":[{}]})),
+        ("", "splits", json!([{}])),
+        (tx, "payments", json!([])),
+        (tx, "payments", json!([row, row])),
+        (tx, "cash_outs", json!([{}])),
+        (tx, "chargebacks", json!([{}])),
+        (tx, "refunds", json!([{"status":"processing"}])),
+        (p, "id", json!("PAY6")),
+        (p, "live_mode", json!(true)),
+        (p, "status", json!("created")),
+        (p, "status_detail", Value::Null),
+        (p, "status_detail", json!("canceled")),
+        (p, "status_detail", json!("rejected")),
+        (p, "amount", json!("24.700")),
+        (p, "amount", json!("24.69")),
+        (p, "payment_method", json!({})),
+        (p, "authorization_code", json!("sample")),
+        (p, "reference_id", json!("another")),
+        (p, "provider", json!("other")),
+        (p, "card", json!({})),
+        (p, "automatic_payments", json!({})),
+        (p, "stored_credential", json!({})),
+        (p, "subscription_data", json!({})),
+        (p, "attempts", json!([{}])),
+        (p, "attempt_number", json!(2)),
+        (p, "discounts", json!([{}])),
+        (p, "tip_amount", json!("0.01")),
+        (p, "taxes_amount", json!("0.01")),
+    ] {
+        let mut changed = valid.clone();
+        changed.pointer_mut(path).unwrap()[key] = value;
+        assert!(!check(changed), "accepted {path}/{key}");
+    }
+    Ok(())
 }
 
 #[tokio::test]
