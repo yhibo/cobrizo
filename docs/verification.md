@@ -223,9 +223,13 @@ The specific fixture expects one partial refund in `processed`, linked to the pa
 
 Use the [QR purchase inputs](#qr-payment-accreditation) for a previously canceled test sale. Set `COBRIZO_TEST_CONTEXT=confirmed-dedicated-mla-qr-static-cancellation` and explicitly supply `COBRIZO_TEST_QR_MODE=static`. Run only `--ignored --exact qr_accredited::isolated_qr_static_canceled_readback`. The three reads verify the seller, register and original order. The order must report `canceled/canceled` and its only payment `canceled/canceled_by_api`. Reported paid, confirmed and refunded totals must be zero. The reader checks cart arithmetic and the original transaction ID. It cannot cancel an order or identify a [buyer decline](qr.md#an-open-order-after-a-scan).
 
+The [Argentine cancellation run](argentina-tests.md#static-qr-cancellation-with-the-original-payment) passed with two item lines and a single payment ID.
+
 ## Preference identity only
 
 Follow the [Checkout preparation](#optional-checkout-readback) with the test seller, application, access token, original resource ID, reference and amount. Use a separate context, `COBRIZO_TEST_CONTEXT=confirmed-dedicated-mla-preference-identity`, without a product or status variable. Run the compiled executable with `--ignored --exact checkout::isolated_preference_identity_only --nocapture`. Never provide a checkout link or card token.
+
+The [Argentine run](argentina-tests.md#checkout-pro-via-preferences) matched one cart with `GET live_mode=None` and `search live_mode=Some(true)`. A missing or null value is distinct from an explicit `false`.
 
 This test performs three GETs. It requires an exact Argentine test seller and a matching ARS subtotal. The direct receipt and the unique search result must agree on ID, application, collector and reference. The search must report MLA. An explicit country mismatch stops the check. It records both `live_mode` observations as `Some(true)`, `Some(false)` or `None`. These observations do not decide whether the two reads refer to the same cart. Malformed flags still fail decoding. A pass confirms identity only. The separate strict `preference` test continues to check the environment flag. Neither test opens the checkout or attempts a charge.
 

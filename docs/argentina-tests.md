@@ -25,6 +25,12 @@ All data submitted for orders and store fixtures was for integration testing. Th
 
 The temporary setup used to check updates and removal was separate from the register used for QR orders. The register supplied the reusable QR. Dynamic and hybrid creation also returned an order-specific payload. Static creation omitted that payload. The December 12 checks covered the server side. A [later dynamic order](#mobile-qr-purchase) also covered buyer approval.
 
+### Static QR cancellation with the original payment
+
+On December 15, 2026, the Argentine **Prueba** seller, store and register matched. A search for open QR orders in the previous 48 hours returned zero results. One static order for two units at ARS 7,000.00 and one at ARS 1,500.00 returned HTTP 201. The register QR stayed unchanged. We checked the same open order before sending one cancellation request, which returned HTTP 200.
+
+The [independent readback](verification.md#static-qr-cancellation) matched the original order and payment IDs, register and ARS 15,500.00 subtotal. The order reported `canceled/canceled` and the payment reported `canceled/canceled_by_api`. No payment activity was reported. This run covered merchant cancellation only. It did not exercise a mobile purchase or decline.
+
 ## Observed exceptions
 
 - The branch API rejected two location variants with HTTP 400. The accepted test case used the accented locality name and the corresponding jurisdiction. Preserve accents and use the correct locality and coordinates. The test does not establish a general rule for address normalization.
@@ -452,6 +458,8 @@ On December 13, 2026, a separate **Checkout Pro** application used the **Prefere
 **Follow-up on December 13.** This application's test credential panel identified the same seller as two read-only `GET /users/me` checks. Both returned HTTP 200 with `test_user`, country `AR` and site `MLA`. The first check assumed registration during the original checkout window. The second established that the registration predated this SDK project. Registration dates describe users. They cannot date a preference. The **Vendedor** filter showed the same ID as the only visible Argentine seller in the test account lists reached from both QR and Preferences. This does not establish that the applications use the same credentials.
 
 The [Orders logs](https://www.mercadopago.com.ar/developers/es/docs/your-integrations/application-details) were unavailable in this Preferences view. We had discarded the exact ID and reference after the original check. A site filter and a limit of one could select an unrelated preference. We stopped after identity verification. No new preference search, direct preference lookup or write was made, and the original raw response cannot be replayed. For an integration, retain the original ID and exact reference privately with the sale.
+
+**New preference on December 15, 2026.** We verified the application in **Prueba** and checked the Argentine test seller before one POST (HTTP 201). A direct GET (HTTP 200) matched the returned ID, application, seller, reference, two units at ARS 1,250.50 and the checkout URL's preference ID. The [independent identity check](verification.md#preference-identity-only) passed for the same ARS 2,501.00 cart. It recorded `GET live_mode=None` and `search live_mode=Some(true)` for the unique match. The typed GET value cannot distinguish an omitted field from JSON null. It does not mean `false`. We did not open checkout or submit a payment.
 
 When reproducing the check, verify the product and credentials independently. Use [`single_result()`](migration.md#preference-response-fields) and compare the returned ID, application, seller, site and reference. The strict mode test requires `live_mode: false` in search. The identity-only test records both observations independently. Do not switch to a different URL, credential or buyer to work around conflicting evidence.
 
