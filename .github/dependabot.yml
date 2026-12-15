@@ -1,7 +1,9 @@
 version: 2
 updates:
   - package-ecosystem: cargo
-    directory: "/"
+    directories: ["/", "/fuzz"]
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
       day: monday
@@ -15,6 +17,8 @@ updates:
       - rust
   - package-ecosystem: github-actions
     directory: "/"
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
       day: monday

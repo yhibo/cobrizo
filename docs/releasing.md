@@ -8,7 +8,7 @@ Check [distribution status](licenses.md) before enabling crates.io publication. 
 
 ## Prepare a release
 
-Run [`scripts/release.py`](../scripts/release.py) from a clean, up-to-date `main` checkout. It defaults to `--dry-run`.
+Run [`scripts/release.py`](../scripts/release.py) from a clean, up-to-date `main` checkout. Use Python 3.11+, Git with SSH signing and git-cliff 2.14.2. Populate the offline cache with `cargo fetch --locked`. The default is `--dry-run`. A bump includes the separate fuzz manifest and lockfile.
 
 ```sh
 # 1. Verify docs, formatting, clippy, and offline contracts
@@ -21,12 +21,14 @@ cargo test --frozen --all-features
 python3 scripts/release.py 0.1.0 --tag-only
 
 # Or bump version + CHANGELOG.md + CITATION.cff + Cargo.lock:
-python3 scripts/release.py 0.2.0
+python3 scripts/release.py 0.2.0 --dry-run
 
 # 3. Execute locally (creates signed commit and/or signed annotated tag)
 python3 scripts/release.py 0.1.0 --tag-only --execute
 
-# 4. Push main (if bumped) and push the signed tag
+# 4. Wait for Offline contracts, Dependency security and PR & workflow checks
+# on the exact main commit before pushing the tag.
+git push origin main
 git push origin v0.1.0
 ```
 
@@ -55,3 +57,7 @@ When a distribution license is selected and `Cargo.toml` sets `license = "..."` 
 sha256sum -c SHA256SUMS
 gh attestation verify cobrizo-v0.1.0-source.tar.gz --repo yhibo/cobrizo
 ```
+
+## Signature and CI requirements
+
+The workflow verifies both Git objects with the maintainer public key in [release-signers](../.github/release-signers). Update this file through a reviewed change when rotating the key. The annotated tag must name the exact checked-out commit and that commit must be reachable from `origin/main`. The verifier waits up to 65 minutes for push checks on that SHA. When using `--execute --push`, Git pushes the branch and tag atomically. If the signed commit succeeded but tag creation failed, inspect the commit and retry with `--tag-only`. Never push a failed or unverified tag.

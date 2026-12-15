@@ -34,8 +34,14 @@ jobs:
           cargo install --locked --version 0.10.1 cargo-machete
       - name: Check unused direct dependencies
         run: cargo machete --skip-target-dir
-      - name: Audit locked dependency graph
+      - name: Audit SDK and fuzz workspace lockfiles independently
+        shell: bash
         run: |
-          cargo fetch --locked
-          cargo audit -D warnings
-          cargo deny --locked check -D warnings
+          for workspace in . fuzz; do
+            (
+              cd "$workspace"
+              cargo fetch --locked
+              cargo audit -D warnings
+              cargo deny --locked check -D warnings
+            )
+          done

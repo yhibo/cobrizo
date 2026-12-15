@@ -11,7 +11,7 @@ Cobrizo is an independent community SDK. There is no affiliation with, sponsorsh
 - The [OpenAPI repository](https://github.com/mercadopago/openapi/tree/4bf7b8751434d29f5a1d9a2dfe498c69ce50d3cb) is cited for protocol facts. Its Apache-2.0 schema files are not bundled. No upstream checkout, merchant records or account traffic is included.
 - The [Argentine developer terms](https://www.mercadopago.com.ar/developers/es/docs/resources/legal/terms-and-conditions) separately address API access, branding, data processing, confidentiality and redistribution restrictions. Review the applicable terms before distribution or integration. This document gives no legal clearance.
 - [Axum](https://github.com/tokio-rs/axum) is a development dependency for the local webhook example. It adds no HTTP server to the library dependency graph. The lockfile includes axum-core, httpdate, matchit and mime. The license check includes this development graph.
-- [Dependency policy](../deny.toml) checks SPDX expressions for the resolved dependency graph. The unpublished workspace is evaluated separately. The NCSA exception applies only to the LLVM fuzz runtime. Preserve applicable third-party notices, including native dependencies, if distributing compiled software.
+- [Dependency policy](../deny.toml) checks SPDX expressions for the resolved dependency graph. The unpublished workspace is evaluated separately. The [fuzz workspace policy](../fuzz/deny.toml) limits the NCSA exception to the LLVM fuzz runtime. Preserve applicable third-party notices, including native dependencies, if distributing compiled software.
 
 ## Before sharing
 
