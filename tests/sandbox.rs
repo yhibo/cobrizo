@@ -43,7 +43,7 @@ fn simple_cart(order: &OrderResponse, cents: u64) -> bool {
 }
 
 // Callers must check refund history against their expected outcome separately.
-fn full_price_cart(order: &OrderResponse, cents: u64) -> bool {
+fn unadjusted_order(order: &OrderResponse) -> bool {
     let no_other_activity = order.transactions.as_ref().is_none_or(|tx| {
         tx.cash_outs.as_ref().is_none_or(Vec::is_empty)
             && tx.chargebacks.as_ref().is_none_or(Vec::is_empty)
@@ -64,28 +64,29 @@ fn full_price_cart(order: &OrderResponse, cents: u64) -> bool {
             .as_ref()
             .and_then(|s| s.cost.as_ref())
             .is_none_or(|a| a.to_minor_units(2) == Some(0));
-    let cart_matches = order.items.as_ref().is_some_and(|items| {
-        items.iter().try_fold(0_u64, |sum, item| {
-            let quantity = item.quantity?;
-            if quantity == 0
-                || item
-                    .currency_id
-                    .as_ref()
-                    .is_some_and(|c| c.as_str() != "ARS")
-            {
-                return None;
-            }
-            let price = item.unit_price.as_ref()?.to_minor_units(2)?;
-            if price == 0 {
-                return None;
-            }
-            sum.checked_add(price.checked_mul(quantity)?)
-        }) == Some(cents)
-    });
-    order.splits.as_ref().is_none_or(Vec::is_empty)
-        && no_other_activity
-        && no_adjustments
-        && cart_matches
+    order.splits.as_ref().is_none_or(Vec::is_empty) && no_other_activity && no_adjustments
+}
+
+fn full_price_cart(order: &OrderResponse, cents: u64) -> bool {
+    unadjusted_order(order)
+        && order.items.as_ref().is_some_and(|items| {
+            items.iter().try_fold(0_u64, |sum, item| {
+                let quantity = item.quantity?;
+                if quantity == 0
+                    || item
+                        .currency_id
+                        .as_ref()
+                        .is_some_and(|c| c.as_str() != "ARS")
+                {
+                    return None;
+                }
+                let price = item.unit_price.as_ref()?.to_minor_units(2)?;
+                if price == 0 {
+                    return None;
+                }
+                sum.checked_add(price.checked_mul(quantity)?)
+            }) == Some(cents)
+        })
 }
 
 struct Expected {

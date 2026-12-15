@@ -14,6 +14,8 @@ struct Sale {
 
 enum Product<'a> {
     Preference(&'a str),
+    // Reports resource identity only. Never a payment or environment verdict.
+    PreferenceIdentity(&'a str),
     Order {
         app: &'a str,
         status: &'a str,
@@ -26,6 +28,7 @@ enum OrderCheck<'a> {
     Generic,
     ProCreated,
     ProAccredited,
+    ApiCard(&'a str),
     Ticket(&'a str),
 }
 
@@ -70,6 +73,32 @@ fn pro_created(order: &OrderResponse, cents: u64) -> bool {
 // https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/payment-management/status/order-status
 // https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro/get-order/get
 fn pro_accredited(order: &OrderResponse, cents: u64) -> bool {
+    matches_pro_cart(order, cents)
+        && order
+            .capture_mode
+            .as_deref()
+            .is_none_or(|mode| mode == "automatic_async")
+        && visa_accredited(order, cents, None)
+}
+
+// The automatic Orders fixture is a single card charge. It may omit line items.
+// Bind the exact transaction to the original intent, never to the browser token.
+fn api_card(order: &OrderResponse, cents: u64, payment: &str) -> bool {
+    order.processing_mode.as_deref() == Some("automatic")
+        && order
+            .capture_mode
+            .as_deref()
+            .is_none_or(|mode| mode == "automatic")
+        && super::unadjusted_order(order)
+        && order
+            .transactions
+            .as_ref()
+            .is_some_and(|tx| tx.refunds.as_ref().is_none_or(Vec::is_empty))
+        && (order.items.is_none() || super::simple_cart(order, cents))
+        && visa_accredited(order, cents, Some(payment))
+}
+
+fn visa_accredited(order: &OrderResponse, cents: u64, expected: Option<&str>) -> bool {
     let Some([payment]) = order
         .transactions
         .as_ref()
@@ -82,13 +111,11 @@ fn pro_accredited(order: &OrderResponse, cents: u64) -> bool {
     };
     let full = |amount: &Amount| amount.to_minor_units(2) == Some(cents);
     let zero = |amount: &Amount| amount.to_minor_units(2) == Some(0);
-    matches_pro_cart(order, cents)
-        && order
-            .capture_mode
-            .as_deref()
-            .is_none_or(|mode| mode == "automatic_async")
-        && order.status_detail.as_deref() == Some("accredited")
-        && payment.id.is_some()
+    order.status_detail.as_deref() == Some("accredited")
+        && payment
+            .id
+            .as_ref()
+            .is_some_and(|id| expected.is_none_or(|v| v == id.as_str()))
         && payment.status.as_deref() == Some("processed")
         && payment.status_detail.as_deref() == Some("accredited")
         && payment.attempt_number.is_none_or(|n| n == 1)
@@ -172,13 +199,22 @@ impl Sale {
         };
         let valid_order = |app: &str| valid_app(app) && id.starts_with("ORDTST") && id.len() > 6;
         let valid_product = match product {
-            Product::Preference(app) => valid_app(app) && !id.eq_ignore_ascii_case("search"),
+            Product::Preference(app) | Product::PreferenceIdentity(app) => {
+                valid_app(app) && !id.eq_ignore_ascii_case("search")
+            }
             Product::Order { app, status, check } => {
                 valid_order(app)
                     && match check {
                         OrderCheck::Ticket(_) => *status == "action_required",
                         OrderCheck::ProCreated => *status == "created",
                         OrderCheck::ProAccredited => *status == "processed",
+                        OrderCheck::ApiCard(payment) => {
+                            *status == "processed"
+                                && payment.strip_prefix("PAY").is_some_and(|suffix| {
+                                    (1..=61).contains(&suffix.len())
+                                        && suffix.bytes().all(|c| c.is_ascii_alphanumeric())
+                                })
+                        }
                         OrderCheck::Generic => matches!(
                             *status,
                             "created"
@@ -227,11 +263,25 @@ impl Sale {
             .get()
             .await
             .map_err(|_| "seller lookup failed")?;
-        if user.id.as_str() != self.seller.to_string() || !super::is_argentine_test_user(&user) {
+        let country_required = matches!(
+            &product,
+            Product::PreferenceIdentity(_)
+                | Product::Order {
+                    check: OrderCheck::ApiCard(_),
+                    ..
+                }
+        );
+        if user.id.as_str() != self.seller.to_string()
+            || !super::is_argentine_test_user(&user)
+            || (country_required && user.country_id.as_deref() != Some("AR"))
+        {
             return Err("sandbox seller mismatch");
         }
         let matched = match product {
-            Product::Preference(app) => return self.preference(client, app).await,
+            Product::Preference(app) => return self.preference(client, app, false).await,
+            Product::PreferenceIdentity(app) => {
+                return self.preference(client, app, true).await;
+            }
             Product::Order { app, status, check } => {
                 let order = client
                     .order()
@@ -242,6 +292,7 @@ impl Sale {
                     OrderCheck::Generic => true,
                     OrderCheck::ProCreated => pro_created(&order, self.cents),
                     OrderCheck::ProAccredited => pro_accredited(&order, self.cents),
+                    OrderCheck::ApiCard(payment) => api_card(&order, self.cents, payment),
                     OrderCheck::Ticket(method) => unpaid_ticket(&order, self.cents, method),
                 };
                 matched
@@ -279,13 +330,13 @@ impl Sale {
             .ok_or("unexpected checkout test receipt")
     }
 
-    async fn preference(&self, client: &Client, app: &str) -> Check {
+    async fn preference(&self, client: &Client, app: &str, identity_only: bool) -> Check {
         let api = client.preference();
         let p = api
             .get(&self.resource)
             .await
             .map_err(|_| "preference lookup failed")?;
-        if p.live_mode == Some(true) {
+        if !identity_only && p.live_mode == Some(true) {
             return Err("preference lookup reported live mode");
         }
         let subtotal = p
@@ -334,6 +385,15 @@ impl Sale {
         {
             return Err("unexpected preference search result");
         }
+        if identity_only {
+            // Output only typed observations for the verified cart. This mode
+            // never opens a redirect or treats a provider flag as authorization.
+            println!(
+                "Preference identity only. GET live_mode={:?}, search live_mode={:?}",
+                p.live_mode, hit.live_mode
+            );
+            return Ok(());
+        }
         // A matching seller tagged test_user is insufficient. In Argentina
         // search returned live_mode=true on a matching test-panel preference.
         match hit.live_mode {
@@ -347,15 +407,8 @@ impl Sale {
     }
 }
 
-#[tokio::test]
-#[ignore = "requires a dedicated Argentine test integration and an existing checkout resource"]
-async fn isolated_checkout_readback() -> Check {
-    if std::env::var_os("CI").is_some()
-        || required("COBRIZO_TEST_CONTEXT")? != "confirmed-dedicated-mla-checkout-test"
-    {
-        return Err("checkout readback disabled");
-    }
-    let sale = Sale {
+fn private_sale() -> Result<Sale, &'static str> {
+    Ok(Sale {
         seller: required("COBRIZO_TEST_SELLER")?
             .parse()
             .map_err(|_| "invalid seller")?,
@@ -364,14 +417,51 @@ async fn isolated_checkout_readback() -> Check {
         cents: required("COBRIZO_TEST_CENTS")?
             .parse()
             .map_err(|_| "invalid cents")?,
-    };
+    })
+}
+
+#[tokio::test]
+#[ignore = "checks only the identity of a test preference, never a payment or its environment"]
+async fn isolated_preference_identity_only() -> Check {
+    if std::env::var_os("CI").is_some()
+        || required("COBRIZO_TEST_CONTEXT")? != "confirmed-dedicated-mla-preference-identity"
+    {
+        return Err("preference identity readback disabled");
+    }
+    let sale = private_sale()?;
+    let app = required("COBRIZO_TEST_APPLICATION")?;
+    let client = Client::new(&required("COBRIZO_TEST_ACCESS_TOKEN")?)
+        .map_err(|_| "test client initialization failed")?;
+    sale.read(&client, Product::PreferenceIdentity(&app)).await
+}
+
+#[tokio::test]
+#[ignore = "requires a dedicated Argentine test integration and an existing checkout resource"]
+async fn isolated_checkout_readback() -> Check {
+    if std::env::var_os("CI").is_some()
+        || required("COBRIZO_TEST_CONTEXT")? != "confirmed-dedicated-mla-checkout-test"
+    {
+        return Err("checkout readback disabled");
+    }
+    let sale = private_sale()?;
     let status;
     let app;
+    let payment;
     let kind = required("COBRIZO_TEST_PRODUCT")?;
     let product = match kind.as_str() {
         "preference" => {
             app = required("COBRIZO_TEST_APPLICATION")?;
             Product::Preference(&app)
+        }
+        "api_card_accredited" => {
+            app = required("COBRIZO_TEST_APPLICATION")?;
+            payment = required("COBRIZO_TEST_PAYMENT")?;
+            status = required("COBRIZO_TEST_STATUS")?;
+            Product::Order {
+                app: &app,
+                status: &status,
+                check: OrderCheck::ApiCard(&payment),
+            }
         }
         "payment" => {
             // GET /v1/payments/{id} does not identify the originating application.
@@ -1183,4 +1273,178 @@ async fn positional_receipts_stop_before_the_next_read() {
     )
     .await;
     assert_eq!(second.len(), 2);
+}
+
+const AR_USER: &str = r#"{"id":42,"country_id":"AR","site_id":"MLA","tags":["test_user"]}"#;
+
+#[tokio::test]
+async fn preference_identity_records_both_flags_without_deciding_the_environment() {
+    for direct in [
+        PREF.to_owned(),
+        PREF.replace("{\"id\"", "{\"live_mode\":true,\"id\""),
+    ] {
+        for page in [
+            HIT.to_owned(),
+            HIT.replace("false", "true"),
+            HIT.replace(r#","live_mode":false"#, ""),
+        ] {
+            let reads = simulate(
+                fixture("pref-3"),
+                Product::PreferenceIdentity("81"),
+                &[AR_USER, &direct, &page],
+                Ok(()),
+            )
+            .await;
+            assert_eq!(reads.len(), 3);
+            assert_eq!(reads[1].target, "/checkout/preferences/pref-3");
+            assert!(reads[2].target.starts_with("/checkout/preferences/search?"));
+        }
+    }
+}
+
+#[tokio::test]
+async fn preference_identity_cannot_override_ownership_or_ambiguity() {
+    let preference = || Product::PreferenceIdentity("81");
+    for user in [
+        USER.to_owned(),
+        AR_USER.replace("42", "43"),
+        AR_USER.replace("MLA", "MLU"),
+        AR_USER.replace("test_user", "other"),
+    ] {
+        simulate(
+            fixture("pref-3"),
+            preference(),
+            &[&user],
+            Err("sandbox seller mismatch"),
+        )
+        .await;
+    }
+    for changed in [
+        PREF.replace("42", "43"),
+        PREF.replace("81", "82"),
+        PREF.replace("ARS", "BRL"),
+        PREF.replace("1250.50", "1250.51"),
+        PREF.replace("case-7", "case-8"),
+    ] {
+        simulate(
+            fixture("pref-3"),
+            preference(),
+            &[AR_USER, &changed],
+            Err("unexpected preference receipt"),
+        )
+        .await;
+    }
+    for changed in [
+        HIT.replace("pref-3", "pref-4"),
+        HIT.replace("81", "82"),
+        HIT.replace("42", "43"),
+        HIT.replace("MLA", "MLU"),
+        HIT.replace("case-7", "case-8"),
+    ] {
+        simulate(
+            fixture("pref-3"),
+            preference(),
+            &[AR_USER, PREF, &changed],
+            Err("unexpected preference search result"),
+        )
+        .await;
+    }
+    simulate(
+        fixture("pref-3"),
+        preference(),
+        &[AR_USER, PREF, &HIT.replace("total\":1", "total\":2")],
+        Err("preference search was not unique"),
+    )
+    .await;
+}
+
+fn api_card_product(payment: &str) -> Product<'_> {
+    Product::Order {
+        app: "81",
+        status: "processed",
+        check: OrderCheck::ApiCard(payment),
+    }
+}
+
+#[tokio::test]
+async fn api_card_approval_requires_the_original_automatic_order_and_visa_transaction() {
+    let mut receipt = pro_visa();
+    receipt["processing_mode"] = "automatic".into();
+    receipt["capture_mode"] = "automatic".into();
+    for with_items in [true, false] {
+        if !with_items {
+            receipt.as_object_mut().unwrap().remove("items");
+        }
+        let calls = simulate(
+            fixture("ORDTST1"),
+            api_card_product("PAYTST1"),
+            &[AR_USER, &receipt.to_string()],
+            Ok(()),
+        )
+        .await;
+        assert_eq!(calls.len(), 2);
+        assert_eq!(calls[1].target, "/v1/orders/ORDTST1");
+    }
+    for value in ["", "PAY", "PAY_other", "ORDTST1"] {
+        assert!(
+            fixture("ORDTST1")
+                .validate(&api_card_product(value))
+                .is_err()
+        );
+    }
+    let product = || api_card_product("PAYTST1");
+    simulate(
+        fixture("ORDTST1"),
+        product(),
+        &[USER],
+        Err("sandbox seller mismatch"),
+    )
+    .await;
+    for (field, value) in [
+        ("/user_id", 43.into()),
+        ("/integration_data/application_id", 82.into()),
+        ("/processing_mode", "manual".into()),
+        ("/capture_mode", "manual".into()),
+        ("/transactions/payments/0/id", "PAYTST2".into()),
+        (
+            "/transactions/payments/0/payment_method/id",
+            "master".into(),
+        ),
+        (
+            "/transactions/payments/0/payment_method/installments",
+            2.into(),
+        ),
+        ("/transactions/payments/0/paid_amount", "2500.99".into()),
+        ("/transactions/payments/0/status_detail", "pending".into()),
+        ("/total_amount", "2501.01".into()),
+    ] {
+        let mut changed = receipt.clone();
+        *changed.pointer_mut(field).unwrap() = value;
+        simulate(
+            fixture("ORDTST1"),
+            product(),
+            &[AR_USER, &changed.to_string()],
+            Err("unexpected checkout test receipt"),
+        )
+        .await;
+    }
+    for key in ["order", "payment", "refund", "adjustment", "cart"] {
+        let mut changed = receipt.clone();
+        match key {
+            "order" => changed["live_mode"] = true.into(),
+            "payment" => changed["transactions"]["payments"][0]["live_mode"] = true.into(),
+            "refund" => {
+                changed["transactions"]["refunds"] = serde_json::json!([{"status":"processing"}])
+            }
+            "adjustment" => changed["marketplace_fee"] = "1.00".into(),
+            _ => changed["items"] = serde_json::json!([{"quantity":1,"unit_price":"1.00"}]),
+        }
+        simulate(
+            fixture("ORDTST1"),
+            product(),
+            &[AR_USER, &changed.to_string()],
+            Err("unexpected checkout test receipt"),
+        )
+        .await;
+    }
 }
