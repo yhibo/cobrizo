@@ -3,7 +3,7 @@
 ## 0.1.0 · Unreleased
 
 - Confirmed [test buyer sign-in](docs/argentina-tests.md#hosted-checkout-from-a-preference) in Argentina. Recorded [empty Preferences and Payments searches](docs/argentina-tests.md#catalog-and-empty-searches-in-the-preferences-application) and a Visa credit quote that passed the offer check even though the separate catalog check failed.
-- Verified the [Preferences redirect and payment forms](docs/argentina-tests.md#hosted-checkout-from-a-preference) in Argentina up to the point of submission. The local [Merchant Orders example](docs/checkout-pro.md#reconcile-a-registered-buyer) now handles an empty search before payment and checks the registered buyer on both receipts after payment.
+- Verified the [Preferences redirect and payment forms](docs/argentina-tests.md#hosted-checkout-from-a-preference) in Argentina through the email verification prompt after a single test card submission. Payment remains unconfirmed. The local [Merchant Orders example](docs/checkout-pro.md#reconcile-a-registered-buyer) now handles an empty search before payment and checks the registered buyer on both receipts after payment.
 
 - Reconciled an [issuer decline after HTTP 402](docs/argentina-tests.md#visa-issuer-decline-after-http-402) without repeating the request. Added an optional `api_card_declined` readback and a local example.
 - Verified [one automatic Visa payment](docs/argentina-tests.md#automatic-visa-approval) through Checkout API Orders in Argentina and added a [loopback example](examples/checkout_api.rs) for the original order and transaction IDs.

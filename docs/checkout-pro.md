@@ -103,6 +103,8 @@ For [Preferences](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro
 
 In **Cuentas de prueba**, choose the buyer and use **Copiar nombre de usuario**. The [test account panel](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/test-accounts) may shorten the displayed name. In our [Argentine test](argentina-tests.md#hosted-checkout-from-a-preference), Chrome Incognito accepted the full username even though the sign-in prompt listed only a national ID, email or phone. The numeric **User ID** failed at sign-in. Keep it for reconciliation. Check the selected payment method before proceeding, as checkout can preselect wallet funds.
 
+If checkout asks for email verification after you submit, keep the original preference and reference. The [test buyer flow](argentina-tests.md#hosted-checkout-from-a-preference) reached this step with zero matching Merchant Orders. Keep the sale pending and reconcile before attempting another payment.
+
 ### Orders as a guest
 
 For [Orders with a card](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/integration-test/test-purchase-with-card), start in a private window signed out and continue as a guest.

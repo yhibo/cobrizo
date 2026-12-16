@@ -103,6 +103,8 @@ Para [Preferencias](https://www.mercadopago.com.ar/developers/es/docs/checkout-p
 
 En **Cuentas de prueba**, buscá al comprador y usá **Copiar nombre de usuario**. El [panel](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/test-accounts) puede abreviar el nombre en pantalla. En la [prueba argentina](argentina-tests.md#hosted-checkout-from-a-preference), Chrome en modo incógnito aceptó el nombre completo aunque el formulario solo mencionaba DNI, correo o teléfono. El **User ID** numérico falló al ingresar. Guardalo para la conciliación. Revisá el medio de pago antes de seguir porque el checkout puede preseleccionar el saldo disponible.
 
+Si el checkout pide una verificación por correo después de tocar **Pagar**, conservá la preferencia y la referencia originales. En la [prueba con comprador](argentina-tests.md#hosted-checkout-from-a-preference), la búsqueda de órdenes comerciales todavía no devolvía coincidencias en ese paso. Dejá la venta pendiente y conciliá antes de intentar otro pago.
+
 ### Orders como invitado
 
 Para [Orders con tarjeta](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/integration-test/test-purchase-with-card), empezá en una ventana privada sin sesión iniciada y seguí como invitado.
