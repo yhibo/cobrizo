@@ -1,6 +1,6 @@
 # Mercado Pago Argentina · QR, Point, Checkout Pro and Checkout API results
 
-[QR](#observed-results) · [Mobile purchase](#mobile-qr-purchase) · [Full QR refund](#full-refund-of-a-dynamic-qr-order) · [Point](#point-with-a-virtual-terminal) · [Point refund request](#point-refund-after-simulated-accreditation) · [Checkout Pro via Orders](#checkout-pro-via-orders) · [Preferences](#checkout-pro-via-preferences) · [Merchant Orders](#merchant-orders-search) · [Orders search](#checkout-api-orders-search) · [Rapipago](#checkout-api-via-orders-with-rapipago) · [Pago Fácil](#checkout-api-via-orders-with-pago-fácil) · [Manual order](#manual-order-in-the-checkout-api-application) · [Visa approval](#automatic-visa-approval) · [Visa decline](#visa-issuer-decline-after-http-402) · [Customers](#customers-search-by-email) · [Environment](#checkout-environment-diagnostics) · [Private readback](verification.md#optional-sandbox-readback) · [API coverage](coverage.md)
+[QR](#observed-results) · [Mobile purchase](#mobile-qr-purchase) · [Full QR refund](#full-refund-of-a-dynamic-qr-order) · [Point](#point-with-a-virtual-terminal) · [Point refund request](#point-refund-after-simulated-accreditation) · [Checkout Pro via Orders](#checkout-pro-via-orders) · [Preferences](#checkout-pro-via-preferences) · [Merchant Orders](#merchant-orders-search) · [Orders search](#checkout-api-orders-search) · [Rapipago](#checkout-api-via-orders-with-rapipago) · [Pago Fácil](#checkout-api-via-orders-with-pago-fácil) · [Manual order](#manual-order-in-the-checkout-api-application) · [Visa approval](#automatic-visa-approval) · [Visa decline](#visa-issuer-decline-after-http-402) · [Signed order webhook](#signed-order-webhook-and-automatic-capture) · [Customers](#customers-search-by-email) · [Environment](#checkout-environment-diagnostics) · [Private readback](verification.md#optional-sandbox-readback) · [API coverage](coverage.md)
 
 On 2026-12-12 an isolated Argentine **Código QR** test application exercised the shared Mercado Pago API. The seller was independently identified in the **Prueba** panel. The API returned the expected ID, site `MLA` and tag `test_user` from `GET /users/me`. The application ID on the test credential panel differed from the parent application's number. The **test** application ID matched the one on the retrieved orders.
 
@@ -457,6 +457,29 @@ On December 16, 2026, we compared the **Prueba** application number with the ded
 The authenticated reads matched the order, payment, reference, seller, application, card terms and ARS currency. Neither resource reported an explicit live signal. This verifies a **manual capture** and a **rejected refund attempt**. We could not establish why the processor rejected the refund. Do not infer a refunded balance or permission to retry from the HTTP status or an omitted amount.
 
 Reproduce the decision locally with the [Checkout API example](flows.md#manual-capture-and-partial-refunds). A later GET and the [independent reader](verification.md#optional-checkout-readback) in `api_card_refund_failed` mode confirmed one matching failed attempt and the same gross amounts. This reader sends no writes.
+
+### Signed order webhook and automatic capture
+
+On December 16, 2026, we checked two deliveries in the Argentine **Checkout API Orders** application. We selected **Order (Mercado Pago)** in **Prueba** and used an isolated HTTPS receiver. We verified the test application and seller independently, including `test_user`, `AR` and `MLA` from `GET /users/me`.
+
+| Source | What we verified |
+| --- | --- |
+| Dashboard simulator | We supplied a synthetic resource ID. The receiver verified the [v1 signature](notifications.md#checkout-api-order-events) and matched the ID. The dashboard reported success. |
+| A new Visa test order | The receiver verified a second delivery with action `order.processed` and product `online`. The test delivery history showed HTTP 200 at the expected destination. Its order ID matched the order in the test API log and our authenticated reads. |
+
+For each delivery, Cobrizo verified the manifest with the test signing key and a five-minute tolerance. Changing the last character of the query ID locally produced `SignatureMismatch` with the same headers. The parsed body ID matched the signed ID. Both bodies reported `live_mode: false` and omitted a top-level notification ID. **Only the manifest is signed.** The receiver had the earlier manual order on file, so it left the new event unmatched. We correlated the records separately. Neither delivery triggered fulfillment.
+
+#### Partial refund after automatic capture
+
+We repeated the [approval scenario](#automatic-visa-approval) with a new reference, test payer, card token and separate keys for creation and refund. Fields again reported `live_mode: true`. We requested automatic processing and automatic capture, with one Visa installment of ARS 2,501.00.
+
+1. Creation returned HTTP 201. Two authenticated reads confirmed the order and its payment as `processed/accredited` for the full amount. We checked the IDs, seller, application, reference, country, currency and card terms.
+2. We sent one partial refund request for ARS 501.00 against that payment. The test log showed HTTP 422 and `unprocessable_entity` without a specific cause.
+3. A new GET showed one `failed` refund for ARS 501.00 linked to that payment. Both records still showed `processed/accredited` and the original gross paid amounts. The payment omitted `confirmed_amount` and `refunded_amount`. We did not retry.
+
+A later GET explicitly reported `capture_mode: automatic`. The [independent reader](verification.md#optional-checkout-readback) passed in `api_card_auto_refund_failed` mode against the original order and payment IDs. It confirmed the failed refund attempt and the gross paid amounts.
+
+The failure occurred with both capture modes. These results establish neither the cause nor a successful partial refund. The signed event covered order processing. Delivery of a refund event, QR events and Point events remains unverified.
 
 ## Checkout environment diagnostics
 

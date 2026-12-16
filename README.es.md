@@ -173,6 +173,8 @@ El [mapa de la API](docs/coverage.md) cubre los 81 métodos de 19 recursos del [
 | [Point en Argentina](docs/argentina-tests.md#point-with-a-virtual-terminal) | Confirmamos por GET los seis estados simulables en una terminal virtual, entre ellos [un rechazo de Visa Débito](docs/argentina-tests.md#point-debit-decline), [la devolución total tras simular QR en Point](docs/argentina-tests.md#point-qr-method-and-refund-receipt) y [la transición demorada a `action_required`](docs/argentina-tests.md#point-qr-decline-and-terminal-check). También consultamos la lista de terminales y verificamos la [cancelación por API](docs/argentina-tests.md#point-api-cancellation) desde `created`. Otro [pedido de devolución por API](docs/argentina-tests.md#point-refund-after-simulated-accreditation) recibió un 412. Al volver a consultar, el pago seguía acreditado. Quedan por probar la terminal física y `cancel_at_terminal`. Una [preselección de tres cuotas](docs/argentina-tests.md#point-installment-preset) devolvió HTTP 400. El [catálogo](docs/argentina-tests.md#point-catalog-check) devolvió distintos tipos para Visa. Verificamos una oferta explícita de crédito por ARS 1.000 en una y en varias cuotas. Falta verificar la financiación en la terminal. |
 | [Conciliación de Checkout Pro](tests/hosted_checkout.rs) | Las pruebas locales cubren Preferencias y Orders, un aviso firmado, la consulta del pago, la conciliación de la orden comercial, avisos duplicados y [cancelación con respuesta incierta](tests/hosted_cancel.rs). Cobrizo interpretó una [respuesta de órdenes comerciales en Argentina](docs/argentina-tests.md#merchant-orders-search) con `elements: null` y un total explícito de cero. |
 | [Captura manual con Visa en Argentina](docs/argentina-tests.md#manual-visa-capture-and-a-failed-partial-refund) | La orden y el pago de prueba confirmaron la captura de ARS 2.501,00. La devolución parcial de ARS 501,00 respondió HTTP 422. El GET mostró un intento fallido vinculado al pago original. |
+| [Webhook firmado de Checkout API en Argentina](docs/argentina-tests.md#signed-order-webhook-and-automatic-capture) | Cobrizo verificó una simulación del panel y un aviso `order.processed` de una compra de prueba. Al cambiar el ID firmado, la verificación falló. Cotejamos la orden por separado en el panel y la API. |
+| [Captura automática con Visa en Argentina](docs/argentina-tests.md#partial-refund-after-automatic-capture) | Otra devolución de ARS 501,00 respondió HTTP 422. Una consulta posterior confirmó un intento fallido y el pago original de ARS 2.501,00. Queda pendiente verificar una devolución parcial exitosa. |
 | [Captura manual y devolución parcial](docs/flows.md#manual-capture-and-partial-refunds) | El ejemplo local consulta la orden original tras una captura pendiente. Las pruebas cubren conflictos de devolución y [avisos firmados de Checkout API](docs/notifications.md#checkout-api-order-events) que llegan antes de la acreditación. |
 | [Checkout API y Payments](tests/checkout_flows.rs) | Por HTTP local, creación, captura, recuperación de respuestas inciertas, reservas, rechazos, cupones pendientes y devoluciones parciales. |
 | [Clientes y suscripciones](tests/recurring_flows.rs) | [En Argentina](docs/argentina-tests.md#matching-a-customer-by-email-and-id) verificamos el alta, la búsqueda por correo con y sin resultados y la consulta por ID. Las pruebas locales cubren cambios y bajas de clientes, tarjetas guardadas, planes y suscripciones. |
@@ -182,12 +184,12 @@ El [mapa de la API](docs/coverage.md) cubre los 81 métodos de 19 recursos del [
 Podés repetir los casos locales de Checkout y Point sin credenciales.
 
 ```sh
-cargo test --locked --test hosted_checkout --test hosted_cancel --test checkout_flows --test checkout_compat
+cargo test --locked --test hosted_checkout --test hosted_cancel --test checkout_flows --test checkout_compat --test checkout_order_webhook
 cargo test --locked --test platform_flows --test point_response --test node_variants
 cargo test --locked --features sandbox --test sandbox
 ```
 
-Falta verificar con el proveedor los pagos de órdenes QR con `mode=static`, además de la entrega de webhooks y las devoluciones parciales de QR. La [consulta opcional](docs/verification.md#optional-checkout-readback) comprueba una venta de prueba existente sin emitir otro cobro.
+Falta verificar con el proveedor los pagos de órdenes QR con `mode=static`, además de los webhooks y las devoluciones parciales de ese producto. La [consulta opcional](docs/verification.md#optional-checkout-readback) comprueba una venta de prueba existente sin emitir otro cobro.
 
 ## Verificá el código y colaborá
 

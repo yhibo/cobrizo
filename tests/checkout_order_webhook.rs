@@ -5,7 +5,7 @@ mod common;
 use cobrizo::{
     Amount, Client, Id,
     order::OrderResponse,
-    webhook::{Delivery, Notification},
+    webhook::{Delivery, Notification, VerificationError, VerifiedManifest},
 };
 use serde_json::{Value, json};
 use std::time::{Duration, UNIX_EPOCH};
@@ -20,7 +20,13 @@ const SIGNATURE: &str =
 fn notice() -> Value {
     json!({
         "type":"order", "action":"order.processed", "live_mode":false,
-        "data":{"id":ORDER, "type":"online", "status":"processed", "status_detail":"accredited"}
+        "data":{
+            "id":ORDER, "type":"online", "status":"processed", "status_detail":"accredited",
+            "currency_id":"ARS", "total_paid_amount":"25.01",
+            "transactions":{"payments":[{
+                "id":PAYMENT, "status":"processed", "status_detail":"accredited", "paid_amount":"25.01"
+            }]}
+        }
     })
 }
 
@@ -84,6 +90,15 @@ fn matches_sale(order: &OrderResponse, stored: &Id) -> bool {
         && tx.chargebacks.as_ref().is_some_and(Vec::is_empty)
 }
 
+fn verify(signature: &str, query_id: &str) -> Result<VerifiedManifest, VerificationError> {
+    let now = UNIX_EPOCH + Duration::from_millis(1_742_505_638_683);
+    Delivery::from_values(&[signature], &["Req-7"], &[query_id])?.verify_at(
+        b"public-vector",
+        now,
+        Duration::from_secs(60),
+    )
+}
+
 // Model only the first credit for this sale. A real receiver persists
 // transitions and reconciles later events such as refunds independently.
 async fn receive(
@@ -93,10 +108,7 @@ async fn receive(
     query_id: &str,
     body: &Value,
 ) -> bool {
-    let now = UNIX_EPOCH + Duration::from_millis(1_742_505_638_683);
-    let Ok(manifest) = Delivery::from_values(&[signature], &["Req-7"], &[query_id])
-        .and_then(|d| d.verify_at(b"public-vector", now, Duration::from_secs(60)))
-    else {
+    let Ok(manifest) = verify(signature, query_id) else {
         return false;
     };
     let Ok(event) = Notification::parse(&serde_json::to_vec(body).unwrap()) else {
@@ -127,6 +139,52 @@ fn assert_lookup(request: common::Request) {
 }
 
 #[tokio::test]
+async fn a_signed_order_id_does_not_authenticate_the_reported_mode_or_notification_id() {
+    let (client, mut requests) = common::mock(200, &receipt().to_string());
+    let mut credited = false;
+    let manifest = verify(SIGNATURE, ORDER).unwrap();
+    assert!(manifest.matches_resource_id(ORDER));
+
+    // True and absent are synthetic variations. Only the final body meets
+    // this test receiver's explicit mode policy.
+    for mode in [Some(true), None, Some(false)] {
+        let mut body = notice();
+        if let Some(value) = mode {
+            body["live_mode"] = json!(value);
+        } else {
+            body.as_object_mut().unwrap().remove("live_mode");
+        }
+        let event = Notification::parse(&serde_json::to_vec(&body).unwrap()).unwrap();
+        assert_eq!(event.id, None);
+        assert_eq!(event.live_mode, mode);
+        assert_eq!(event.resource_id, ORDER);
+        assert_eq!(event.topic, "order");
+        assert_eq!(event.action.as_deref(), Some("order.processed"));
+        assert_eq!(event.product.as_deref(), Some("online"));
+
+        let accepted = receive(&client, &mut credited, SIGNATURE, ORDER, &body).await;
+        assert_eq!(accepted, mode == Some(false));
+        assert_eq!(credited, accepted);
+        if !accepted {
+            assert!(matches!(
+                requests.try_recv(),
+                Err(tokio::sync::oneshot::error::TryRecvError::Empty)
+            ));
+        }
+    }
+    assert_lookup(requests.try_recv().unwrap());
+
+    // Adding an unsigned notification ID cannot turn a replay into a new sale.
+    let mut replay = notice();
+    replay["id"] = json!(73);
+    let event = Notification::parse(&serde_json::to_vec(&replay).unwrap()).unwrap();
+    assert_eq!(event.id.as_deref(), Some("73"));
+    assert_eq!(event.resource_id, ORDER);
+    assert!(!receive(&client, &mut credited, SIGNATURE, ORDER, &replay).await);
+    assert!(credited);
+}
+
+#[tokio::test]
 async fn conflicting_routes_cannot_trigger_a_lookup_even_with_a_valid_signature() {
     let (client, mut requests) = common::mock(200, &receipt().to_string());
     let mut credited = false;
@@ -136,14 +194,18 @@ async fn conflicting_routes_cannot_trigger_a_lookup_even_with_a_valid_signature(
         ("/data/type", json!("qr")),
         ("/type", json!("payment")),
         ("/action", json!("order.refunded")),
-        ("/live_mode", json!(true)),
         ("/live_mode", Value::Null),
     ] {
         let mut changed = notice();
         *changed.pointer_mut(path).unwrap() = value;
         assert!(!receive(&client, &mut credited, SIGNATURE, ORDER, &changed).await);
     }
-    assert!(!receive(&client, &mut credited, SIGNATURE, "ORDTST2", &notice()).await);
+    let altered = "ORDTST00000000000000000000000002";
+    assert!(matches!(
+        verify(SIGNATURE, altered),
+        Err(VerificationError::SignatureMismatch)
+    ));
+    assert!(!receive(&client, &mut credited, SIGNATURE, altered, &notice()).await);
     // A genuine signature for a different resource cannot authorize this lookup.
     let other =
         "ts=1742505638683,v1=9f7945a773a7ef79c1296f378ebc52b6f650533a2b395c7f8e78f05c931613e7";
@@ -179,6 +241,42 @@ async fn a_processed_notice_can_precede_accreditation_and_be_delivered_twice() {
     assert!(credited);
 }
 
+async fn assert_sale_held(changed: &Value, reason: &str) {
+    let (client, mut request) = common::mock(200, &changed.to_string());
+    let mut credited = false;
+    assert!(
+        !receive(&client, &mut credited, SIGNATURE, ORDER, &notice()).await,
+        "{reason}"
+    );
+    assert!(!credited, "{reason}");
+    assert_lookup(request.try_recv().unwrap());
+}
+
+#[tokio::test]
+async fn missing_order_or_payment_mode_keeps_the_test_sale_pending() {
+    for path in ["", "/transactions/payments/0"] {
+        let mut changed = receipt();
+        changed
+            .pointer_mut(path)
+            .unwrap()
+            .as_object_mut()
+            .unwrap()
+            .remove("live_mode");
+        assert_sale_held(&changed, &format!("{path}/live_mode")).await;
+    }
+}
+
+#[tokio::test]
+async fn a_failed_partial_refund_requires_reconciliation_before_first_credit() {
+    // Gross amounts and accreditation remain intact. This fixture defers any
+    // refund history to reconciliation, even when nothing was returned.
+    let mut changed = receipt();
+    changed["transactions"]["refunds"] = json!([{
+        "id":"REFTST1", "transaction_id":PAYMENT, "amount":"5.01", "status":"failed"
+    }]);
+    assert_sale_held(&changed, "failed partial refund").await;
+}
+
 #[tokio::test]
 async fn a_signed_notice_never_overrides_a_conflicting_authenticated_receipt() {
     for (path, value) in [
@@ -211,13 +309,6 @@ async fn a_signed_notice_never_overrides_a_conflicting_authenticated_receipt() {
     ] {
         let mut changed = receipt();
         *changed.pointer_mut(path).unwrap() = value;
-        let (client, mut request) = common::mock(200, &changed.to_string());
-        let mut credited = false;
-        assert!(
-            !receive(&client, &mut credited, SIGNATURE, ORDER, &notice()).await,
-            "{path}"
-        );
-        assert!(!credited, "{path}");
-        assert_lookup(request.try_recv().unwrap());
+        assert_sale_held(&changed, path).await;
     }
 }

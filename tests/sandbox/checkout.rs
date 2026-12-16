@@ -36,14 +36,41 @@ enum OrderCheck<'a> {
 enum CardOutcome {
     Accredited,
     IssuerDeclined,
-    FailedPartialRefund(u64),
+    FailedPartialRefund {
+        amount: u64,
+        capture_mode: &'static str,
+    },
 }
 
 impl CardOutcome {
+    fn from_product(
+        kind: &str,
+        refund_cents: impl FnOnce() -> Result<u64, &'static str>,
+    ) -> Result<Self, &'static str> {
+        let capture_mode = match kind {
+            "api_card_accredited" => return Ok(Self::Accredited),
+            "api_card_declined" => return Ok(Self::IssuerDeclined),
+            "api_card_refund_failed" => "manual",
+            "api_card_auto_refund_failed" => "automatic",
+            _ => return Err("unexpected product"),
+        };
+        Ok(Self::FailedPartialRefund {
+            amount: refund_cents()?,
+            capture_mode,
+        })
+    }
+
     fn status(self) -> &'static str {
         match self {
-            Self::Accredited | Self::FailedPartialRefund(_) => "processed",
+            Self::Accredited | Self::FailedPartialRefund { .. } => "processed",
             Self::IssuerDeclined => "failed",
+        }
+    }
+
+    fn valid_amount(self, total: u64) -> bool {
+        match self {
+            Self::FailedPartialRefund { amount, .. } => (1..total).contains(&amount),
+            Self::Accredited | Self::IssuerDeclined => true,
         }
     }
 }
@@ -104,12 +131,15 @@ fn api_card(order: &OrderResponse, cents: u64, payment: &str, outcome: CardOutco
         return false;
     };
     let activity = match outcome {
-        CardOutcome::FailedPartialRefund(amount) => {
+        CardOutcome::FailedPartialRefund {
+            amount,
+            capture_mode,
+        } => {
             let Some([refund]) = tx.refunds.as_deref() else {
                 return false;
             };
-            order.capture_mode.as_deref() == Some("manual")
-                && (1..cents).contains(&amount)
+            order.capture_mode.as_deref() == Some(capture_mode)
+                && outcome.valid_amount(cents)
                 && refund
                     .id
                     .as_ref()
@@ -174,7 +204,7 @@ fn visa_result(
         && payment.tip_amount.as_ref().is_none_or(zero)
         && payment.taxes_amount.as_ref().is_none_or(zero)
         && match outcome {
-            CardOutcome::Accredited | CardOutcome::FailedPartialRefund(_) => {
+            CardOutcome::Accredited | CardOutcome::FailedPartialRefund { .. } => {
                 order.status_detail.as_deref() == Some("accredited")
                     && payment.status_detail.as_deref() == Some("accredited")
                     && order.total_paid_amount.as_ref().is_some_and(full)
@@ -268,7 +298,7 @@ impl Sale {
                         OrderCheck::ProAccredited => *status == "processed",
                         OrderCheck::ApiCard(payment, outcome) => {
                             *status == outcome.status()
-                                && !matches!(outcome, CardOutcome::FailedPartialRefund(n) if !(1..self.cents).contains(n))
+                                && outcome.valid_amount(self.cents)
                                 && payment.strip_prefix("PAY").is_some_and(|suffix| {
                                     (1..=61).contains(&suffix.len())
                                         && suffix.bytes().all(|c| c.is_ascii_alphanumeric())
@@ -514,16 +544,12 @@ async fn isolated_checkout_readback() -> Check {
             app = required("COBRIZO_TEST_APPLICATION")?;
             Product::Preference(&app)
         }
-        "api_card_accredited" | "api_card_declined" | "api_card_refund_failed" => {
-            let outcome = match kind.as_str() {
-                "api_card_refund_failed" => CardOutcome::FailedPartialRefund(
-                    required("COBRIZO_TEST_REFUND_CENTS")?
-                        .parse()
-                        .map_err(|_| "invalid refund amount")?,
-                ),
-                "api_card_declined" => CardOutcome::IssuerDeclined,
-                _ => CardOutcome::Accredited,
-            };
+        kind if kind.starts_with("api_card_") => {
+            let outcome = CardOutcome::from_product(kind, || {
+                required("COBRIZO_TEST_REFUND_CENTS")?
+                    .parse()
+                    .map_err(|_| "invalid refund amount")
+            })?;
             app = required("COBRIZO_TEST_APPLICATION")?;
             payment = required("COBRIZO_TEST_PAYMENT")?;
             status = required("COBRIZO_TEST_STATUS")?;
@@ -1609,17 +1635,46 @@ async fn api_card_decline_requires_an_issuer_rejection_and_no_paid_amount() {
     }
 }
 
+#[test]
+fn only_failed_refund_products_require_the_independent_refund_amount() {
+    let unused = || panic!("unexpected refund amount lookup");
+    assert!(matches!(
+        CardOutcome::from_product("api_card_accredited", unused),
+        Ok(CardOutcome::Accredited)
+    ));
+    assert!(matches!(
+        CardOutcome::from_product("api_card_declined", unused),
+        Ok(CardOutcome::IssuerDeclined)
+    ));
+    assert!(CardOutcome::from_product("api_card_unknown", unused).is_err());
+    for kind in ["api_card_refund_failed", "api_card_auto_refund_failed"] {
+        assert!(CardOutcome::from_product(kind, || Err("missing amount")).is_err());
+    }
+}
+
 #[tokio::test]
 async fn failed_partial_refund_requires_a_single_failed_record_on_the_captured_payment() {
+    check_failed_refund("api_card_refund_failed", "manual", "automatic").await;
+}
+
+#[tokio::test]
+async fn automatic_failed_partial_refund_rejects_other_or_missing_capture_modes() {
+    check_failed_refund("api_card_auto_refund_failed", "automatic", "manual").await;
+}
+
+async fn check_failed_refund(kind: &str, capture: &str, other: &str) {
     use serde_json::json;
     let product = |amount| Product::Order {
         app: "81",
         status: "processed",
-        check: OrderCheck::ApiCard("PAYTST1", CardOutcome::FailedPartialRefund(amount)),
+        check: OrderCheck::ApiCard(
+            "PAYTST1",
+            CardOutcome::from_product(kind, || Ok(amount)).unwrap(),
+        ),
     };
     let mut receipt = pro_visa();
     receipt["processing_mode"] = json!("automatic");
-    receipt["capture_mode"] = json!("manual");
+    receipt["capture_mode"] = json!(capture);
 
     let failed =
         json!({"id":"REFTST1","transaction_id":"PAYTST1","amount":"501.00","status":"failed"});
@@ -1642,9 +1697,20 @@ async fn failed_partial_refund_requires_a_single_failed_record_on_the_captured_p
     for amount in [0, 250_100, 250_101] {
         assert!(sale().validate(&product(amount)).is_err());
     }
+    let mut missing = receipt.clone();
+    missing.as_object_mut().unwrap().remove("capture_mode");
+    simulate(
+        sale(),
+        product(50_100),
+        &[AR_USER, &missing.to_string()],
+        Err("unexpected checkout test receipt"),
+    )
+    .await;
     for (path, wrong) in [
         ("/processing_mode", json!("manual")),
-        ("/capture_mode", json!("automatic")),
+        ("/capture_mode", json!(other)),
+        ("/capture_mode", json!("automatic_async")),
+        ("/capture_mode", json!(null)),
         ("/status_detail", json!("partially_refunded")),
         ("/total_paid_amount", json!("2000")),
         ("/transactions/payments/0/paid_amount", json!("2000")),

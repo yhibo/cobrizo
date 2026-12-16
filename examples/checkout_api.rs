@@ -417,7 +417,12 @@ fn automatic_draft(reference: &str, token: &str) -> Result<order::Create> {
     })
 }
 
-async fn automatic_processing(client: &Client) -> Result {
+struct VisaSale {
+    order: Id,
+    payment: Id,
+}
+
+async fn automatic_processing(client: &Client) -> Result<VisaSale> {
     let orders = client.order();
     let draft = automatic_draft("card-4", "fixture-automatic")?;
     let created = orders.create(&draft, &"open-4".parse()?).await?;
@@ -428,7 +433,10 @@ async fn automatic_processing(client: &Client) -> Result {
     if current.id != created.id || automatic_visa(&current)? != original_payment {
         return Err("automatic order or payment changed on readback".into());
     }
-    Ok(())
+    Ok(VisaSale {
+        order: current.id,
+        payment: original_payment.clone(),
+    })
 }
 
 // This fixture models one OTHE test. Neither that label nor HTTP 402 alone
@@ -652,11 +660,18 @@ fn check_failed_refund(
     else {
         return Err("expected one refund attempt".into());
     };
+    if original.capture_mode.as_deref() == Some("automatic") {
+        visa_id(current, card)?;
+    }
     if current.id != original.id
         || current.processing_mode != original.processing_mode
         || current.capture_mode != original.capture_mode
         || card.id.as_ref() != Some(transaction)
         || card_terms(card)? != card_terms(original_card)?
+        || attempt
+            .id
+            .as_ref()
+            .is_none_or(|id| id == transaction || id == &current.id)
         || attempt.transaction_id.as_deref() != Some(transaction.as_str())
         || attempt.status.as_deref() != Some("failed")
         || cents(attempt.amount.as_ref()) != Some(amount)
@@ -666,17 +681,29 @@ fn check_failed_refund(
     Ok(())
 }
 
+struct PartialRefund {
+    amount: Amount,
+    cents: u64,
+}
+
+impl PartialRefund {
+    fn parse(value: &str, total: u64) -> Result<Self> {
+        let amount: Amount = value.parse()?;
+        let cents = amount
+            .to_minor_units(2)
+            .filter(|v| (1..total).contains(v))
+            .ok_or("expected a partial refund")?;
+        Ok(Self { amount, cents })
+    }
+}
+
 async fn capture_and_refund(
     client: &Client,
     sale: u64,
     total: u64,
     refund: &str,
 ) -> Result<RefundOutcome> {
-    let amount: Amount = refund.parse()?;
-    let refund_cents = amount
-        .to_minor_units(2)
-        .filter(|v| *v > 0 && *v < total)
-        .ok_or("expected a partial refund")?;
+    let partial = PartialRefund::parse(refund, total)?;
     let orders = client.order();
     // Another order was processed automatically with capture_mode set to manual.
     let id = format!("ORD{sale}").parse()?;
@@ -726,19 +753,31 @@ async fn capture_and_refund(
     {
         return Err("capture readback differs from the hold".into());
     }
+    request_partial(client, sale, &paid, original_payment, partial).await
+}
+
+// Use the same refund request and reconciliation for either capture mode.
+async fn request_partial(
+    client: &Client,
+    sale: u64,
+    paid: &order::OrderResponse,
+    original_payment: &Id,
+    refund: PartialRefund,
+) -> Result<RefundOutcome> {
+    let orders = client.order();
     let partial = order::Refund {
         transactions: Some(vec![order::TransactionRefundRequest {
             id: Some(original_payment.clone()),
-            amount: Some(amount),
+            amount: Some(refund.amount),
         }]),
         ..Default::default()
     };
     match orders
-        .refund(&id, &partial, &format!("partial-{sale}").parse()?)
+        .refund(&paid.id, &partial, &format!("partial-{sale}").parse()?)
         .await
     {
         Ok(receipt) => {
-            confirm_refund(client, &paid, &receipt, refund_cents).await?;
+            confirm_refund(client, paid, &receipt, refund.cents).await?;
             Ok(RefundOutcome::Processed)
         }
         Err(Error::Request {
@@ -747,12 +786,27 @@ async fn capture_and_refund(
             ..
         }) => {
             // Never repeat the POST or subtract the requested amount on 422.
-            let current = orders.get(&id).await?;
-            check_failed_refund(&paid, &current, refund_cents)?;
+            let current = orders.get(&paid.id).await?;
+            check_failed_refund(paid, &current, refund.cents)?;
             Ok(RefundOutcome::Failed)
         }
         Err(error) => Err(error.into()),
     }
+}
+
+// A separate shop decision on the earlier automatic Visa sale. Revalidate
+// both IDs against the original intent before sending the refund request.
+async fn automatic_refund_control(client: &Client, sale: &VisaSale) -> Result {
+    let paid = client.order().get(&sale.order).await?;
+    let payment = automatic_visa(&paid)?;
+    if paid.id != sale.order || payment != &sale.payment {
+        return Err("automatic sale changed before refund".into());
+    }
+    let partial = PartialRefund::parse("501.00", VISA_CENTS)?;
+    if request_partial(client, 4, &paid, payment, partial).await? != RefundOutcome::Failed {
+        return Err("expected a failed automatic sale refund".into());
+    }
+    Ok(())
 }
 
 async fn manual_capture(client: &Client, sale: u64) -> Result {
@@ -912,9 +966,38 @@ mod failed {
     pub fn current() -> Value {
         let mut receipt = paid();
         receipt["transactions"]["refunds"] = json!([{
-            "transaction_id":"PAY7","amount":"501.00","status":"failed"
+            "id":"REF7","transaction_id":"PAY7","amount":"501.00","status":"failed"
         }]);
         receipt
+    }
+
+    fn rejection(path: &str, key: &str, payment: &str) -> Result<Step> {
+        Ok(Step::json(
+            "POST",
+            path,
+            Some(&key.parse()?),
+            json!({"transactions":[{"id":payment,"amount":"501.00"}]}),
+            json!({"errors":[{
+                "code":"unprocessable_entity","message":"Post processing rejected the operation."
+            }]}),
+        )
+        .status(422))
+    }
+
+    pub fn automatic_current() -> Value {
+        let mut receipt = super::fixture::automatic();
+        receipt["transactions"]["refunds"] = json!([{
+            "id":"REFTST4","transaction_id":"PAYTST4","amount":"501.00","status":"failed"
+        }]);
+        receipt
+    }
+
+    pub fn automatic_steps(current: Value) -> Result<Vec<Step>> {
+        Ok(vec![
+            Step::get("/v1/orders/ORDTST4", super::fixture::automatic()),
+            rejection("/v1/orders/ORDTST4/refund", "partial-4", "PAYTST4")?,
+            Step::get("/v1/orders/ORDTST4", current),
+        ])
     }
 
     pub fn steps(current: Value) -> Result<Vec<Step>> {
@@ -925,9 +1008,6 @@ mod failed {
                 "id":"PAY7","amount":"2501","status":"processed","status_detail":"accredited"
             }]}
         });
-        let rejection = json!({"errors":[{
-            "code":"unprocessable_entity","message":"Post processing rejected the operation."
-        }]});
         Ok(vec![
             Step::get("/v1/orders/ORD7", hold),
             Step::post(
@@ -937,14 +1017,7 @@ mod failed {
                 Some(capture),
             ),
             Step::get("/v1/orders/ORD7", paid()),
-            Step::json(
-                "POST",
-                "/v1/orders/ORD7/refund",
-                Some(&"partial-7".parse()?),
-                json!({"transactions":[{"id":"PAY7","amount":"501.00"}]}),
-                rejection,
-            )
-            .status(422),
+            rejection("/v1/orders/ORD7/refund", "partial-7", "PAY7")?,
             Step::get("/v1/orders/ORD7", current),
         ])
     }
@@ -958,17 +1031,19 @@ async fn main() -> Result {
         brief::refund(),
     )?);
     steps.extend(failed::steps(failed::current())?);
+    steps.extend(failed::automatic_steps(failed::automatic_current())?);
     let (client, server) = server::simulate(steps).await?;
-    automatic_processing(&client).await?;
+    let visa = automatic_processing(&client).await?;
     automatic_decline(&client).await?;
     manual_processing(&client).await?;
     manual_capture(&client, 2).await?;
     one_participant(&client).await?;
     manual_capture(&client, 6).await?;
     failed_partial_refund(&client).await?;
+    automatic_refund_control(&client, &visa).await?;
     server.await??;
     println!(
-        "Verified local card processing, decline and capture recovery, three refund scopes and a failed refund after HTTP 422."
+        "Verified local card processing, decline and capture recovery, three refund scopes and HTTP 422 after manual and automatic capture."
     );
     Ok(())
 }
@@ -983,7 +1058,10 @@ mod tests {
         main()
     }
 
-    async fn rejected(run: impl AsyncFn(&Client) -> Result, steps: Vec<server::Step>) -> Result {
+    async fn rejected<T>(
+        run: impl AsyncFn(&Client) -> Result<T>,
+        steps: Vec<server::Step>,
+    ) -> Result {
         let (client, server) = server::simulate(steps).await?;
         let result = run(&client).await;
         server.await??;
@@ -992,7 +1070,7 @@ mod tests {
         match result {
             Err(error) if error.is::<cobrizo::Error>() => Err(error),
             Err(_) => Ok(()),
-            Ok(()) => Err("accepted a conflicting receipt".into()),
+            Ok(_) => Err("accepted a conflicting receipt".into()),
         }
     }
 
@@ -1023,6 +1101,9 @@ mod tests {
             (pay, "confirmed_amount", json!("2500.99")),
             ("/transactions", "refunds", json!([])),
             ("/transactions", "refunds", json!([duplicate, duplicate])),
+            (attempt, "id", json!(null)),
+            (attempt, "id", json!("PAY7")),
+            (attempt, "id", json!("ORD7")),
             (attempt, "status", json!("processed")),
             (attempt, "status", json!("processing")),
             (attempt, "transaction_id", json!("PAY8")),
@@ -1031,6 +1112,54 @@ mod tests {
             let mut current = failed::current();
             current.pointer_mut(path).ok_or("missing refund field")?[field] = value;
             rejected(failed_partial_refund, failed::steps(current)?).await?;
+        }
+        Ok(())
+    }
+
+    async fn automatic_sale_and_refund(client: &Client) -> Result {
+        let visa = automatic_processing(client).await?;
+        automatic_refund_control(client, &visa).await
+    }
+
+    fn created_sale(paid: serde_json::Value) -> Result<Vec<server::Step>> {
+        Ok(vec![
+            fixture::automatic_post(paid.clone())?,
+            server::Step::get("/v1/orders/ORDTST4", paid),
+        ])
+    }
+
+    #[tokio::test]
+    async fn a_different_payment_at_creation_blocks_the_later_refund() -> Result {
+        let mut original = fixture::automatic();
+        original["transactions"]["payments"][0]["id"] = json!("PAYTST9");
+        let mut steps = created_sale(original)?;
+        steps.push(server::Step::get(
+            "/v1/orders/ORDTST4",
+            fixture::automatic(),
+        ));
+        rejected(automatic_sale_and_refund, steps).await
+    }
+
+    #[tokio::test]
+    async fn automatic_refund_checks_the_stored_payment_before_and_after_the_422() -> Result {
+        for (path, value) in [
+            ("/capture_mode", json!("manual")),
+            ("/id", json!("ORDTST5")),
+            ("/transactions/payments/0/id", json!("PAYTST5")),
+            ("/transactions/payments/0/attempt_number", json!(2)),
+            ("/transactions/payments/0/paid_amount", json!("2000.00")),
+        ] {
+            let mut before = fixture::automatic();
+            *before.pointer_mut(path).ok_or("missing payment field")? = value.clone();
+            let mut steps = created_sale(fixture::automatic())?;
+            steps.push(server::Step::get("/v1/orders/ORDTST4", before));
+            rejected(automatic_sale_and_refund, steps).await?;
+
+            let mut after = failed::automatic_current();
+            *after.pointer_mut(path).ok_or("missing payment field")? = value;
+            let mut steps = created_sale(fixture::automatic())?;
+            steps.extend(failed::automatic_steps(after)?);
+            rejected(automatic_sale_and_refund, steps).await?;
         }
         Ok(())
     }

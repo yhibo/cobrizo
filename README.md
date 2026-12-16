@@ -173,6 +173,8 @@ The [API map](docs/coverage.md) covers 81 methods across 19 resources from the [
 | [Point in Argentina](docs/argentina-tests.md#point-with-a-virtual-terminal) | GETs confirmed all six simulated statuses on a virtual terminal, including [a Visa Debit decline](docs/argentina-tests.md#point-debit-decline), [a full refund after a QR simulation](docs/argentina-tests.md#point-qr-method-and-refund-receipt) and [a delayed transition to `action_required`](docs/argentina-tests.md#point-qr-decline-and-terminal-check). We also queried the terminal list and verified [API cancellation](docs/argentina-tests.md#point-api-cancellation) from `created`. A separate [refund request](docs/argentina-tests.md#point-refund-after-simulated-accreditation) returned 412. A later GET still showed the payment as accredited. Hardware and `cancel_at_terminal` remain unverified. A [three-installment preset](docs/argentina-tests.md#point-installment-preset) returned HTTP 400. The [catalog](docs/argentina-tests.md#point-catalog-check) returned different types for Visa. We verified one Visa credit quote for ARS 1,000 with single and multiple installment options. Terminal financing remains unverified. |
 | [Checkout Pro reconciliation](tests/hosted_checkout.rs) | Local tests cover Preferences and Orders, a signed test event, a fresh payment lookup, Merchant Order reconciliation, duplicate delivery and [uncertain cancellation](tests/hosted_cancel.rs). Cobrizo decoded an [Argentine Merchant Orders response](docs/argentina-tests.md#merchant-orders-search) with `elements: null` and an explicit zero total. |
 | [Manual Visa capture in Argentina](docs/argentina-tests.md#manual-visa-capture-and-a-failed-partial-refund) | The test order and payment both confirmed ARS 2,501.00 captured. A partial refund of ARS 501.00 returned HTTP 422. GET showed a failed refund linked to the original payment. |
+| [Signed Checkout API webhook in Argentina](docs/argentina-tests.md#signed-order-webhook-and-automatic-capture) | Cobrizo verified a dashboard simulation and an `order.processed` delivery from a test purchase. Changing the signed order ID failed verification. We matched the order separately through the test panel and API. |
+| [Automatic Visa capture in Argentina](docs/argentina-tests.md#partial-refund-after-automatic-capture) | A separate ARS 501.00 refund returned HTTP 422. A later read confirmed one failed attempt and the original ARS 2,501.00 payment. A successful partial refund remains unverified. |
 | [Manual capture and partial refunds](docs/flows.md#manual-capture-and-partial-refunds) | The local example verifies the original order after a pending capture. Tests cover refund conflicts and [signed Checkout API events](docs/notifications.md#checkout-api-order-events) arriving before accreditation. |
 | [Checkout API and Payments](tests/checkout_flows.rs) | Local HTTP checks for creation, capture, uncertain responses, holds, rejection, pending cash vouchers and partial refunds. |
 | [Customers and subscriptions](tests/recurring_flows.rs) | [In Argentina](docs/argentina-tests.md#matching-a-customer-by-email-and-id), we verified creation, empty and matching email searches and lookup by ID. Profile updates and removal, saved cards, plans and subscriptions have local coverage. |
@@ -182,12 +184,12 @@ The [API map](docs/coverage.md) covers 81 methods across 19 resources from the [
 Repeat the local Checkout and Point cases without credentials.
 
 ```sh
-cargo test --locked --test hosted_checkout --test hosted_cancel --test checkout_flows --test checkout_compat
+cargo test --locked --test hosted_checkout --test hosted_cancel --test checkout_flows --test checkout_compat --test checkout_order_webhook
 cargo test --locked --test platform_flows --test point_response --test node_variants
 cargo test --locked --features sandbox --test sandbox
 ```
 
-We still need to verify buyer payments on QR orders using `mode=static`, plus webhook delivery and partial QR refunds. The [optional readback](docs/verification.md#optional-checkout-readback) checks an existing test sale without creating another charge.
+For QR, we still need to verify buyer payments with `mode=static`, webhook delivery and partial refunds. The [optional readback](docs/verification.md#optional-checkout-readback) checks an existing test sale without creating another charge.
 
 ## Verify and contribute
 
