@@ -27,6 +27,12 @@ Expected output is `Verified a local Checkout Pro preference in ARS.`
 
 The example checks the JSON for two notebooks at ARS 1,250.50 each. It sends a POST and a GET to a [local HTTP simulator](../examples/support/server.rs) and compares the ID, sale reference and items. It needs no account or credentials. It never contacts Mercado Pago or tests a buyer payment.
 
+### Reconcile a registered buyer
+
+Run `cargo run --locked --example merchant_orders` for a separate [local sale](../examples/merchant_orders.rs). The merchant already knows the registered buyer's Mercado Pago ID. The example checks `payer.id` on both the Merchant Order and the payment against that saved ID. Two receipts can agree with one another and still belong to someone else. The [fulfillment test](../tests/hosted_checkout.rs) covers this case as well as missing buyer data and conflicting refunds.
+
+Apply this requirement only when the sale is tied to a known account. A guest payment may lack a buyer ID. Keep the [hosted checkout result](argentina-tests.md#hosted-checkout-from-a-preference) separate from the local simulation.
+
 ## Build the request on your server
 
 Use prices from your catalog. Verify the item ID, title, positive quantity, currency and price before sending. The [Rust models](../src/preference/models.rs) allow omitted fields, so serialization alone cannot enforce the product rules.

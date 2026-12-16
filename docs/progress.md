@@ -1,5 +1,7 @@
 # Implementation ledger
 
+- [Preferences checkout](argentina-tests.md#hosted-checkout-from-a-preference) opened in a private browser. The exact Merchant Orders search returned zero before and after opening. The buyer login did not complete. [Local reconciliation](checkout-pro.md#reconcile-a-registered-buyer) now checks the expected registered buyer on both receipts.
+
 - Added [static QR cancellation](verification.md#static-qr-cancellation), [preference identity](verification.md#preference-identity-only) and automatic [Visa accreditation](verification.md#optional-checkout-readback) checks. The new readers have loopback coverage. A [QR decline](qr.md#an-open-order-after-a-scan) requires separate buyer evidence.
 - The [executable API map](coverage.md#executable-examples) covers all 19 Go packages and the additional QR, Point, pricing and webhook examples. [External reads](verification.md#provider-readbacks) are a smaller opt-in set.
 - The [Point installment preset](argentina-tests.md#point-installment-preset) returned HTTP 400. The [Point catalog](argentina-tests.md#point-catalog-check) failed the uniform Visa check. The separate offer test verified Visa credit for ARS 1,000 with both single and multiple installments in one quote. Terminal acceptance remains open.

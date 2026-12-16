@@ -1,6 +1,7 @@
 //! Two independent integrations on loopback. A hosted checkout already has a
-//! Merchant Order when the simulated buyer pays. The last example creates a
-//! different Merchant Order explicitly, for a separate integration.
+//! Merchant Order when the simulated buyer pays. This sale requires the
+//! registered buyer saved by the shop. A guest checkout may lack a payer ID.
+//! The last example creates a separate, unpaid Merchant Order explicitly.
 //! Fixed idempotency keys are local fixtures. Persist one key per write.
 #[path = "support/online/merchant_orders.rs"]
 mod fixture;
@@ -107,7 +108,14 @@ fn test_order(order: &merchant_order::MerchantOrderResponse) -> bool {
         })
 }
 
-async fn reconcile_hosted_sale(client: &Client, preference_id: &Id) -> Result {
+async fn reconcile_hosted_sale(
+    client: &Client,
+    preference_id: &Id,
+    registered_buyer: u64,
+) -> Result {
+    if matches!(registered_buyer, 0 | 42) {
+        return Err("expected a registered buyer distinct from the seller".into());
+    }
     let orders = client.merchant_order();
     let page = orders
         .search(&merchant_order::Search {
@@ -122,6 +130,11 @@ async fn reconcile_hosted_sale(client: &Client, preference_id: &Id) -> Result {
     if page.total != Some(1)
         || !test_order(candidate)
         || candidate.preference_id.as_deref() != Some(preference_id.as_str())
+        || candidate
+            .payer
+            .as_ref()
+            .and_then(|p| p.id)
+            .is_some_and(|id| id != registered_buyer)
     {
         return Err("unexpected Merchant Order search result".into());
     }
@@ -134,10 +147,12 @@ async fn reconcile_hosted_sale(client: &Client, preference_id: &Id) -> Result {
         || order.preference_id != candidate.preference_id
         || order.application_id.as_deref() != Some("43")
         || order.collector.as_ref().and_then(|c| c.id) != Some(42)
+        || order.payer.as_ref().and_then(|p| p.id) != Some(registered_buyer)
         || order.site_id.as_deref() != Some("MLA")
         || order.external_reference.as_deref() != Some("hosted-1")
         || order.cancelled != Some(false)
         || order.status.as_deref() != Some("closed")
+        || order.order_status.as_deref().is_some_and(|s| s != "paid")
         || cents(order.total_amount.as_ref()) != Some(120_000)
         || cents(order.paid_amount.as_ref()) != Some(120_000)
         || cents(order.refunded_amount.as_ref()) != Some(0)
@@ -153,8 +168,17 @@ async fn reconcile_hosted_sale(client: &Client, preference_id: &Id) -> Result {
     let payment = client.payment().get(&id).await?;
     if payment.id != id
         || payment.live_mode != Some(false)
-        || payment.order.as_ref().and_then(|o| o.id.as_ref()) != Some(&order.id)
+        || payment.order.as_ref().is_none_or(|o| {
+            o.id.as_ref() != Some(&order.id)
+                || o.kind.as_deref().is_some_and(|k| k != "mercadopago")
+        })
+        || payment.refunds.as_ref().is_some_and(|r| !r.is_empty())
         || payment.collector_id != Some(42)
+        || payment
+            .payer
+            .as_ref()
+            .and_then(|p| p.id.as_ref())
+            .is_none_or(|id| id.as_str() != registered_buyer.to_string())
         || payment.external_reference != order.external_reference
         || payment.status != leg.status
         || payment.captured != Some(true)
@@ -214,14 +238,21 @@ async fn separate_merchant_order(client: &Client) -> Result {
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result {
     let (client, server) = server::simulate(fixture::steps()?).await?;
+    // The shop already knows this buyer's Mercado Pago ID before checkout.
+    let registered_buyer = 44;
     let preference_id = recover_preference(&client).await?;
-    reconcile_hosted_sale(&client, &preference_id).await?;
+    reconcile_hosted_sale(&client, &preference_id, registered_buyer).await?;
     separate_merchant_order(&client).await?;
     server.await??;
     println!(
         "Recovered a local preference, reconciled one payment and updated a separate unpaid Merchant Order."
     );
     Ok(())
+}
+
+#[test]
+fn reconcile_a_registered_buyer_and_update_a_separate_unpaid_order() -> Result {
+    main()
 }
 
 #[test]

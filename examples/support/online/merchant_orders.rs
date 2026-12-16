@@ -49,14 +49,14 @@ pub(super) fn steps() -> Result<Vec<Step>, Error> {
             json!({
                 "id":501,"preference_id":"PREF1","is_test":true,"status":"closed","cancelled":false,
                 "application_id":"43","site_id":"MLA","external_reference":"hosted-1","collector":{"id":42},
-                "paid_amount":1200,"total_amount":1200,"refunded_amount":0,
+                "payer":{"id":44},"paid_amount":1200,"total_amount":1200,"refunded_amount":0,
                 "payments":[{"id":701,"status":"approved","currency_id":"ARS","transaction_amount":1200,"amount_refunded":0}]
             }),
         ),
         Step::get(
             "/v1/payments/701",
             json!({
-                "id":701,"collector_id":42,"live_mode":false,"external_reference":"hosted-1",
+                "id":701,"collector_id":42,"payer":{"id":"44"},"live_mode":false,"external_reference":"hosted-1",
                 "order":{"type":"mercadopago","id":"501"},"status":"approved","captured":true,
                 "transaction_amount":1200,"transaction_amount_refunded":0,"currency_id":"ARS"
             }),

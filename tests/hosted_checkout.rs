@@ -1,5 +1,6 @@
 //! Hosted Checkout Pro on loopback. The merchant owns the sale record and
 //! fulfillment policy. These synthetic sales allow only one full ARS payment.
+//! Only the Preferences sale requires a specific registered buyer.
 mod common;
 #[path = "common/sequence.rs"]
 mod sequence;
@@ -20,6 +21,7 @@ const REFERENCE: &str = "sale-100";
 const CENTS: u64 = 250_100;
 const SELLER: u64 = 1001;
 const APP: &str = "1002";
+const REGISTERED_BUYER: u64 = 1003;
 
 // Independently signed with Python hmac.digest as described in docs/notifications.md.
 const PAYMENT: &str =
@@ -47,7 +49,13 @@ fn approved(payment: &payment::PaymentResponse, id: &Id) -> bool {
         && payment.live_mode == Some(false)
         && payment.status.as_deref() == Some("approved")
         && payment.captured == Some(true)
+        && payment.refunds.as_ref().is_none_or(Vec::is_empty)
         && payment.collector_id == Some(SELLER)
+        && payment
+            .payer
+            .as_ref()
+            .and_then(|p| p.id.as_ref())
+            .is_some_and(|id| id.as_str() == REGISTERED_BUYER.to_string())
         && payment.external_reference.as_deref() == Some(REFERENCE)
         && payment.currency_id.as_ref().map(|c| c.as_str()) == Some("ARS")
         && payment.transaction_amount.as_ref().and_then(cents) == Some(CENTS)
@@ -72,9 +80,11 @@ fn matches_merchant_order(
         && order.application_id.as_deref() == Some(APP)
         && order.preference_id.as_deref() == Some(preference_id.as_str())
         && order.collector.as_ref().and_then(|c| c.id) == Some(SELLER)
+        && order.payer.as_ref().and_then(|p| p.id) == Some(REGISTERED_BUYER)
         && order.site_id.as_deref() == Some("MLA")
         && order.external_reference.as_deref() == Some(REFERENCE)
         && order.status.as_deref() == Some("closed")
+        && order.order_status.as_deref().is_none_or(|s| s == "paid")
         && order.cancelled == Some(false)
         && order.refunded_amount.as_ref().and_then(cents) == Some(0)
         && order.total_amount.as_ref().and_then(cents) == Some(CENTS)
@@ -93,26 +103,52 @@ fn matches_merchant_order(
 fn merchant_receipt() -> Value {
     json!({"id":501,"is_test":true,"preference_id":"pref-101","application_id":APP,
         "site_id":"MLA","status":"closed","canceled":false,"external_reference":REFERENCE,
+        "payer":{"id":1003},
         "collector":{"id":SELLER},"total_amount":2501,"paid_amount":2501,"refunded_amount":0,
         "payments":[{"id":701,"transaction_amount":2501,"currency_id":"ARS",
             "status":"approved","amount_refunded":0}]})
 }
 
+fn approved_order_id<'a>(payment: &'a payment::PaymentResponse, id: &Id) -> Option<&'a Id> {
+    let link = payment.order.as_ref()?;
+    if !approved(payment, id) || link.kind.as_deref().is_some_and(|k| k != "mercadopago") {
+        return None;
+    }
+    link.id.as_ref()
+}
+
+fn can_fulfill(payment: Value, order: Value) -> bool {
+    let id = "701".parse().unwrap();
+    let preference = "pref-101".parse().unwrap();
+    let payment = serde_json::from_value(payment).unwrap();
+    let order = serde_json::from_value(order).unwrap();
+    approved_order_id(&payment, &id)
+        .is_some_and(|order_id| matches_merchant_order(&order, order_id, &preference, &id))
+}
+
+#[test]
+fn an_approved_payment_needs_a_consistent_merchant_order_link_and_no_reversals() {
+    for link in [
+        Value::Null,
+        json!({}),
+        json!({"id":"999"}),
+        json!({"id":"501","type":"other"}),
+    ] {
+        let mut payment = receipt();
+        payment["order"] = link;
+        assert!(!can_fulfill(payment, merchant_receipt()));
+    }
+    let mut payment = receipt();
+    payment["refunds"] = json!([{"id":99, "amount": 1}]);
+    assert!(!can_fulfill(payment, merchant_receipt()));
+    let mut order = merchant_receipt();
+    order["order_status"] = json!("payment_required");
+    assert!(!can_fulfill(receipt(), order));
+}
+
 #[test]
 fn a_test_payment_cannot_override_a_conflicting_merchant_order() {
-    let payment = serde_json::from_value(receipt()).unwrap();
-    let id = "701".parse().unwrap();
-    let order_id = "501".parse().unwrap();
-    let preference = "pref-101".parse().unwrap();
-    let allow = |value| {
-        approved(&payment, &id)
-            && matches_merchant_order(
-                &serde_json::from_value(value).unwrap(),
-                &order_id,
-                &preference,
-                &id,
-            )
-    };
+    let allow = |order| can_fulfill(receipt(), order);
     assert!(allow(merchant_receipt()));
     for (key, flag) in [("live_mode", true), ("is_test", false)] {
         for pointer in ["", "/payments/0"] {
@@ -140,9 +176,35 @@ fn a_test_payment_cannot_override_a_conflicting_merchant_order() {
 
 fn receipt() -> Value {
     json!({"id":701,"status":"approved","captured":true,"live_mode":false,
+        "payer":{"id":"1003"},
         "collector_id":SELLER,"external_reference":REFERENCE,"currency_id":"ARS",
         "transaction_amount":2501,"transaction_amount_refunded":0,
         "order":{"type":"mercadopago","id":"501"}})
+}
+
+#[test]
+fn both_receipts_must_identify_the_registered_buyer_saved_with_the_sale() {
+    assert!(can_fulfill(receipt(), merchant_receipt()));
+    for (case, payer) in [
+        ("seller as payer", json!({"id": SELLER})),
+        ("different buyer", json!({"id": 1004})),
+        ("missing ID", json!({})),
+        ("null payer", Value::Null),
+    ] {
+        let mut payment = receipt();
+        payment["payer"] = payer.clone();
+        let mut order = merchant_receipt();
+        order["payer"] = payer;
+        assert!(
+            !can_fulfill(payment.clone(), merchant_receipt()),
+            "payment, {case}"
+        );
+        assert!(
+            !can_fulfill(receipt(), order.clone()),
+            "Merchant Order, {case}"
+        );
+        assert!(!can_fulfill(payment, order), "both receipts, {case}");
+    }
 }
 
 fn assert_read(request: &common::Request, path: &str) {
@@ -229,12 +291,11 @@ async fn preference_payment_and_merchant_order_gate_one_fulfillment() {
     for attempt in 0..3 {
         let id = verified_id(PAYMENT, "701", body, "payment").unwrap();
         let payment = client.payment().get(&id).await.unwrap();
-        if !approved(&payment, &id) {
+        let Some(order_id) = approved_order_id(&payment, &id) else {
             assert_eq!(attempt, 0);
             assert!(fulfilled.is_empty());
             continue;
-        }
-        let order_id = payment.order.as_ref().unwrap().id.as_ref().unwrap();
+        };
         let mo = client.merchant_order().get(order_id).await.unwrap();
         assert!(matches_merchant_order(&mo, order_id, &pref.id, &id));
         assert_eq!(fulfilled.insert(REFERENCE), attempt == 1);

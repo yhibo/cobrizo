@@ -2,6 +2,8 @@
 
 ## 0.1.0 · Unreleased
 
+- Verified the [Preferences redirect](docs/argentina-tests.md#hosted-checkout-from-a-preference) up to payment selection in Argentina. Added [registered buyer checks](docs/checkout-pro.md#reconcile-a-registered-buyer) to local Merchant Orders reconciliation.
+
 - Reconciled an [issuer decline after HTTP 402](docs/argentina-tests.md#visa-issuer-decline-after-http-402) without repeating the request. Added an optional `api_card_declined` readback and a local example.
 - Verified [one automatic Visa payment](docs/argentina-tests.md#automatic-visa-approval) through Checkout API Orders in Argentina and added a [loopback example](examples/checkout_api.rs) for the original order and transaction IDs.
 - Preserved optional [environment flags on Merchant Orders and their payments](docs/migration.md#merchant-order-search-results). The example now rejects contradictory signals before following a payment ID.

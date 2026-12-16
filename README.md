@@ -48,7 +48,7 @@ Replace `qr_cart` with any name below. The merchant displays the ticket. The [bu
 | [`checkout_api`](examples/checkout_api.rs) | Verify Visa approval, recover a decline after HTTP 402, edit transactions, capture and refund, including one split recipient. |
 | [`vouchers`](examples/vouchers.rs) | Check unpaid Rapipago and Pago Fácil vouchers, then cancel Pago Fácil. |
 | [`checkout_mode`](examples/checkout_mode.rs) | Detect conflicting `live_mode` signals before proceeding. |
-| [`merchant_orders`](examples/merchant_orders.rs) | Recover a preference and match the merchant order to its payment. |
+| [`merchant_orders`](examples/merchant_orders.rs) | Recover a preference and match the merchant order and payment to the expected registered buyer. |
 | [`payment`](examples/payment.rs) | Inspect exact payment and partial refund serialization. |
 | [`payments`](examples/payments.rs) | Authorize, search, capture, cancel and refund through Payments. |
 | [`catalog`](examples/catalog.rs) | Check seller, documents, methods, installment quotes and a read retry. |
@@ -165,7 +165,7 @@ The [API map](docs/coverage.md) covers 81 methods across 19 resources from the [
 | Workflow | Evidence |
 |---|---|
 | [Checkout Pro via Orders](docs/checkout-pro.md) | The [Argentine test panel and Orders](docs/argentina-tests.md#guest-card-approval) showed one guest Visa payment of ARS 3,153.75 in one installment. The order and payment returned `processed/accredited`. A separate [Payments search](docs/argentina-tests.md#payments-search-environment-conflict) returned a candidate with `live_mode: true`. **Environment conflict unresolved.** |
-| [Checkout Pro via Preferences](docs/argentina-tests.md#checkout-pro-via-preferences) | A fresh ARS 2,501.00 cart passed the [identity check](docs/verification.md#preference-identity-only). The GET returned no boolean for `live_mode`. Search returned `true` for the same preference. Buyer payment remains unverified. |
+| [Checkout Pro via Preferences](docs/argentina-tests.md#hosted-checkout-from-a-preference) | We opened the hosted checkout for ARS 2,501.00. The [cart check](docs/verification.md#preference-identity-only) passed. GET omitted `live_mode` and search returned `true`. The scoped Merchant Orders count was zero before and after opening. Buyer payment remains unverified. |
 | [Checkout API order search](docs/argentina-tests.md#checkout-api-orders-search) | Page 2 with a page size of 1 returned an empty list with offset 1 and limit 1. We used a new synthetic reference. |
 | [Checkout API via Orders](docs/argentina-tests.md#automatic-visa-approval) | One automatic Visa credit order for ARS 2,501.00 in one installment returned `processed/accredited` on both the order and its payment. The [independent readback](docs/verification.md#optional-checkout-readback) matched both original IDs. Fields reported `live_mode: true` on the browser token. |
 | [Visa decline after HTTP 402](docs/argentina-tests.md#visa-issuer-decline-after-http-402) | A second search by reference found the order. Two reads confirmed `rejected_by_issuer` and a zero paid total. We sent the order once. |

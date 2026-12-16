@@ -486,6 +486,17 @@ The [Orders logs](https://www.mercadopago.com.ar/developers/es/docs/your-integra
 
 When reproducing the check, verify the product and credentials independently. Use [`single_result()`](migration.md#preference-response-fields) and compare the returned ID, application, seller, site and reference. The strict mode test requires `live_mode: false` in search. The identity-only test records both observations independently. Do not switch to a different URL, credential or buyer to work around conflicting evidence.
 
+### Hosted checkout from a preference
+
+In a separate run on December 15, 2026, we checked **Prueba** for Checkout Pro via Preferences and matched the Argentine test seller with the account listed for that credential. The test account panel showed a distinct Argentine buyer. We saved a fresh reference before sending one POST for two notebooks at ARS 1,250.50 each.
+
+1. The API returned HTTP 201. A direct GET matched the application, seller, preference ID, item, quantity, amount and reference. The first independent check did not confirm identity. We did not capture the reason. We resumed by reading the saved ID and reference, without a second POST.
+2. The [identity reader](verification.md#preference-identity-only) then confirmed one exact match. GET omitted `live_mode` and search returned `true`. A [Merchant Orders search](#merchant-orders-search) scoped to that preference, application, site and reference reported a total of zero **before opening checkout**.
+3. We verified the same preference and HTTPS destination again, then opened the returned [`init_point`](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/get-preference/get) in a private browser window. Mercado Pago offered account login, card and cash options. The login form reported an empty field after entry. We could not confirm the buyer session and did not submit a payment.
+4. After opening checkout, the same seller, preference lookup, preference search and Merchant Orders search returned HTTP 200. The cart still matched. The scoped Merchant Orders total remained zero.
+
+This verifies the redirect and payment selection screen. It does not establish buyer authentication, payment approval or why search reported a live flag before checkout. The [registered buyer example](../examples/merchant_orders.rs) demonstrates the remaining identity checks on loopback.
+
 ## Merchant Orders search
 
 On December 14, 2026, the **Checkout Pro via Preferences** test application ran a separate [Merchant Orders search](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/merchant-orders/search-merchant-order/get). We checked the application in **Prueba** and matched the Argentine seller, site `MLA` and tag `test_user` through `GET /users/me`. We used a new random reference, the test application ID, site, a one-minute creation window, `limit=1` and `offset=0`.

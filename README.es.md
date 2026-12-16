@@ -48,7 +48,7 @@ Reemplazá `qr_cart` por cualquier nombre de la tabla. El ticket lo muestra el c
 | [`checkout_api`](examples/checkout_api.rs) | Verificá una aprobación de Visa, conciliá un rechazo tras un HTTP 402, editá transacciones, capturá y devolvé incluso a un receptor del pago dividido. |
 | [`vouchers`](examples/vouchers.rs) | Verificá cupones impagos de Rapipago y Pago Fácil. Cancelá el de Pago Fácil. |
 | [`checkout_mode`](examples/checkout_mode.rs) | Detectá señales contradictorias de `live_mode` antes de avanzar. |
-| [`merchant_orders`](examples/merchant_orders.rs) | Recuperá una preferencia y vinculá la orden comercial con su pago. |
+| [`merchant_orders`](examples/merchant_orders.rs) | Recuperá una preferencia y verificá que la orden comercial y el pago correspondan al comprador registrado esperado. |
 | [`payment`](examples/payment.rs) | Revisá cómo se serializan un pago y una devolución parcial. |
 | [`payments`](examples/payments.rs) | Autorizá, buscá, capturá, cancelá y devolvé con Payments. |
 | [`catalog`](examples/catalog.rs) | Consultá vendedor, documentos, medios y cuotas. Probá un reintento de lectura. |
@@ -165,7 +165,7 @@ El [mapa de la API](docs/coverage.md) cubre los 81 métodos de 19 recursos del [
 | Flujo | Qué se comprobó |
 |---|---|
 | [Checkout Pro con Orders](docs/checkout-pro.es.md) | El [panel de Prueba de Argentina y Orders](docs/argentina-tests.md#guest-card-approval) mostraron una compra como invitado con Visa en una cuota por ARS 3.153,75. La orden y el pago devolvieron `processed/accredited`. Una [búsqueda en Payments](docs/argentina-tests.md#payments-search-environment-conflict) devolvió un posible pago con `live_mode: true`. **La discrepancia de entorno sigue abierta.** |
-| [Checkout Pro con Preferencias](docs/argentina-tests.md#checkout-pro-via-preferences) | Un carrito nuevo de ARS 2.501,00 pasó el [control de identidad](docs/verification.md#preference-identity-only). El GET no informó un valor booleano para `live_mode`. La búsqueda devolvió `true` para la misma preferencia. Falta verificar el pago del comprador. |
+| [Checkout Pro con Preferencias](docs/argentina-tests.md#hosted-checkout-from-a-preference) | Abrimos el checkout por ARS 2.501,00. El [control del carrito](docs/verification.md#preference-identity-only) pasó. El GET omitió `live_mode` y la búsqueda devolvió `true`. La consulta de órdenes comerciales dio cero antes y después de abrirlo. Falta verificar el pago del comprador. |
 | [Búsqueda de órdenes de Checkout API](docs/argentina-tests.md#checkout-api-orders-search) | Pedimos la página 2 con un resultado por página y una referencia ficticia nueva. Recibimos una lista vacía con `offset=1` y `limit=1`. |
 | [Checkout API con Orders](docs/argentina-tests.md#automatic-visa-approval) | Una orden automática de ARS 2.501,00 con Visa crédito en una cuota devolvió `processed/accredited` en la orden y en el pago. La [consulta independiente](docs/verification.md#optional-checkout-readback) confirmó ambos identificadores originales. Fields informó `live_mode: true` en el token del navegador. |
 | [Rechazo de Visa tras un HTTP 402](docs/argentina-tests.md#visa-issuer-decline-after-http-402) | La segunda búsqueda por referencia encontró la orden. Dos consultas confirmaron `rejected_by_issuer` y un total pagado de cero. Enviamos la orden una sola vez. |
