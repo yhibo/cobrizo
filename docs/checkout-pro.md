@@ -95,9 +95,17 @@ For a [cancellation](https://www.mercadopago.com.ar/developers/es/reference/onli
 
 ## Prepare an Argentine test purchase
 
-First confirm the application and credentials in **Prueba**. Isolate the buyer's browser from the seller session. For [Preferences](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/integration-test/test-purchases), use the separate test buyer account in a private window. For [Orders with a card](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/integration-test/test-purchase-with-card), start in a private window signed out and continue as a guest. Use only the fictional data from the relevant product guide.
+First confirm the application and credentials in **Prueba**. Isolate the buyer's browser from the seller session. Use only the fictional data from the relevant product guide.
+
+### Preferences with a test buyer
+
+For [Preferences](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/integration-test/test-purchases), use the separate test buyer account in a private window.
 
 In **Cuentas de prueba**, choose the buyer and use **Copiar nombre de usuario**. The [test account panel](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/test-accounts) may shorten the displayed name. In our [Argentine test](argentina-tests.md#hosted-checkout-from-a-preference), Chrome Incognito accepted the full username even though the sign-in prompt listed only a national ID, email or phone. The numeric **User ID** failed at sign-in. Keep it for reconciliation. Check the selected payment method before proceeding, as checkout can preselect wallet funds.
+
+### Orders as a guest
+
+For [Orders with a card](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/integration-test/test-purchase-with-card), start in a private window signed out and continue as a guest.
 
 1. **Use the published test data.** Select the Visa credit approval scenario in the Orders guide and one installment. In the [Argentine test](argentina-tests.md#guest-card-approval), the form rejected an ordinary example email despite the guide accepting any valid address. The [official sandbox example](https://www.mercadopago.com.ar/developers/es/reference/test_user/_users_test/post) under `@testuser.com` worked.
 2. **Check the original order before acting on an error.** Confirm the seller, application, reference, total, time window and payments. If the result is uncertain, space out reads of the same order and set a time limit. Leave the sale pending if it remains unresolved. Never repeat a purchase based on a missing paid total or a retained checkout URL.

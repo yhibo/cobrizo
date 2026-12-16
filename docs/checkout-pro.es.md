@@ -95,9 +95,17 @@ Antes de [cancelar](https://www.mercadopago.com.ar/developers/es/reference/onlin
 
 ## Prepará una compra de prueba en Argentina
 
-Verificá primero la aplicación y las credenciales en **Prueba**. Separá el navegador del comprador de la sesión del vendedor. Para [Preferencias](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/integration-test/test-purchases), usá la cuenta de comprador de prueba en una ventana privada. Para [Orders con tarjeta](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/integration-test/test-purchase-with-card), empezá en una ventana privada sin sesión iniciada y seguí como invitado. Usá únicamente los datos ficticios de la guía del producto.
+Verificá primero la aplicación y las credenciales en **Prueba**. Separá el navegador del comprador de la sesión del vendedor. Usá únicamente los datos ficticios de la guía del producto.
+
+### Preferencias con comprador de prueba
+
+Para [Preferencias](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/integration-test/test-purchases), usá la cuenta de comprador de prueba en una ventana privada.
 
 En **Cuentas de prueba**, buscá al comprador y usá **Copiar nombre de usuario**. El [panel](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/test-accounts) puede abreviar el nombre en pantalla. En la [prueba argentina](argentina-tests.md#hosted-checkout-from-a-preference), Chrome en modo incógnito aceptó el nombre completo aunque el formulario solo mencionaba DNI, correo o teléfono. El **User ID** numérico falló al ingresar. Guardalo para la conciliación. Revisá el medio de pago antes de seguir porque el checkout puede preseleccionar el saldo disponible.
+
+### Orders como invitado
+
+Para [Orders con tarjeta](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/integration-test/test-purchase-with-card), empezá en una ventana privada sin sesión iniciada y seguí como invitado.
 
 1. **Usá los datos de prueba publicados.** Elegí el escenario de aprobación con Visa de crédito de la guía de Orders y una cuota. En la [prueba argentina](argentina-tests.md#guest-card-approval), el formulario rechazó un correo de ejemplo aunque la guía admite cualquier dirección válida. Funcionó el [ejemplo oficial de prueba](https://www.mercadopago.com.ar/developers/es/reference/test_user/_users_test/post) del dominio `@testuser.com`.
 2. **Consultá la orden original ante un error.** Verificá el vendedor, la aplicación, la referencia, el importe, la vigencia y los pagos. Si el resultado es incierto, hacé consultas espaciadas de la misma orden con un límite de tiempo. Si la duda persiste, dejá la venta pendiente. Que falte el total abonado o que la API siga devolviendo el enlace no justifica repetir la compra.

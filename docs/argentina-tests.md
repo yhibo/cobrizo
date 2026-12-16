@@ -498,6 +498,8 @@ In a separate run on December 15, 2026, we checked **Prueba** for Checkout Pro v
 
 **December 16, 2026.** In the same test application, GET and search by reference again matched the December 15 cart. GET still supplied no boolean for `live_mode`, while search reported `true`. The scoped Merchant Orders search again reported zero matches.
 
+We inspected the hosted form in an isolated test account after independently checking the seller, buyer, application and cart. This browser observation does not resolve the mode discrepancy. For integrations, follow the [environment check](troubleshooting.md) before opening a checkout link.
+
 In Chrome Incognito, the sign-in form rejected the Argentine test buyer's numeric user ID and accepted the full username. Entering the password opened the buyer's home page. We checked the original preference and redirect again and opened the same cart in the signed-in window. Checkout recognized the test buyer and initially selected wallet funds. We chose **Nueva tarjeta** instead. The form recognized the test Visa and the `APRO` cardholder name. A subsequent lookup still reported zero Merchant Orders. This verifies access to the signed-in checkout. It does not confirm payment or explain the environment flag. The [registered buyer example](../examples/merchant_orders.rs) checks buyer identity on synthetic receipts.
 
 ### Catalog and empty searches in the Preferences application
