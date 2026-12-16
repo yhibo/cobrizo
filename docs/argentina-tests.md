@@ -446,13 +446,14 @@ A private test program performed both GETs. The IDs came from reconciliation aft
 
 ## Checkout environment diagnostics
 
-**Can `live_mode: true` appear during a test?** We observed it in three different places in Argentina. The cause is unconfirmed. A flag alone cannot establish that money moved or that a credential is safe to use. Verify the application and test seller independently.
+**Can `live_mode: true` appear during a test?** We observed it during several Argentine tests. The cause is unconfirmed. A flag alone cannot establish that money moved or that a credential is safe to use. Verify the application and test seller independently.
 
-| Source | What we could establish on December 13, 2026 | Where we stopped |
+| Source | What we could establish in December 2026 | Where we stopped |
 |---|---|---|
-| [Preferences search](#checkout-pro-via-preferences) | One result for the exact preference reported `true` before checkout. We did not record the mode on the original direct GET. | No redirect or buyer payment. |
-| [Checkout API Fields](#checkout-api-card-tokenization) | Two browser results reported `true`. The first check stopped before comparing keys. The second verified exact key equality. | Both results discarded in the browser. No token sent to our backend or card order created. |
-| [Payments search after Checkout Pro via Orders](#payments-search-environment-conflict) | One candidate reported `true` after a guest Visa approval in **Pagos de prueba**. Its identity remains unconfirmed. | No direct lookup of that candidate. |
+| [Preferences search](#checkout-pro-via-preferences) | One result for the exact preference reported `true` before checkout. We did not record the mode on the original direct GET. | No redirect or buyer payment in that December 13 run. |
+| [Checkout API Fields](#checkout-api-card-tokenization) | Two browser results reported `true`. The first check stopped before comparing keys. The second verified exact key equality. | Both results discarded in the browser on December 13. No token sent to our backend or card order created in those attempts. |
+| [Payments search after Checkout Pro via Orders](#payments-search-environment-conflict) | On December 13, one candidate reported `true` after a guest Visa approval in **Pagos de prueba**. Its identity remains unconfirmed. | No direct lookup of that candidate. |
+| [Payments search after Checkout Pro via Preferences](#registered-buyer-approval) | On December 16, a captured payment reported `true`. Both IDs linked it to the paid Merchant Order with `is_test: true`. | No direct payment or Merchant Order GET by ID. |
 
 **What the key check rules out.** In a new local page, we initialized MercadoPago.js v2 once with the public key from **Prueba** for the dedicated Checkout API Orders application. The local listener had already shut down when we used the official fictional Visa scenario. In the same [Fields response](https://github.com/mercadopago/sdk-js/blob/main/docs/fields.md), `public_key` exactly matched the selected key and `live_mode` was the boolean `true`. That rules out a different returned key in this attempt. Rust never handled the token. Discarding a result locally makes no claim about provider-side revocation.
 
@@ -502,9 +503,25 @@ We inspected the hosted form in an isolated test account after independently che
 
 In Chrome Incognito, the sign-in form rejected the Argentine test buyer's numeric user ID and accepted the full username. Entering the password opened the buyer's home page. We checked the original preference and redirect again and opened the same cart in the signed-in window. Checkout recognized the test buyer and initially selected wallet funds. We chose **Nueva tarjeta** instead. The form recognized the test Visa and the `APRO` cardholder name. A subsequent lookup still reported zero Merchant Orders.
 
-**Buyer verification after submission.** The review screen showed the newly entered test Visa and one interest-free installment of ARS 2,501.00. Both the product subtotal and the total due matched the original cart. We submitted the simulation once. Mercado Pago requested email verification of the test buyer. With verification still pending, we verified the seller, retrieved the preference by ID and repeated the preference and Merchant Orders searches. All four requests returned HTTP 200. The cart matched and the Merchant Orders search still reported zero results. We did not repeat the submission. This result establishes neither approval nor rejection. It does not resolve the environment flag.
+**Buyer verification after submission.** The review screen showed the newly entered test Visa and one interest-free installment of ARS 2,501.00. Both the product subtotal and the total due matched the original cart. We submitted the simulation once. Mercado Pago requested email verification of the test buyer. With verification still pending, we verified the seller, retrieved the preference by ID and repeated the preference and Merchant Orders searches. All four requests returned HTTP 200. The cart matched and the Merchant Orders search still reported zero results. We stopped at that prompt. These initial reads established neither approval nor rejection.
 
 The [test accounts guide](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/test-accounts) describes email verification at sign-in. We have not confirmed whether the same method works after submission. Keep verification codes in the provider interface. Reconcile the existing reference before any retry. The [registered buyer example](../examples/merchant_orders.rs) checks buyer identity on synthetic receipts.
+
+### Registered buyer approval
+
+On December 16, 2026, we resumed the same Argentine test cart. Immediately beforehand, seven read-only requests returned HTTP 200. The original cart still matched and the order and payment searches were empty. This time the signed-in buyer saw accreditation for one interest-free test Visa installment of ARS 2,501.00 without another email prompt. We kept the original preference and stopped all payment attempts.
+
+The first Merchant Orders search after accreditation still returned zero matches with the application, site, reference and preference filters combined. A follow-up using the preference ID alone prompted a separate read-only check. We do not know why the first search missed the order.
+
+| Check | Result of the five subsequent HTTP 200 responses |
+|---|---|
+| Seller lookup and preference GET and search | The Argentine test seller, original application, preference, cart and sale reference matched. GET omitted `live_mode`. Search reported `true`. |
+| Merchant Orders by `preference_id` | One `closed` order with `order_status: paid` and `is_test: true`. The expected buyer, seller, items, reference and amounts matched. The decoded row had no application ID. |
+| Payments by `external_reference` | One captured Visa payment in one installment, `approved/accredited` with `live_mode: true`. The buyer, seller, totals and ARS currency matched. Both searches reported zero refunded and linked the same order and payment IDs in both directions. |
+
+The buyer receipt and searches corroborate the test purchase. The private check stopped because the order search did not confirm the application ID. The developer panel required identity verification again before a follow-up could run. We did not compare the operation number on the buyer receipt with the payment ID in the API. Direct GETs of the Merchant Order and payment and webhook delivery remain unverified.
+
+Separately, the [optional reader](verification.md#optional-checkout-readback) in `payment` mode requires an explicit test-mode payment. The [offline regression](../tests/hosted_checkout.rs) preserves both flags, checks the links and holds fulfillment when the application is missing. An empty filtered search is never a reason to repeat a charge.
 
 ### Catalog and empty searches in the Preferences application
 

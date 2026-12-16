@@ -7,7 +7,7 @@ mod sequence;
 
 use cobrizo::{
     Amount, Id, NumberAmount,
-    merchant_order::MerchantOrderResponse,
+    merchant_order::{self, MerchantOrderResponse},
     order, payment, preference,
     webhook::{Delivery, Notification},
 };
@@ -48,6 +48,7 @@ fn approved(payment: &payment::PaymentResponse, id: &Id) -> bool {
     payment.id == *id
         && payment.live_mode == Some(false)
         && payment.status.as_deref() == Some("approved")
+        && matches!(payment.status_detail.as_deref(), None | Some("accredited"))
         && payment.captured == Some(true)
         && payment.refunds.as_ref().is_none_or(Vec::is_empty)
         && payment.collector_id == Some(SELLER)
@@ -59,6 +60,11 @@ fn approved(payment: &payment::PaymentResponse, id: &Id) -> bool {
         && payment.external_reference.as_deref() == Some(REFERENCE)
         && payment.currency_id.as_ref().map(|c| c.as_str()) == Some("ARS")
         && payment.transaction_amount.as_ref().and_then(cents) == Some(CENTS)
+        && payment
+            .transaction_details
+            .as_ref()
+            .and_then(|d| d.total_paid_amount.as_ref())
+            .is_none_or(|n| cents(n) == Some(CENTS))
         && payment.transaction_amount_refunded.as_ref().and_then(cents) == Some(0)
 }
 
@@ -95,8 +101,14 @@ fn matches_merchant_order(
             .id
             .is_some_and(|id| id.to_string() == payment_id.as_str())
         && part.status.as_deref() == Some("approved")
+        && matches!(part.status_detail.as_deref(), None | Some("accredited"))
+        && matches!(part.status_details.as_deref(), None | Some("accredited"))
         && part.currency_id.as_ref().map(|c| c.as_str()) == Some("ARS")
         && part.transaction_amount.as_ref().and_then(cents) == Some(CENTS)
+        && part
+            .total_paid_amount
+            .as_ref()
+            .is_none_or(|n| cents(n) == Some(CENTS))
         && part.amount_refunded.as_ref().and_then(cents) == Some(0)
 }
 
@@ -182,6 +194,43 @@ fn receipt() -> Value {
         "order":{"type":"mercadopago","id":"501"}})
 }
 
+fn settled_receipts() -> (Value, Value) {
+    let mut payment = receipt();
+    payment["status_detail"] = json!("accredited");
+    payment["transaction_details"] = json!({"total_paid_amount":2501});
+    let mut order = merchant_receipt();
+    order["order_status"] = json!("paid");
+    order["payments"][0]["status_detail"] = json!("accredited");
+    order["payments"][0]["total_paid_amount"] = json!(2501);
+    (payment, order)
+}
+
+#[test]
+fn fulfillment_requires_the_application_and_consistent_settlement_details() {
+    let (payment, order) = settled_receipts();
+    assert!(can_fulfill(payment, order));
+
+    let mut missing = merchant_receipt();
+    missing.as_object_mut().unwrap().remove("application_id");
+    assert!(!can_fulfill(receipt(), missing));
+
+    for app in [Value::Null, json!("1009")] {
+        let mut other = merchant_receipt();
+        other["application_id"] = app;
+        assert!(!can_fulfill(receipt(), other));
+    }
+
+    for (field, value) in [
+        ("status_detail", json!("partially_refunded")),
+        ("status_details", json!("partially_refunded")),
+        ("total_paid_amount", json!(2500)),
+    ] {
+        let (payment, mut order) = settled_receipts();
+        order["payments"][0][field] = value;
+        assert!(!can_fulfill(payment, order), "order {field}");
+    }
+}
+
 #[test]
 fn both_receipts_must_identify_the_registered_buyer_saved_with_the_sale() {
     assert!(can_fulfill(receipt(), merchant_receipt()));
@@ -212,6 +261,165 @@ fn assert_read(request: &common::Request, path: &str) {
     assert_eq!(request.target, path);
     assert!(!request.headers.contains_key("x-idempotency-key"));
     assert!(request.body.is_empty());
+}
+
+fn assert_linked_test_purchase(
+    preference: &Id,
+    order: &MerchantOrderResponse,
+    hit: &payment::PaymentSearchResult,
+) {
+    let Some([part]) = order.payments.as_deref() else {
+        panic!("expected one linked payment");
+    };
+    assert_eq!(order.id.as_str(), "501");
+    assert_eq!(order.preference_id.as_deref(), Some(preference.as_str()));
+    assert!(order.application_id.is_none());
+    assert_eq!(order.site_id.as_deref(), Some("MLA"));
+    assert_eq!(order.is_test, Some(true));
+    assert!(order.live_mode.is_none());
+    assert_eq!(order.status.as_deref(), Some("closed"));
+    assert_eq!(order.order_status.as_deref(), Some("paid"));
+    assert_eq!(order.cancelled, Some(false));
+    assert_eq!(order.external_reference.as_deref(), Some(REFERENCE));
+    assert_eq!(order.collector.as_ref().and_then(|c| c.id), Some(SELLER));
+    assert_eq!(
+        order.payer.as_ref().and_then(|p| p.id),
+        Some(REGISTERED_BUYER)
+    );
+    assert_eq!(part.id, Some(701));
+    assert!(part.live_mode.is_none() && part.is_test.is_none());
+    assert_eq!(part.status.as_deref(), Some("approved"));
+    assert_eq!(part.status_detail.as_deref(), Some("accredited"));
+    assert_eq!(part.currency_id.as_ref().map(|c| c.as_str()), Some("ARS"));
+
+    let payment_id = hit.id.as_ref().expect("payment ID");
+    assert_eq!(payment_id.as_str(), part.id.unwrap().to_string());
+    let link = hit.order.as_ref().expect("Merchant Order link");
+    assert_eq!(link.id.as_ref(), Some(&order.id));
+    assert_eq!(link.kind.as_deref(), Some("mercadopago"));
+    assert_eq!(hit.payment_method_id.as_deref(), Some("visa"));
+    assert_eq!(hit.installments, Some(1));
+    assert!(matches!(hit.refunds.as_deref(), Some([])));
+    assert_eq!(hit.live_mode, Some(true));
+    assert_eq!(hit.captured, Some(true));
+    assert_eq!(hit.status, part.status);
+    assert_eq!(hit.status_detail, part.status_detail);
+    assert_eq!(hit.currency_id, part.currency_id);
+    assert_eq!(hit.external_reference, order.external_reference);
+    assert_eq!(
+        hit.collector_id.as_ref().unwrap().as_str(),
+        SELLER.to_string()
+    );
+    let buyer = hit
+        .payer
+        .as_ref()
+        .and_then(|p| p.id.as_ref())
+        .expect("registered buyer");
+    assert_eq!(buyer.as_str(), REGISTERED_BUYER.to_string());
+    let details = hit.transaction_details.as_ref().expect("payment details");
+    for (amount, expected) in [
+        (&order.total_amount, CENTS),
+        (&order.paid_amount, CENTS),
+        (&part.transaction_amount, CENTS),
+        (&part.total_paid_amount, CENTS),
+        (&hit.transaction_amount, CENTS),
+        (&details.total_paid_amount, CENTS),
+        (&order.refunded_amount, 0),
+        (&part.amount_refunded, 0),
+        (&hit.transaction_amount_refunded, 0),
+    ] {
+        assert_eq!(
+            amount.as_ref().and_then(|n| n.to_minor_units(2)),
+            Some(expected)
+        );
+    }
+
+    // Matching IDs corroborate the test purchase. The application is unconfirmed
+    // and the payment reports live mode. Stop before any lookup by ID or write.
+    assert!(!matches_merchant_order(
+        order, &order.id, preference, payment_id
+    ));
+}
+
+#[tokio::test]
+async fn conflicting_modes_allow_read_only_correlation_of_a_preference_purchase() {
+    let (mut payment, mut order) = settled_receipts();
+    order.as_object_mut().unwrap().remove("application_id");
+    payment["payment_method_id"] = json!("visa");
+    payment["installments"] = json!(1);
+    payment["refunds"] = json!([]);
+    payment["live_mode"] = json!(true);
+    let empty = json!({"total":0,"next_offset":0,"elements":null});
+    let orders = json!({"total":1,"elements":[order]});
+    let payments = json!({"paging":{"total":1,"limit":2,"offset":0},"results":[payment]});
+    let (client, listener) = common::listener();
+    let task = tokio::spawn(sequence::serve(
+        listener,
+        vec![
+            (200, empty.to_string()),
+            (200, orders.to_string()),
+            (200, payments.to_string()),
+        ],
+    ));
+
+    let preference: Id = "pref-101".parse().unwrap();
+    let orders = client.merchant_order();
+    let by_preference = merchant_order::Search {
+        preference_id: Some(preference.as_str().into()),
+        limit: Some(2),
+        ..Default::default()
+    };
+    let filtered = orders
+        .search(&merchant_order::Search {
+            application_id: Some(APP.into()),
+            site_id: Some("MLA".into()),
+            external_reference: Some(REFERENCE.into()),
+            ..by_preference.clone()
+        })
+        .await
+        .unwrap();
+    assert_eq!(filtered.total, Some(0));
+    assert_eq!(filtered.next_offset, Some(0));
+    assert!(filtered.elements.is_none());
+
+    // Zero matches describe only the first query. Broaden the read, never repeat creation.
+    let page = orders.search(&by_preference).await.unwrap();
+    assert_eq!(page.total, Some(1));
+    let Some([order]) = page.elements.as_deref() else {
+        panic!("expected one Merchant Order for the preference");
+    };
+    let hits = client
+        .payment()
+        .search(&payment::Search {
+            external_reference: Some(REFERENCE.into()),
+            limit: Some(2),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(hits.paging.as_ref().and_then(|p| p.total), Some(1));
+    let Some([hit]) = hits.results.as_deref() else {
+        panic!("expected one payment for the sale reference");
+    };
+    assert_linked_test_purchase(&preference, order, hit);
+
+    let requests = task.await.unwrap();
+    assert_eq!(requests.len(), 3);
+    assert_read(
+        &requests[0],
+        concat!(
+            "/merchant_orders/search?application_id=1002&external_reference=sale-100",
+            "&limit=2&offset=0&preference_id=pref-101&site_id=MLA"
+        ),
+    );
+    assert_read(
+        &requests[1],
+        "/merchant_orders/search?limit=2&offset=0&preference_id=pref-101",
+    );
+    assert_read(
+        &requests[2],
+        "/v1/payments/search?external_reference=sale-100&limit=2&offset=0",
+    );
 }
 
 #[tokio::test]
@@ -334,6 +542,8 @@ fn approved_status_alone_does_not_release_an_order() {
         ("collector_id", json!(1009)),
         ("currency_id", json!("BRL")),
         ("transaction_amount", json!(2500)),
+        ("transaction_details", json!({"total_paid_amount":2500})),
+        ("status_detail", json!("partially_refunded")),
         ("transaction_amount_refunded", json!(1)),
         ("transaction_amount_refunded", Value::Null),
         ("status", json!("rejected")),

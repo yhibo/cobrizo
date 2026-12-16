@@ -13,7 +13,7 @@ For direct redirects with Preferences, [Mercado Pago specifies `init_point` even
 
 The [identity check](verification.md#preference-identity-only) compares the preference with its search result even when `live_mode` is `true`. It records the flags separately. A match only identifies the cart. Verify the application, test credential source and seller independently before proceeding.
 
-Run `cargo run --locked --example checkout_mode` to [replay the three conflicts locally](argentina-tests.md#checkout-environment-diagnostics). A test access token can start with `APP_USR`. Keep the original sale on hold even if a later response omits the flag. Save the preference ID and reference privately with the sale. The seller registration date cannot identify the application or date the preference.
+Run `cargo run --locked --example checkout_mode` to [replay three observations locally](argentina-tests.md#checkout-environment-diagnostics). A test access token can start with `APP_USR`. Keep the original sale on hold even if a later response omits the flag. Save the preference ID and reference privately with the sale. The seller registration date cannot identify the application or date the preference.
 
 ## Try Preferences locally
 
@@ -35,7 +35,9 @@ Run `cargo run --locked --example merchant_orders` for a separate [local sale](.
 2. On a verified notification or scheduled reconciliation, search again with the same filters. Reject ambiguous or conflicting results before looking up an order by ID.
 3. Check `payer.id` on both the Merchant Order and the payment against the saved ID. Two receipts can agree with one another and still belong to someone else. The [fulfillment test](../tests/hosted_checkout.rs) covers this case as well as missing buyer data and conflicting refunds.
 
-Apply this requirement only when the sale is tied to a known account. A guest payment may lack a buyer ID. Keep the [hosted checkout result](argentina-tests.md#hosted-checkout-from-a-preference) separate from the local simulation.
+**An empty search after approval.** In an [Argentine test](argentina-tests.md#registered-buyer-approval), all four filters together returned zero matches after the buyer saw accreditation. Under the same test seller, search Merchant Orders by `preference_id` alone and Payments by `external_reference`. Check both links, identities, amounts and refunds before following any IDs. If application or environment checks remain unresolved, hold fulfillment. Run `cargo test --locked --test hosted_checkout conflicting_modes` to reproduce the three GETs locally.
+
+Require a matching buyer ID only when the sale is tied to a known account. A guest payment may lack a buyer ID. Keep the [hosted checkout result](argentina-tests.md#hosted-checkout-from-a-preference) separate from the local simulation.
 
 ## Build the request on your server
 
@@ -103,7 +105,7 @@ For [Preferences](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro
 
 In **Cuentas de prueba**, choose the buyer and use **Copiar nombre de usuario**. The [test account panel](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/test-accounts) may shorten the displayed name. In our [Argentine test](argentina-tests.md#hosted-checkout-from-a-preference), Chrome Incognito accepted the full username even though the sign-in prompt listed only a national ID, email or phone. The numeric **User ID** failed at sign-in. Keep it for reconciliation. Check the selected payment method before proceeding, as checkout can preselect wallet funds.
 
-If checkout asks for email verification after you submit, keep the original preference and reference. The [test buyer flow](argentina-tests.md#hosted-checkout-from-a-preference) reached this step with zero matching Merchant Orders. Keep the sale pending and reconcile before attempting another payment.
+If checkout asks for email verification after submission, keep the original preference and reference. Reconcile the sale before considering another attempt. Our [test buyer](argentina-tests.md#registered-buyer-approval) later saw accreditation on that same cart without a second prompt.
 
 ### Orders as a guest
 

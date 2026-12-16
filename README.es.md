@@ -165,7 +165,7 @@ El [mapa de la API](docs/coverage.md) cubre los 81 métodos de 19 recursos del [
 | Flujo | Qué se comprobó |
 |---|---|
 | [Checkout Pro con Orders](docs/checkout-pro.es.md) | El [panel de Prueba de Argentina y Orders](docs/argentina-tests.md#guest-card-approval) mostraron una compra como invitado con Visa en una cuota por ARS 3.153,75. La orden y el pago devolvieron `processed/accredited`. Una [búsqueda en Payments](docs/argentina-tests.md#payments-search-environment-conflict) devolvió un posible pago con `live_mode: true`. **La discrepancia de entorno sigue abierta.** |
-| [Checkout Pro con Preferencias](docs/argentina-tests.md#hosted-checkout-from-a-preference) | El [control del carrito](docs/verification.md#preference-identity-only) pasó. El GET omitió `live_mode` y la búsqueda devolvió `true`. El comprador de prueba inició sesión y envió un único pago simulado con Visa por ARS 2.501,00. El checkout pidió verificar el correo. La búsqueda de órdenes comerciales para ese carrito siguió sin coincidencias. El pago queda sin confirmar. |
+| [Checkout Pro con Preferencias](docs/argentina-tests.md#registered-buyer-approval) | El checkout mostró la acreditación de un pago de prueba con Visa por ARS 2.501,00. Merchant Orders devolvió una orden pagada con `is_test: true`. Payments devolvió el pago asociado en estado `approved/accredited` con `live_mode: true`. La búsqueda de la orden no confirmó el ID de la aplicación. Faltan las consultas directas por ID de orden y de pago. |
 | [Búsqueda de órdenes de Checkout API](docs/argentina-tests.md#checkout-api-orders-search) | Pedimos la página 2 con un resultado por página y una referencia ficticia nueva. Recibimos una lista vacía con `offset=1` y `limit=1`. |
 | [Checkout API con Orders](docs/argentina-tests.md#automatic-visa-approval) | Una orden automática de ARS 2.501,00 con Visa crédito en una cuota devolvió `processed/accredited` en la orden y en el pago. La [consulta independiente](docs/verification.md#optional-checkout-readback) confirmó ambos identificadores originales. Fields informó `live_mode: true` en el token del navegador. |
 | [Rechazo de Visa tras un HTTP 402](docs/argentina-tests.md#visa-issuer-decline-after-http-402) | La segunda búsqueda por referencia encontró la orden. Dos consultas confirmaron `rejected_by_issuer` y un total pagado de cero. Enviamos la orden una sola vez. |
@@ -185,7 +185,7 @@ cargo test --locked --test platform_flows --test point_response --test node_vari
 cargo test --locked --features sandbox --test sandbox
 ```
 
-Falta verificar con el proveedor los pagos en Checkout Pro con Preferencias y órdenes QR con `mode=static`, además de la entrega de webhooks y las devoluciones parciales de QR. La [consulta opcional](docs/verification.md#optional-checkout-readback) comprueba una venta de prueba existente sin emitir otro cobro.
+Falta verificar con el proveedor los pagos de órdenes QR con `mode=static`, además de la entrega de webhooks y las devoluciones parciales de QR. La [consulta opcional](docs/verification.md#optional-checkout-readback) comprueba una venta de prueba existente sin emitir otro cobro.
 
 ## Verificá el código y colaborá
 

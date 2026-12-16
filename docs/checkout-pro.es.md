@@ -13,7 +13,7 @@ Para redirigir con Preferencias, [Mercado Pago indica usar `init_point` incluso 
 
 El [control de identidad](verification.md#preference-identity-only) permite cotejar la preferencia y su búsqueda aunque `live_mode` sea `true`. Registra ambos valores por separado. Una coincidencia solo identifica el carrito. Verificá la aplicación, la procedencia de las credenciales de Prueba y el vendedor antes de continuar.
 
-Ejecutá `cargo run --locked --example checkout_mode` para [reproducir las tres discrepancias sin credenciales](argentina-tests.md#checkout-environment-diagnostics). El Access Token de prueba puede empezar con `APP_USR`. Mantené la venta en revisión aunque una respuesta posterior omita el campo. Guardá el ID de la preferencia y la referencia en el registro privado de la venta. La fecha de alta del vendedor no permite identificar la aplicación ni saber cuándo se creó la preferencia.
+Ejecutá `cargo run --locked --example checkout_mode` para [reproducir tres casos sin credenciales](argentina-tests.md#checkout-environment-diagnostics). El Access Token de prueba puede empezar con `APP_USR`. Mantené la venta en revisión aunque una respuesta posterior omita el campo. Guardá el ID de la preferencia y la referencia en el registro privado de la venta. La fecha de alta del vendedor no permite identificar la aplicación ni saber cuándo se creó la preferencia.
 
 ## Probá Preferencias en local
 
@@ -35,7 +35,9 @@ Ejecutá `cargo run --locked --example merchant_orders` para seguir [otra venta 
 2. Cuando llegue una notificación verificada o toque conciliar, repetí la búsqueda con los mismos filtros. Descartá resultados ambiguos o contradictorios antes de consultar la orden por ID.
 3. Compará `payer.id` tanto en la orden comercial como en el pago con el ID guardado. Los dos comprobantes podrían coincidir entre sí y ser de otra persona. La [prueba de entrega](../tests/hosted_checkout.rs) cubre ese caso, la falta de datos del comprador y los reembolsos contradictorios.
 
-Aplicá este control de identidad solo si la venta está vinculada a una cuenta conocida. En un pago como invitado puede faltar el ID. Consultá por separado el [resultado de la prueba externa](argentina-tests.md#hosted-checkout-from-a-preference).
+**Una búsqueda sin resultados después de la aprobación.** En una [prueba argentina](argentina-tests.md#registered-buyer-approval), los cuatro filtros juntos devolvieron cero coincidencias después de que el comprador vio la acreditación. Con el mismo vendedor de prueba, buscá en Merchant Orders solo por `preference_id` y en Payments por `external_reference`. Antes de consultar por ID, cotejá los vínculos en ambos sentidos, las identidades, los importes y los reembolsos. Si quedan dudas sobre la aplicación o el entorno, mantené la entrega en espera. Ejecutá `cargo test --locked --test hosted_checkout conflicting_modes` para reproducir los tres GET locales.
+
+Exigí que coincida el ID del comprador solo si la venta está vinculada a una cuenta conocida. En un pago como invitado puede faltar el ID. Consultá por separado el [resultado de la prueba externa](argentina-tests.md#hosted-checkout-from-a-preference).
 
 ## Armá la solicitud en el servidor
 
@@ -103,7 +105,7 @@ Para [Preferencias](https://www.mercadopago.com.ar/developers/es/docs/checkout-p
 
 En **Cuentas de prueba**, buscá al comprador y usá **Copiar nombre de usuario**. El [panel](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/test-accounts) puede abreviar el nombre en pantalla. En la [prueba argentina](argentina-tests.md#hosted-checkout-from-a-preference), Chrome en modo incógnito aceptó el nombre completo aunque el formulario solo mencionaba DNI, correo o teléfono. El **User ID** numérico falló al ingresar. Guardalo para la conciliación. Revisá el medio de pago antes de seguir porque el checkout puede preseleccionar el saldo disponible.
 
-Si el checkout pide una verificación por correo después de tocar **Pagar**, conservá la preferencia y la referencia originales. En la [prueba con comprador](argentina-tests.md#hosted-checkout-from-a-preference), la búsqueda de órdenes comerciales todavía no devolvía coincidencias en ese paso. Dejá la venta pendiente y conciliá antes de intentar otro pago.
+Si el checkout pide verificar el correo después de tocar **Pagar**, conservá la preferencia y la referencia originales. Conciliá la venta antes de evaluar otro intento. En la [prueba con comprador](argentina-tests.md#registered-buyer-approval), el checkout después mostró la acreditación del mismo carrito sin volver a pedir el código.
 
 ### Orders como invitado
 

@@ -165,7 +165,7 @@ The [API map](docs/coverage.md) covers 81 methods across 19 resources from the [
 | Workflow | Evidence |
 |---|---|
 | [Checkout Pro via Orders](docs/checkout-pro.md) | The [Argentine test panel and Orders](docs/argentina-tests.md#guest-card-approval) showed one guest Visa payment of ARS 3,153.75 in one installment. The order and payment returned `processed/accredited`. A separate [Payments search](docs/argentina-tests.md#payments-search-environment-conflict) returned a candidate with `live_mode: true`. **Environment conflict unresolved.** |
-| [Checkout Pro via Preferences](docs/argentina-tests.md#hosted-checkout-from-a-preference) | The [cart check](docs/verification.md#preference-identity-only) passed. GET omitted `live_mode` and search returned `true`. The test buyer signed in and submitted one simulated Visa payment for ARS 2,501.00. Checkout requested email verification. The scoped Merchant Orders search still returned zero matches. Payment remains unconfirmed. |
+| [Checkout Pro via Preferences](docs/argentina-tests.md#registered-buyer-approval) | Checkout showed approval for one test Visa payment of ARS 2,501.00. Merchant Orders returned one paid order with `is_test: true`. Payments returned the linked payment as `approved/accredited` with `live_mode: true`. The order search did not confirm the application ID. Direct lookups by order and payment ID remain open. |
 | [Checkout API order search](docs/argentina-tests.md#checkout-api-orders-search) | Page 2 with a page size of 1 returned an empty list with offset 1 and limit 1. We used a new synthetic reference. |
 | [Checkout API via Orders](docs/argentina-tests.md#automatic-visa-approval) | One automatic Visa credit order for ARS 2,501.00 in one installment returned `processed/accredited` on both the order and its payment. The [independent readback](docs/verification.md#optional-checkout-readback) matched both original IDs. Fields reported `live_mode: true` on the browser token. |
 | [Visa decline after HTTP 402](docs/argentina-tests.md#visa-issuer-decline-after-http-402) | A second search by reference found the order. Two reads confirmed `rejected_by_issuer` and a zero paid total. We sent the order once. |
@@ -185,7 +185,7 @@ cargo test --locked --test platform_flows --test point_response --test node_vari
 cargo test --locked --features sandbox --test sandbox
 ```
 
-We still need to verify buyer payments through Checkout Pro via Preferences and QR orders using `mode=static`, plus webhook delivery and partial QR refunds. The [optional readback](docs/verification.md#optional-checkout-readback) checks an existing test sale without creating another charge.
+We still need to verify buyer payments on QR orders using `mode=static`, plus webhook delivery and partial QR refunds. The [optional readback](docs/verification.md#optional-checkout-readback) checks an existing test sale without creating another charge.
 
 ## Verify and contribute
 
