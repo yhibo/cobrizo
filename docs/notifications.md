@@ -14,6 +14,12 @@ The [Rust implementation](../src/webhook.rs) and [regressions](../tests/webhook.
 
 The single-sale lock lasts only for the process lifetime. A deployed consumer needs durable deduplication, trusted routing, bounded processing and recovery after a crash. The fixture uses a public key string for HMAC demonstration only. It cannot establish whether a given QR integration receives signed events. See [product boundaries](#product-boundaries).
 
+## Checkout API order events
+
+Run `cargo test --frozen --test checkout_order_webhook` to replay a [signed order notice](../tests/checkout_order_webhook.rs) with no notification ID. A processed notice arrives before the authenticated GET confirms accreditation. The receiver holds the sale. A later delivery confirms the same payment and a duplicate cannot credit it twice. The test uses explicit test flags on its synthetic receipts. The signature covers neither those flags nor the body.
+
+To check [Orders notifications](https://www.mercadopago.com.ar/developers/es/docs/checkout-api-orders/notifications) with Mercado Pago, select the dedicated Checkout API application in **Prueba**. Use a test-only HTTPS endpoint and select **Order (Mercado Pago)**. Keep the test signing key local. Simulate an event with a unique synthetic data ID, verify the signature and repeat verification locally with an altered ID as a negative control. Record the result separately from notifications correlated with an actual test order. An HTTP 200 from a receiver alone proves neither signature validity nor payment.
+
 ## Handling a delivery
 
 1. Choose the application's Webhook signing key from trusted endpoint configuration. Keep it separate from the API token, OAuth secret and TLS provider. Reject oversized requests before buffering. Preserve every occurrence of the two HTTP headers and decoded query parameter.

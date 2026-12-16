@@ -2,6 +2,7 @@
 
 ## 0.1.0 · Unreleased
 
+- Updated [Checkout API](examples/checkout_api.rs) to verify manual capture by GET after a brief or pending acknowledgment. Added local regressions for conflicting card terms, [partial refund reconciliation](tests/checkout_flows.rs) and [signed Orders notifications](tests/checkout_order_webhook.rs) that arrive before accreditation.
 - Split [release preparation](docs/releasing.md) into a signed PR and a separate tag check. The helper rejects `--push` and checks both Cargo workspaces, the dated notes and the citation. Registry uploads require an explicit crates.io allowlist and a license.
 - Confirmed [test buyer sign-in](docs/argentina-tests.md#hosted-checkout-from-a-preference) in Argentina. Recorded [empty Preferences and Payments searches](docs/argentina-tests.md#catalog-and-empty-searches-in-the-preferences-application) and a Visa credit quote that passed the offer check even though the separate catalog check failed.
 - Confirmed a [registered test buyer’s Visa approval](docs/argentina-tests.md#registered-buyer-approval) in Argentina. The [Merchant Orders example](docs/checkout-pro.md#reconcile-a-registered-buyer) checks buyer identity. A [regression test](tests/hosted_checkout.rs) links a paid test order to a payment reporting `live_mode: true` after an empty filtered search. It keeps fulfillment on hold.

@@ -408,6 +408,234 @@ async fn online_order_retries_only_the_capture_readback_then_refunds_one_transac
     );
 }
 
+fn manual_card_readback(status: &str, detail: &str, paid: &str) -> Value {
+    json!({
+        "id":"ORDTST13","type":"online","external_reference":"card-13",
+        "processing_mode":"automatic","capture_mode":"manual",
+        "user_id":"1001","integration_data":{"application_id":"1002"},
+        "country_code":"ARG","currency":"ARS","total_amount":"85.90","total_paid_amount":paid,
+        "status":status,"status_detail":detail,
+        "transactions":{"payments":[{
+            "id":"PAY13","amount":"85.90","paid_amount":paid,"refunded_amount":"0","live_mode":false,
+            "status":status,"status_detail":detail,
+            "payment_method":{"id":"visa","type":"credit_card","installments":1}
+        }]}
+    })
+}
+
+fn partial_card_readback() -> Value {
+    let mut receipt = manual_card_readback("processed", "partially_refunded", "85.90");
+    receipt["transactions"]["payments"][0]["refunded_amount"] = json!("10.4");
+    receipt["transactions"]["refunds"] = json!([{
+        "id":"REF13","transaction_id":"PAY13","amount":"10.40","status":"processed"
+    }]);
+    receipt
+}
+
+#[track_caller]
+fn check_manual_card(order: &order::OrderResponse, draft: &order::Create) {
+    check_online_order(order, draft, "ORDTST13");
+    assert!(!order.reports_live_mode());
+    assert_eq!(order.capture_mode, draft.capture_mode);
+    let payment = order_payment(order);
+    assert_eq!(payment.id.as_ref().map(Id::as_str), Some("PAY13"));
+    assert_eq!(payment.status, order.status);
+    assert_eq!(payment.status_detail, order.status_detail);
+    assert_eq!(cents(&payment.amount), Some(8590));
+    assert_eq!(cents(&payment.paid_amount), cents(&order.total_paid_amount));
+    let method = payment.payment_method.as_ref().unwrap();
+    assert_eq!(method.id.as_ref().map(Id::as_str), Some("visa"));
+    assert_eq!(method.kind.as_deref(), Some("credit_card"));
+    assert_eq!(method.installments, Some(1));
+}
+
+// The simulated shop has one payment and no earlier refunds. After verifying
+// the sale, it needs a unique reversal before recording a provider refund ID.
+fn linked_card_refund<'a>(
+    current: &'a order::OrderResponse,
+    payment_id: &Id,
+    amount: u64,
+) -> Option<&'a Id> {
+    let tx = current.transactions.as_ref()?;
+    let [payment] = tx.payments.as_deref()? else {
+        return None;
+    };
+    let [refund] = tx.refunds.as_deref()? else {
+        return None;
+    };
+    if current.reports_live_mode()
+        || current.status.as_deref() != Some("processed")
+        || current.status_detail.as_deref() != Some("partially_refunded")
+        || payment.status != current.status
+        || payment.status_detail != current.status_detail
+        || payment.id.as_ref() != Some(payment_id)
+        || refund.transaction_id.as_deref() != Some(payment_id.as_str())
+        || refund.status.as_deref() != Some("processed")
+        || cents(&payment.refunded_amount) != Some(amount)
+        || cents(&refund.amount) != Some(amount)
+    {
+        return None;
+    }
+    refund.id.as_ref()
+}
+
+#[tokio::test]
+async fn manual_capture_waits_for_accreditation_then_reconciles_a_partial_refund_conflict() {
+    let hold = manual_card_readback("action_required", "waiting_capture", "0");
+    // HTTP 200 on capture can still require a later lookup.
+    // https://www.mercadopago.com.ar/developers/en/reference/online-payments/checkout-api/capture-order/post
+    let pending = json!({
+        "id":"ORDTST13","status":"processing","status_detail":"in_process",
+        "transactions":{"payments":[{
+            "id":"PAY13","amount":"85.90","status":"processing","status_detail":"in_process"
+        }]}
+    });
+    let paid = manual_card_readback("processed", "accredited", "85.90");
+    let mut summary = manual_card_readback("processed", "partially_refunded", "85.90");
+    summary["transactions"]["payments"][0]["refunded_amount"] = json!("10.40");
+    let (client, listener) = common::listener();
+    let server = tokio::spawn(sequence::serve(
+        listener,
+        vec![
+            (201, hold.to_string()),
+            (200, pending.to_string()),
+            (200, paid.to_string()),
+            (
+                409,
+                r#"{"errors":[{"code":"idempotency_key_already_used"}]}"#.into(),
+            ),
+            (200, summary.to_string()),
+            (200, partial_card_readback().to_string()),
+        ],
+    ));
+
+    let orders = client.order();
+    let mut visa = card_payment();
+    visa["payment_method"]["token"] = json!("fixturecardtoken".repeat(2));
+    let body = json!({
+        "type":"online","processing_mode":"automatic","capture_mode":"manual",
+        "external_reference":"card-13","total_amount":"85.90",
+        "payer":{"email":"buyer@example.invalid"},"transactions":{"payments":[visa]}
+    });
+    let draft: order::Create = serde_json::from_value(body.clone()).unwrap();
+    let held = orders.create(&draft, &key("reserve-13")).await.unwrap();
+    check_manual_card(&held, &draft);
+    assert_eq!(held.status.as_deref(), Some("action_required"));
+    assert_eq!(held.status_detail.as_deref(), Some("waiting_capture"));
+    assert_eq!(cents(&held.total_paid_amount), Some(0));
+    let payment_id = order_payment(&held).id.as_ref().unwrap();
+
+    let accepted = orders.capture(&held.id, &key("capture-13")).await.unwrap();
+    assert_eq!(accepted.id, held.id);
+    assert!(!accepted.reports_live_mode());
+    assert_eq!(accepted.status.as_deref(), Some("processing"));
+    assert_eq!(accepted.status_detail.as_deref(), Some("in_process"));
+    assert!(accepted.total_paid_amount.is_none());
+    let card = order_payment(&accepted);
+    assert_eq!(card.id.as_ref(), Some(payment_id));
+    assert_eq!(cents(&card.amount), Some(8590));
+    assert_eq!(card.status, accepted.status);
+    assert_eq!(card.status_detail, accepted.status_detail);
+    assert!(card.paid_amount.is_none());
+
+    let paid = orders.get(&held.id).await.unwrap();
+    check_manual_card(&paid, &draft);
+    assert_eq!(paid.status.as_deref(), Some("processed"));
+    assert_eq!(paid.status_detail.as_deref(), Some("accredited"));
+    assert_eq!(cents(&paid.total_paid_amount), Some(8590));
+    assert_eq!(cents(&order_payment(&paid).refunded_amount), Some(0));
+    assert!(paid.transactions.as_ref().unwrap().refunds.is_none());
+
+    let partial = order::Refund {
+        transactions: Some(vec![order::TransactionRefundRequest {
+            id: Some(payment_id.clone()),
+            amount: Some("10.40".parse().unwrap()),
+        }]),
+        ..Default::default()
+    };
+    let error = orders
+        .refund(&held.id, &partial, &key("partial-13"))
+        .await
+        .unwrap_err();
+    uncertain(error, Failure::Conflict, 409);
+
+    // A conflict and an aggregate balance still leave the reversal unidentified.
+    // The timing of the two reads is synthetic.
+    let summary = orders.get(&held.id).await.unwrap();
+    check_manual_card(&summary, &draft);
+    assert_eq!(summary.status_detail.as_deref(), Some("partially_refunded"));
+    assert_eq!(cents(&order_payment(&summary).refunded_amount), Some(1040));
+    assert!(linked_card_refund(&summary, payment_id, 1040).is_none());
+    let current = orders.get(&held.id).await.unwrap();
+    check_manual_card(&current, &draft);
+    assert_eq!(cents(&current.total_paid_amount), Some(8590));
+    assert_eq!(
+        linked_card_refund(&current, payment_id, 1040).map(Id::as_str),
+        Some("REF13")
+    );
+
+    let requests = server.await.unwrap();
+    let [reserve, capture, paid, refund, summary, current] = requests.as_slice() else {
+        panic!("expected one write per intent and three lookups");
+    };
+    check(
+        reserve,
+        "POST",
+        "/v1/orders",
+        Some("reserve-13"),
+        Some(body),
+    );
+    check(
+        capture,
+        "POST",
+        "/v1/orders/ORDTST13/capture",
+        Some("capture-13"),
+        None,
+    );
+    check(
+        refund,
+        "POST",
+        "/v1/orders/ORDTST13/refund",
+        Some("partial-13"),
+        Some(json!({"transactions":[{"id":"PAY13","amount":"10.40"}]})),
+    );
+    for request in [paid, summary, current] {
+        read(request, "/v1/orders/ORDTST13");
+    }
+}
+
+#[test]
+fn manual_capture_partial_refund_requires_a_unique_link_to_the_payment() {
+    let payment_id = "PAY13".parse().unwrap();
+    let original = partial_card_readback();
+    let refund = &original["transactions"]["refunds"][0];
+    for (path, value) in [
+        ("/transactions/refunds/0/transaction_id", json!("PAY14")),
+        ("/transactions/refunds/0/id", Value::Null),
+        ("/transactions/refunds/0/status", json!("processing")),
+        ("/transactions/refunds/0/amount", json!("10.41")),
+        ("/transactions/refunds", json!([refund, refund])),
+        ("/transactions/payments/0/id", json!("PAY14")),
+        ("/transactions/payments/0/live_mode", json!(true)),
+        ("/transactions/payments/0/status", json!("processing")),
+        ("/transactions/payments/0/refunded_amount", json!("10.39")),
+        (
+            "/transactions/payments/0/status_detail",
+            json!("accredited"),
+        ),
+        ("/status", json!("refunded")),
+        ("/status_detail", json!("accredited")),
+    ] {
+        let mut changed = original.clone();
+        *changed.pointer_mut(path).unwrap() = value;
+        let current = serde_json::from_value(changed).unwrap();
+        assert!(
+            linked_card_refund(&current, &payment_id, 1040).is_none(),
+            "{path}"
+        );
+    }
+}
+
 fn authorization() -> payment::Create {
     payment::Create {
         external_reference: Some("sale_03".into()),

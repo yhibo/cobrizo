@@ -1,4 +1,4 @@
-//! Checkout API via online Orders. Five independent sales on loopback.
+//! Checkout API via online Orders. Independent sales on loopback.
 //! Run `cargo run --frozen --example checkout_api` with dependencies cached.
 //! Automatic Visa approval and decline, manual processing, manual capture and a split refund.
 //! Tokens are inert placeholders for buyer-side tokenization. Persist the
@@ -17,23 +17,22 @@ fn cents(value: Option<&Amount>) -> Option<u64> {
     value?.to_minor_units(2)
 }
 
-// The three refund examples each start with a sale of ARS 1,200.00.
+// Each refund example starts with a sale of ARS 1,200.00.
 const REFUND_SALE_CENTS: u64 = 120_000;
 // The automatic Visa examples each request ARS 2,501.00 in one installment.
 const VISA_CENTS: u64 = 250_100;
 const DECLINE_REFERENCE: &str = "card-5";
+
+fn application_id(receipt: &order::OrderResponse) -> Option<&Id> {
+    receipt.integration_data.as_ref()?.application_id.as_ref()
+}
 
 fn check_sale(receipt: &order::OrderResponse, reference: &str, expected_cents: u64) -> Result {
     if receipt.reports_live_mode()
         || receipt.kind.as_deref() != Some("online")
         || receipt.external_reference.as_deref() != Some(reference)
         || receipt.user_id.as_ref().map(Id::as_str) != Some("42")
-        || receipt
-            .integration_data
-            .as_ref()
-            .and_then(|d| d.application_id.as_ref())
-            .map(Id::as_str)
-            != Some("43")
+        || application_id(receipt).map(Id::as_str) != Some("43")
         || receipt.country_code.as_deref() != Some("ARG")
         || receipt.currency.as_ref().map(|c| c.as_str()) != Some("ARS")
         || cents(receipt.total_amount.as_ref()) != Some(expected_cents)
@@ -83,6 +82,10 @@ fn accredited_card<'a>(
         || card.status_detail != receipt.status_detail
         || cents(receipt.total_paid_amount.as_ref()) != Some(expected_cents)
         || cents(card.paid_amount.as_ref()) != Some(expected_cents)
+        || card
+            .confirmed_amount
+            .as_ref()
+            .is_some_and(|a| a.to_minor_units(2) != Some(expected_cents))
         || receipt
             .transactions
             .as_ref()
@@ -94,14 +97,132 @@ fn accredited_card<'a>(
     Ok(card)
 }
 
-fn accredited<'a>(receipt: &'a order::OrderResponse, reference: &str, id: &Id) -> Result<&'a Id> {
+fn accredited<'a>(
+    receipt: &'a order::OrderResponse,
+    reference: &str,
+    id: &Id,
+) -> Result<&'a order::PaymentResponse> {
     let card = accredited_card(receipt, reference, REFUND_SALE_CENTS)?;
     if &receipt.id != id || cents(card.refunded_amount.as_ref()) != Some(0) {
         return Err("expected the original order and a zero refund balance".into());
     }
-    card.id
-        .as_ref()
-        .ok_or_else(|| "missing card transaction ID".into())
+    Ok(card)
+}
+
+fn card_terms(card: &order::PaymentResponse) -> Result<(&Id, u64)> {
+    let method = card.payment_method.as_ref().ok_or("missing card method")?;
+    let brand = method.id.as_ref().ok_or("missing card brand")?;
+    let installments = method
+        .installments
+        .filter(|n| *n > 0)
+        .ok_or("missing installment count")?;
+    Ok((brand, installments))
+}
+
+// Capture and refund acknowledgments can omit the sale metadata and card method.
+// Reject conflicts here. Only the GET below can confirm the complete sale.
+fn acknowledged_payment<'a>(
+    original: &order::OrderResponse,
+    receipt: &'a order::OrderResponse,
+    original_card: &order::PaymentResponse,
+) -> Result<Option<&'a order::PaymentResponse>> {
+    fn conflicts<T: PartialEq>(reported: Option<&T>, expected: Option<&T>) -> bool {
+        reported.is_some() && reported != expected
+    }
+    if receipt.id != original.id
+        || receipt.reports_live_mode()
+        || conflicts(receipt.kind.as_ref(), original.kind.as_ref())
+        || conflicts(
+            receipt.external_reference.as_ref(),
+            original.external_reference.as_ref(),
+        )
+        || conflicts(receipt.user_id.as_ref(), original.user_id.as_ref())
+        || conflicts(application_id(receipt), application_id(original))
+        || conflicts(receipt.currency.as_ref(), original.currency.as_ref())
+        || conflicts(
+            receipt.country_code.as_ref(),
+            original.country_code.as_ref(),
+        )
+        || conflicts(
+            receipt.processing_mode.as_ref(),
+            original.processing_mode.as_ref(),
+        )
+        || conflicts(
+            receipt.capture_mode.as_ref(),
+            original.capture_mode.as_ref(),
+        )
+        || receipt
+            .total_amount
+            .as_ref()
+            .is_some_and(|a| a.to_minor_units(2) != Some(REFUND_SALE_CENTS))
+    {
+        return Err("write acknowledgment conflicts with the original sale".into());
+    }
+    let Some(tx) = receipt.transactions.as_ref() else {
+        return Ok(None);
+    };
+    if tx.cash_outs.as_ref().is_some_and(|v| !v.is_empty())
+        || tx.chargebacks.as_ref().is_some_and(|v| !v.is_empty())
+    {
+        return Err("unexpected activity on the sale".into());
+    }
+    let Some(cards) = tx.payments.as_deref() else {
+        return Ok(None);
+    };
+    let [card] = cards else {
+        return Err("expected one payment in the acknowledgment".into());
+    };
+    let (brand, installments) = card_terms(original_card)?;
+    if card.id != original_card.id
+        || card.status != receipt.status
+        || card.status_detail != receipt.status_detail
+        || cents(card.amount.as_ref()) != Some(REFUND_SALE_CENTS)
+        || card.payment_method.as_ref().is_some_and(|m| {
+            m.kind.as_deref() != Some("credit_card")
+                || conflicts(m.id.as_ref(), Some(brand))
+                || m.installments.is_some_and(|n| n != installments)
+        })
+    {
+        return Err("write acknowledgment conflicts with the payment".into());
+    }
+    Ok(Some(card))
+}
+
+fn check_capture(
+    hold: &order::OrderResponse,
+    receipt: &order::OrderResponse,
+    original_card: &order::PaymentResponse,
+) -> Result {
+    let card = acknowledged_payment(hold, receipt, original_card)?;
+    let paid = match (receipt.status.as_deref(), receipt.status_detail.as_deref()) {
+        (Some("processed"), Some("accredited")) => REFUND_SALE_CENTS,
+        (Some("processing"), Some("in_process")) => 0,
+        _ => return Err("unexpected capture state".into()),
+    };
+    let inconsistent_amount = [
+        receipt.total_paid_amount.as_ref(),
+        card.and_then(|p| p.paid_amount.as_ref()),
+    ]
+    .into_iter()
+    .flatten()
+    .any(|a| a.to_minor_units(2) != Some(paid));
+    if inconsistent_amount
+        || (paid == REFUND_SALE_CENTS
+            && card
+                .and_then(|p| p.confirmed_amount.as_ref())
+                .is_some_and(|a| a.to_minor_units(2) != Some(paid)))
+        || card
+            .and_then(|p| p.refunded_amount.as_ref())
+            .is_some_and(|a| a.to_minor_units(2) != Some(0))
+        || receipt
+            .transactions
+            .as_ref()
+            .and_then(|tx| tx.refunds.as_ref())
+            .is_some_and(|v| !v.is_empty())
+    {
+        return Err("unexpected capture amount or refund".into());
+    }
+    Ok(())
 }
 
 // A gross paid total may survive a refund. Check the linked reversal itself.
@@ -115,12 +236,9 @@ async fn confirm_refund(
         .external_reference
         .as_deref()
         .ok_or("missing local sale")?;
-    let transaction = payment(original, reference, REFUND_SALE_CENTS)?
-        .id
-        .as_ref()
-        .ok_or("missing transaction")?;
+    let original_card = payment(original, reference, REFUND_SALE_CENTS)?;
+    let transaction = original_card.id.as_ref().ok_or("missing transaction")?;
     let refund = |order: &order::OrderResponse| -> Result<Id> {
-        let card = payment(order, reference, REFUND_SALE_CENTS)?;
         let Some([refund]) = order
             .transactions
             .as_ref()
@@ -134,24 +252,35 @@ async fn confirm_refund(
             ("processed", "partially_refunded")
         };
         if order.id != original.id
-            || card.id.as_ref() != Some(transaction)
             || order.status.as_deref() != Some(status)
             || order.status_detail.as_deref() != Some(detail)
-            || card.status != order.status
-            || card.status_detail != order.status_detail
             || refund.transaction_id.as_deref() != Some(transaction.as_str())
             || refund.status.as_deref() != Some("processed")
             || cents(refund.amount.as_ref()) != Some(amount)
-            || cents(card.refunded_amount.as_ref()) != Some(amount)
         {
             return Err("refund needs reconciliation".into());
         }
         refund.id.clone().ok_or_else(|| "missing refund ID".into())
     };
+    if acknowledged_payment(original, receipt, original_card)?
+        .and_then(|card| card.refunded_amount.as_ref())
+        .is_some_and(|a| a.to_minor_units(2) != Some(amount))
+    {
+        return Err("unexpected refund amount in acknowledgment".into());
+    }
     let expected = refund(receipt)?;
     let current = client.order().get(&original.id).await?;
-    if refund(&current)? != expected {
-        return Err("refund ID changed on readback".into());
+    let card = payment(&current, reference, REFUND_SALE_CENTS)?;
+    if refund(&current)? != expected
+        || current.processing_mode != original.processing_mode
+        || current.capture_mode != original.capture_mode
+        || card.id.as_ref() != Some(transaction)
+        || card_terms(card)? != card_terms(original_card)?
+        || card.status != current.status
+        || card.status_detail != current.status_detail
+        || cents(card.refunded_amount.as_ref()) != Some(amount)
+    {
+        return Err("refund or payment changed on readback".into());
     }
     Ok(())
 }
@@ -253,13 +382,6 @@ fn fixture_id(id: &Id, prefix: &str) -> bool {
 
 fn automatic_visa(receipt: &order::OrderResponse) -> Result<&Id> {
     let card = accredited_card(receipt, "card-4", VISA_CENTS)?;
-    if card
-        .confirmed_amount
-        .as_ref()
-        .is_some_and(|a| a.to_minor_units(2) != Some(VISA_CENTS))
-    {
-        return Err("unexpected confirmed amount".into());
-    }
     visa_id(receipt, card)
 }
 
@@ -465,11 +587,11 @@ async fn manual_processing(client: &Client) -> Result {
         return Err("replacement transaction unconfirmed".into());
     }
     let processed = orders.process(&opened.id, &"process-1".parse()?).await?;
-    if accredited(&processed, "card-1", &opened.id)? != new_id {
+    if accredited(&processed, "card-1", &opened.id)?.id.as_ref() != Some(new_id) {
         return Err("processed a different card".into());
     }
     let paid = orders.get(&opened.id).await?;
-    if accredited(&paid, "card-1", &opened.id)? != new_id {
+    if accredited(&paid, "card-1", &opened.id)?.id.as_ref() != Some(new_id) {
         return Err("card changed on readback".into());
     }
 
@@ -478,12 +600,16 @@ async fn manual_processing(client: &Client) -> Result {
     confirm_refund(client, &paid, &receipt, REFUND_SALE_CENTS).await
 }
 
-async fn manual_capture(client: &Client) -> Result {
+async fn manual_capture(client: &Client, sale: u64) -> Result {
     let orders = client.order();
     // Another order was processed automatically with capture_mode set to manual.
-    let id = "ORD2".parse()?;
+    let id = format!("ORD{sale}").parse()?;
+    let reference = format!("card-{sale}");
     let hold = orders.get(&id).await?;
-    let card = payment(&hold, "card-2", REFUND_SALE_CENTS)?;
+    let card = payment(&hold, &reference, REFUND_SALE_CENTS)?;
+    let original_payment = card.id.as_ref().ok_or("missing authorized payment")?;
+    let terms = card_terms(card)?;
+    // The meaning of confirmed_amount during a hold is unknown. Check it at accreditation.
     if hold.id != id
         || hold.processing_mode.as_deref() != Some("automatic")
         || hold.capture_mode.as_deref() != Some("manual")
@@ -492,32 +618,47 @@ async fn manual_capture(client: &Client) -> Result {
         || card.status != hold.status
         || card.status_detail != hold.status_detail
         || cents(hold.total_paid_amount.as_ref()) != Some(0)
+        || [card.paid_amount.as_ref(), card.refunded_amount.as_ref()]
+            .into_iter()
+            .flatten()
+            .any(|a| a.to_minor_units(2) != Some(0))
+        || hold
+            .transactions
+            .as_ref()
+            .and_then(|tx| tx.refunds.as_ref())
+            .is_some_and(|v| !v.is_empty())
     {
         return Err("expected a card awaiting capture".into());
     }
-    // The simulator returns 503 on capture. Never repeat an uncertain write.
-    match orders.capture(&id, &"capture-2".parse()?).await {
-        Ok(receipt) => {
-            if Some(accredited(&receipt, "card-2", &id)?) != card.id.as_ref() {
-                return Err("unexpected captured transaction".into());
-            }
-        }
+    // An HTTP 200 can mean processing. A 503 leaves the outcome uncertain.
+    // Neither authorizes a refund. Read the original order without replaying capture.
+    match orders
+        .capture(&id, &format!("capture-{sale}").parse()?)
+        .await
+    {
+        Ok(receipt) => check_capture(&hold, &receipt, card)?,
         Err(error) if error.is_indeterminate() => {}
         Err(error) => return Err(error.into()),
     }
     let paid = orders.get(&id).await?;
-    let transaction = accredited(&paid, "card-2", &id)?;
-    if Some(transaction) != card.id.as_ref() {
+    let captured = accredited(&paid, &reference, &id)?;
+    if captured.id.as_ref() != Some(original_payment)
+        || card_terms(captured)? != terms
+        || paid.capture_mode != hold.capture_mode
+        || paid.processing_mode != hold.processing_mode
+    {
         return Err("capture readback differs from the hold".into());
     }
     let partial = order::Refund {
         transactions: Some(vec![order::TransactionRefundRequest {
-            id: Some(transaction.clone()),
+            id: Some(original_payment.clone()),
             amount: Some("100.00".parse()?),
         }]),
         ..Default::default()
     };
-    let receipt = orders.refund(&id, &partial, &"partial-2".parse()?).await?;
+    let receipt = orders
+        .refund(&id, &partial, &format!("partial-{sale}").parse()?)
+        .await?;
     confirm_refund(client, &paid, &receipt, 10_000).await
 }
 
@@ -569,14 +710,85 @@ async fn one_participant(client: &Client) -> Result {
     confirm_refund(client, &paid, &receipt, 40_000).await
 }
 
+// A second hold gets brief acknowledgments instead of a lost response.
+// The payment method, seller and application are available on the GETs.
+mod brief {
+    use super::{Result, server::Step};
+    use serde_json::{Value, json};
+
+    pub fn capture(status: &str, detail: &str) -> Value {
+        json!({
+            "id":"ORD6","status":status,"status_detail":detail,
+            "transactions":{"payments":[{
+                "id":"PAY6","amount":"1200.00","status":status,"status_detail":detail
+            }]}
+        })
+    }
+
+    pub fn refund() -> Value {
+        json!({
+            "id":"ORD6","status":"processed","status_detail":"partially_refunded",
+            "transactions":{"refunds":[{
+                "id":"REF6","transaction_id":"PAY6","amount":"100.00","status":"processed"
+            }]}
+        })
+    }
+
+    pub fn order(status: &str, detail: &str, paid: &str, refunded: &str) -> Value {
+        json!({
+            "id":"ORD6","type":"online","external_reference":"card-6",
+            "country_code":"ARG","currency":"ARS","user_id":"42","integration_data":{"application_id":"43"},
+            "processing_mode":"automatic","capture_mode":"manual",
+            "status":status,"status_detail":detail,"total_amount":"1200.00","total_paid_amount":paid,
+            "transactions":{"payments":[{
+                "id":"PAY6","amount":"1200.00","paid_amount":paid,"refunded_amount":refunded,
+                "payment_method":{"id":"master","type":"credit_card","installments":1},
+                "status":status,"status_detail":detail
+            }]}
+        })
+    }
+
+    pub fn steps(capture: Value, refund_receipt: Value) -> Result<Vec<Step>> {
+        let hold = order("action_required", "waiting_capture", "0", "0");
+        let paid = order("processed", "accredited", "1200.00", "0");
+        let mut current = order("processed", "partially_refunded", "1200.00", "100.00");
+        current["transactions"]["refunds"] = refund()["transactions"]["refunds"].take();
+        Ok(vec![
+            Step::get("/v1/orders/ORD6", hold),
+            Step::post(
+                "/v1/orders/ORD6/capture",
+                &"capture-6".parse()?,
+                Vec::new(),
+                Some(capture),
+            ),
+            Step::get("/v1/orders/ORD6", paid),
+            Step::json(
+                "POST",
+                "/v1/orders/ORD6/refund",
+                Some(&"partial-6".parse()?),
+                json!({"transactions":[{"id":"PAY6","amount":"100.00"}]}),
+                refund_receipt,
+            )
+            .status(201),
+            Step::get("/v1/orders/ORD6", current),
+        ])
+    }
+}
+
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result {
-    let (client, server) = server::simulate(fixture::steps()?).await?;
+    let mut steps = fixture::steps()?;
+    steps.extend(brief::steps(
+        brief::capture("processing", "in_process"),
+        brief::refund(),
+    )?);
+    let (client, server) = server::simulate(steps).await?;
     automatic_processing(&client).await?;
     automatic_decline(&client).await?;
     manual_processing(&client).await?;
-    manual_capture(&client).await?;
+    manual_capture(&client, 2).await?;
     one_participant(&client).await?;
+    manual_capture(&client, 6).await?;
     server.await??;
     println!(
         "Verified local card processing, decline recovery, capture recovery and three refund scopes."
@@ -590,7 +802,7 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn five_sales_follow_the_script() -> Result {
+    fn six_sales_follow_the_script() -> Result {
         main()
     }
 
@@ -603,8 +815,140 @@ mod tests {
         match result {
             Err(error) if error.is::<cobrizo::Error>() => Err(error),
             Err(_) => Ok(()),
-            Ok(()) => Err("accepted a conflicting Visa receipt".into()),
+            Ok(()) => Err("accepted a conflicting receipt".into()),
         }
+    }
+
+    async fn brief_sale(client: &Client) -> Result {
+        manual_capture(client, 6).await
+    }
+
+    #[tokio::test]
+    async fn payment_or_refund_activity_blocks_capture() -> Result {
+        let mut paid = brief::order("action_required", "waiting_capture", "0", "0");
+        paid["transactions"]["payments"][0]["paid_amount"] = json!("0.01");
+        let mut pending = brief::order("action_required", "waiting_capture", "0", "0");
+        pending["transactions"]["refunds"] = json!([{"status":"processing"}]);
+        let refunded = brief::order("action_required", "waiting_capture", "0", "0.01");
+        for hold in [refunded, paid, pending] {
+            rejected(brief_sale, vec![server::Step::get("/v1/orders/ORD6", hold)]).await?;
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn changed_card_terms_or_confirmed_amount_block_refund() -> Result {
+        for (path, field, value) in [
+            ("", "confirmed_amount", json!("1199.99")),
+            ("/payment_method", "id", json!("visa")),
+            ("/payment_method", "installments", json!(2)),
+            ("/payment_method", "id", json!(null)),
+            ("/payment_method", "installments", json!(null)),
+        ] {
+            let mut receipt = brief::order("processed", "accredited", "1200.00", "0");
+            receipt["transactions"]["payments"][0]
+                .pointer_mut(path)
+                .ok_or("missing card field")?[field] = value;
+            let mut steps =
+                brief::steps(brief::capture("processing", "in_process"), brief::refund())?;
+            steps[2] = server::Step::get("/v1/orders/ORD6", receipt);
+            steps.truncate(3);
+            rejected(brief_sale, steps).await?;
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn brief_accreditation_and_refund_both_require_readback() -> Result {
+        let capture = brief::capture("processed", "accredited");
+        let mut steps = brief::steps(capture.clone(), brief::refund())?;
+        let mut paid = brief::order("processed", "accredited", "1200.00", "0");
+        paid["transactions"]["payments"][0]["confirmed_amount"] = json!("1200.00");
+        steps[2] = server::Step::get("/v1/orders/ORD6", paid);
+        let (client, server) = server::simulate(steps).await?;
+        brief_sale(&client).await?;
+        server.await??;
+
+        // A brief response is insufficient as the result of a direct read.
+        for (index, response) in [(2, capture.clone()), (4, brief::refund())] {
+            let mut steps = brief::steps(capture.clone(), brief::refund())?;
+            steps[index] = server::Step::get("/v1/orders/ORD6", response);
+            steps.truncate(index + 1);
+            rejected(brief_sale, steps).await?;
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn conflicting_capture_acknowledgments_stop_before_refund() -> Result {
+        let pay = "/transactions/payments/0";
+        for (path, field, value) in [
+            ("", "id", json!("ORD7")),
+            ("", "user_id", json!("49")),
+            ("", "integration_data", json!({"application_id":"49"})),
+            ("", "external_reference", json!("other")),
+            ("", "total_amount", json!("1199.99")),
+            ("", "status_detail", json!("accredited")),
+            (pay, "live_mode", json!(true)),
+            (pay, "id", json!("PAY7")),
+            (pay, "status", json!("processed")),
+            (pay, "amount", json!("1200.01")),
+            (pay, "refunded_amount", json!("0.01")),
+            (
+                pay,
+                "payment_method",
+                json!({"type":"credit_card","id":"visa","installments":1}),
+            ),
+            (
+                pay,
+                "payment_method",
+                json!({"type":"credit_card","id":"master","installments":2}),
+            ),
+            ("/transactions", "refunds", json!([{"status":"processing"}])),
+        ] {
+            let mut capture = brief::capture("processing", "in_process");
+            capture.pointer_mut(path).ok_or("missing capture field")?[field] = value;
+            let mut steps = brief::steps(capture, brief::refund())?;
+            steps.truncate(2);
+            rejected(brief_sale, steps).await?;
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn pending_readback_cannot_authorize_a_refund() -> Result {
+        let mut steps = brief::steps(brief::capture("processing", "in_process"), brief::refund())?;
+        steps[2] = server::Step::get(
+            "/v1/orders/ORD6",
+            brief::order("processing", "in_process", "0", "0"),
+        );
+        steps.truncate(3);
+        rejected(brief_sale, steps).await
+    }
+
+    #[tokio::test]
+    async fn brief_refund_must_match_the_payment_and_readback() -> Result {
+        let refund = "/transactions/refunds/0";
+        for (path, field, value) in [
+            ("", "live_mode", json!(true)),
+            ("", "id", json!("ORD7")),
+            ("", "status_detail", json!("refunded")),
+            (refund, "transaction_id", json!("PAY7")),
+            (refund, "amount", json!("100.01")),
+            (refund, "status", json!("processing")),
+            (refund, "id", json!(null)),
+        ] {
+            let mut receipt = brief::refund();
+            receipt.pointer_mut(path).ok_or("missing refund field")?[field] = value;
+            let mut steps = brief::steps(brief::capture("processing", "in_process"), receipt)?;
+            steps.truncate(4);
+            rejected(brief_sale, steps).await?;
+        }
+        // A different, well-formed refund ID conflicts only after the GET.
+        let mut changed = brief::refund();
+        changed["transactions"]["refunds"][0]["id"] = json!("REF7");
+        let steps = brief::steps(brief::capture("processing", "in_process"), changed)?;
+        rejected(brief_sale, steps).await
     }
 
     #[tokio::test]
