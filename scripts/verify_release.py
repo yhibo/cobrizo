@@ -38,7 +38,7 @@ def verify_tag(tag, sha):
 
 
 def require_green(repo, head):
-    # An atomic push can start the tag workflow before GitHub queues main.
+    # A tag workflow may start before the main checks finish.
     pending = set(WORKFLOWS)
     deadline = time.monotonic() + 65 * 60
     while pending:
@@ -75,10 +75,9 @@ def registered(path):
 
 def publication(package, version):
     manifest = tomllib.loads(read(MANIFESTS[package]))["package"]
-    registries = manifest.get("publish", ["crates-io"])
     if "-" in version:
         return "prerelease"
-    if not manifest.get("license") or not registries or "crates-io" not in registries:
+    if not manifest.get("license", "").strip() or manifest.get("publish") != ["crates-io"]:
         return "disabled"
     if not registered(package):
         return "bootstrap"

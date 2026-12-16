@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare a signed cobrizo release. Only --execute writes to the repository."""
+"""Plan a release PR or check its merged commit. Only --execute writes locally."""
 
 import argparse
 from datetime import date
@@ -27,8 +27,6 @@ def git(*args):
 
 
 def verify_signature(kind, ref):
-    git("-c", f"gpg.ssh.allowedSignersFile={SIGNERS}", "-c",
-        "gpg.minTrustLevel=fully", f"verify-{kind}", ref)
     # Git may also trust GPG keys configured on a maintainer's machine.
     obj = git("cat-file", "-p", ref)
     marker = "-----BEGIN SSH SIGNATURE-----"
@@ -37,7 +35,13 @@ def verify_signature(kind, ref):
     else:
         valid = obj.endswith("-----END SSH SIGNATURE-----") and marker in obj
     if not valid:
-        raise SystemExit(f"Missing SSH signature on {ref}")
+        hint = " A GitHub squash changes the signed commit." if kind == "commit" else ""
+        raise SystemExit(f"Missing maintainer SSH signature on {ref}.{hint}")
+    try:
+        git("-c", f"gpg.ssh.allowedSignersFile={SIGNERS}", "-c",
+            "gpg.minTrustLevel=fully", f"verify-{kind}", ref)
+    except subprocess.CalledProcessError:
+        raise SystemExit(f"Untrusted {kind} signature on {ref}") from None
 
 
 def read(path):
@@ -57,17 +61,45 @@ def lock_version(text, package, version):
     return replace_one(text, pattern, version)
 
 
-def check_versions(packages, version):
-    lock = read("Cargo.lock")
+def release_date(text, version):
+    sections = re.split("^## ", text, flags=re.M)
+    title = f"[{version}]"
+    if (len(sections) < 3 or sections[1].strip() != "[Unreleased]"
+            or sum(section.startswith(title) for section in sections[2:]) != 1):
+        raise SystemExit(f"Expected empty Unreleased and one {title} section in CHANGELOG.md")
+    heading, _, notes = sections[2].partition("\n")
+    match = re.fullmatch(re.escape(title) + r" - ([0-9]{4}-[0-9]{2}-[0-9]{2})", heading)
+    if not match or not notes.strip():
+        raise SystemExit(f"Expected dated release notes for {title} first in CHANGELOG.md")
+    try:
+        return date.fromisoformat(match[1]).isoformat()
+    except ValueError:
+        raise SystemExit("Invalid release date in CHANGELOG.md") from None
+
+
+def check_versions(packages, version, changes=None):
+    def load(path):
+        return changes[path] if changes and path in changes else read(path)
+
+    lock = load("Cargo.lock")
     for package in packages:
-        manifest = tomllib.loads(read(MANIFESTS[package]))["package"]
+        manifest = tomllib.loads(load(MANIFESTS[package]))["package"]
         if (manifest["name"], manifest["version"]) != (package, version):
             raise SystemExit(f"{package} does not match {version}")
         if lock_version(lock, package, version) != lock:
             raise SystemExit(f"Stale Cargo.lock for {package}")
-    lock = read("fuzz/Cargo.lock")
+    dependency = tomllib.loads(load("fuzz/Cargo.toml"))["dependencies"].get("cobrizo")
+    if (not isinstance(dependency, dict) or dependency.get("path") != ".."
+            or dependency.get("version") != version):
+        raise SystemExit(f"Expected local cobrizo {version} in fuzz/Cargo.toml")
+    lock = load("fuzz/Cargo.lock")
     if lock_version(lock, "cobrizo", version) != lock:
         raise SystemExit("Stale fuzz/Cargo.lock")
+    released = release_date(load("CHANGELOG.md"), version)
+    citation = load("CITATION.cff")
+    for key, value in (("version", version), ("date-released", released)):
+        if re.findall(rf"^{key}:.*$", citation, re.M) != [f'{key}: "{value}"']:
+            raise SystemExit(f"Expected {key} {value} in CITATION.cff")
 
 
 def changelog(tag, version):
@@ -103,22 +135,25 @@ def prepare(packages, version, tag):
         lock = lock_version(lock, package, version)
     changes["Cargo.lock"] = lock
     changes["fuzz/Cargo.lock"] = lock_version(read("fuzz/Cargo.lock"), "cobrizo", version)
-    # Cargo requires local path dependencies to satisfy their declared versions.
-    for path in ["fuzz/Cargo.toml"]:
-        text = changes.get(path, read(path))
-        for package in packages:
-            pattern = rf'^(\s*{re.escape(package)}\s*=\s*\{{(?=[^}}]*\bpath\s*=)[^}}]*\bversion\s*=\s*")[^"]+'
-            text = re.sub(pattern, lambda m: m[1] + version, text, flags=re.M)
-        changes[path] = text
+    changes["fuzz/Cargo.toml"] = replace_one(
+        read("fuzz/Cargo.toml"), r'^(cobrizo\s*=\s*\{[^}]*\bversion\s*=\s*")[^"]+', version
+    )
     changes["CHANGELOG.md"] = changelog(tag, version)
     citation = replace_one(read("CITATION.cff"), r"^(version: ).*$", f'"{version}"')
-    released = f'date-released: "{date.today().isoformat()}"'
+    released = f'date-released: "{release_date(changes["CHANGELOG.md"], version)}"'
     if "date-released:" in citation:
         citation = re.sub("^date-released: .*$", released, citation, flags=re.M)
     else:
         citation += released + "\n"
     changes["CITATION.cff"] = citation
+    check_versions(packages, version, changes)
     return {path: data for path, data in changes.items() if data != read(path)}
+
+
+def check_cargo():
+    for path in ("Cargo.toml", "fuzz/Cargo.toml"):
+        subprocess.run(["cargo", "metadata", "--manifest-path", path, "--format-version", "1",
+                        "--locked", "--offline"], stdout=subprocess.DEVNULL, check=True)
 
 
 def commit(changes, tag, packages, version):
@@ -128,8 +163,7 @@ def commit(changes, tag, packages, version):
         for path, data in changes.items():
             Path(path).write_text(data, encoding="utf-8")
         check_versions(packages, version)
-        subprocess.run(["cargo", "metadata", "--format-version", "1", "--locked", "--offline"],
-                       stdout=subprocess.DEVNULL, check=True)
+        check_cargo()
         git("add", "--", *changes)
         git("diff", "--cached", "--check")
         git("commit", "-S", "-m", f"chore(release): prepare {tag}", "--", *changes)
@@ -145,49 +179,61 @@ def main():
     os.chdir(ROOT)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("version", help="X.Y.Z or X.Y.Z-rc.N, without a leading v")
-    parser.add_argument("--tag-only", action="store_true", help="Tag an already versioned commit")
+    parser.add_argument("--tag-only", action="store_true", help="Check the signed release commit on main")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="Preview only (default)")
-    mode.add_argument("--execute", action="store_true", help="Sign the commit and annotated tag")
-    parser.add_argument("--push", action="store_true", help="With --execute, push main and the tag atomically")
+    mode.add_argument("--execute", action="store_true", help="Sign a local PR commit or, with --tag-only, a tag")
+    parser.add_argument("--push", action="store_true", help="Retired. See docs/releasing.md")
     args = parser.parse_args()
     if not re.fullmatch(VERSION, args.version):
         parser.error("expected SemVer without build metadata")
-    if args.push and not args.execute:
-        parser.error("--push requires --execute")
+    if args.push:
+        parser.error("--push retired. Use a release PR and push only the verified tag after main CI (docs/releasing.md)")
     packages = list(MANIFESTS)
     tag = "v" + args.version
     if git("tag", "--list", tag):
         parser.error(f"{tag} already exists")
-    if args.execute:
-        if git("branch", "--show-current") != "main" or git("status", "--porcelain"):
-            parser.error("execution requires a clean main checkout")
-        if git("config", "--get", "gpg.format") != "ssh":
-            parser.error("configure Git SSH signing before release")
-        if args.push and git("ls-remote", "--tags", "origin", f"refs/tags/{tag}"):
-            parser.error(f"{tag} already exists on origin")
+    if args.execute or args.tag_only:
+        if git("--no-optional-locks", "status", "--porcelain"):
+            parser.error("use a clean checkout")
+        branch = git("branch", "--show-current")
+        if args.tag_only and branch != "main":
+            parser.error("--tag-only requires main")
+        if not args.tag_only and (not branch or branch == "main"):
+            parser.error("prepare the release commit on a PR branch")
+    if args.execute and git("config", "--default", "openpgp", "--get", "gpg.format") != "ssh":
+        parser.error("configure Git SSH signing before release")
 
-    print(f"Prepare {tag} at {git('rev-parse', '--short', 'HEAD')}")
     if args.tag_only:
+        head = git("rev-parse", "HEAD")
+        if head != git("rev-parse", "refs/remotes/origin/main"):
+            parser.error("expected HEAD at the fetched origin/main tip")
+        verify_signature("commit", head)
         check_versions(packages, args.version)
-    else:
-        changes = prepare(packages, args.version, tag)
-        if not changes:
-            parser.error("nothing to update, use --tag-only")
-        for path in changes:
-            print(f"  {path}")
-        if args.execute:
-            commit(changes, tag, packages, args.version)
-    if not args.execute:
-        print("Dry run. Use --execute to sign locally.")
+        check_cargo()
+        if not args.execute:
+            print(f"Local checks passed for {tag} at {head}. Signing, remote tags and CI were not tested.")
+            return
+        refs = git("ls-remote", "--refs", "origin", "refs/heads/main", f"refs/tags/{tag}")
+        if refs != f"{head}\trefs/heads/main":
+            parser.error(f"origin/main moved, was unavailable, or {tag} already exists on origin")
+        git("tag", "-s", tag, "-m", f"Release {tag}", head)
+        verify_signature("tag", f"refs/tags/{tag}")
+        print(f"Verified local {tag} at {head}. Check main CI and release authorization before pushing.")
         return
+
+    changes = prepare(packages, args.version, tag)
+    if not changes:
+        parser.error("nothing to update, use --tag-only")
+    print(f"Release PR for {tag} (working tree at {git('rev-parse', '--short', 'HEAD')})")
+    for path in changes:
+        print(f"  {path}")
+    if not args.execute:
+        print("Preview only. No signing or tag eligibility checks were performed.")
+        return
+    commit(changes, tag, packages, args.version)
     verify_signature("commit", "HEAD")
-    git("tag", "-s", tag, "-m", f"Release {tag}")
-    verify_signature("tag", f"refs/tags/{tag}")
-    if args.push:
-        git("push", "--atomic", "origin", "main", f"refs/tags/{tag}")
-    else:
-        print(f"Push main, wait for green CI, then run git push origin refs/tags/{tag}")
+    print("Open a release PR preserving the signed commit SHA. See docs/releasing.md.")
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@ publish = false
 cargo-fuzz = true
 
 [dependencies]
-cobrizo = { path = "..", version = "0.1" }
+cobrizo = { path = "..", version = "0.1.0" }
 libfuzzer-sys = "0.4.13"
 serde_json = { version = "1", features = ["arbitrary_precision"] }
 

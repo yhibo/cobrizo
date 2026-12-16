@@ -67,5 +67,8 @@ jobs:
           cargo fmt --all --check
           cargo clippy --frozen --all-targets --all-features -- -D warnings
           cargo doc --frozen --all-features --no-deps
+      - name: Build and verify the local crate archive
+        if: matrix.os == 'ubuntu-24.04' && matrix.rust == 'stable'
+        run: cargo package --frozen
       - name: Build the release library
         run: cargo build --frozen --release
