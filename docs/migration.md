@@ -9,6 +9,7 @@ Start with [the local order](../examples/qr.rs) and [the in-memory payment](../e
 | Intent | Call on `client.order()` | Body |
 |---|---|---|
 | Whole order | `refund_total(&id, &key)` | No body |
+| One online payment in part | `refund(&id, &request, &key)` | Build `request` with [`order::Refund::online_partial(payment_id, amount)?`](refund-422.md) for one transaction |
 | One participant in full | `refund_split_total(&id, target, &key)` | Exactly one entry in `splits`, without an amount |
 | Specified amounts | `refund(&id, &request, &key)` | Positive amounts in either `splits` or `transactions` |
 

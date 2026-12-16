@@ -70,6 +70,19 @@ fn payment<'a>(
     Ok(card)
 }
 
+fn gross_matches(
+    receipt: &order::OrderResponse,
+    card: &order::PaymentResponse,
+    total: u64,
+) -> bool {
+    cents(receipt.total_paid_amount.as_ref()) == Some(total)
+        && cents(card.paid_amount.as_ref()) == Some(total)
+        && card
+            .confirmed_amount
+            .as_ref()
+            .is_none_or(|a| a.to_minor_units(2) == Some(total))
+}
+
 // An accredited payment can have a failed refund attempt. Verify the gross
 // payment here, and always check the refund history for the expected outcome.
 fn gross_payment<'a>(
@@ -82,12 +95,7 @@ fn gross_payment<'a>(
         || receipt.status_detail.as_deref() != Some("accredited")
         || card.status != receipt.status
         || card.status_detail != receipt.status_detail
-        || cents(receipt.total_paid_amount.as_ref()) != Some(expected_cents)
-        || cents(card.paid_amount.as_ref()) != Some(expected_cents)
-        || card
-            .confirmed_amount
-            .as_ref()
-            .is_some_and(|a| a.to_minor_units(2) != Some(expected_cents))
+        || !gross_matches(receipt, card, expected_cents)
         || card
             .refunded_amount
             .as_ref()
@@ -284,7 +292,12 @@ async fn confirm_refund(
         {
             return Err("refund needs reconciliation".into());
         }
-        refund.id.clone().ok_or_else(|| "missing refund ID".into())
+        refund
+            .id
+            .as_ref()
+            .filter(|id| *id != transaction && *id != &order.id)
+            .cloned()
+            .ok_or_else(|| "missing or conflicting refund ID".into())
     };
     if acknowledged_payment(original, receipt, original_card)?
         .and_then(|card| card.refunded_amount.as_ref())
@@ -296,6 +309,7 @@ async fn confirm_refund(
     let current = client.order().get(&original.id).await?;
     let card = payment(&current, reference, total)?;
     if refund(&current)? != expected
+        || !gross_matches(&current, card, total)
         || current.processing_mode != original.processing_mode
         || current.capture_mode != original.capture_mode
         || card.id.as_ref() != Some(transaction)
@@ -682,18 +696,19 @@ fn check_failed_refund(
 }
 
 struct PartialRefund {
-    amount: Amount,
+    request: order::Refund,
     cents: u64,
 }
 
 impl PartialRefund {
-    fn parse(value: &str, total: u64) -> Result<Self> {
+    fn new(payment: &Id, value: &str, total: u64) -> Result<Self> {
         let amount: Amount = value.parse()?;
         let cents = amount
             .to_minor_units(2)
             .filter(|v| (1..total).contains(v))
             .ok_or("expected a partial refund")?;
-        Ok(Self { amount, cents })
+        let request = order::Refund::online_partial(payment.clone(), amount)?;
+        Ok(Self { request, cents })
     }
 }
 
@@ -703,17 +718,20 @@ async fn capture_and_refund(
     total: u64,
     refund: &str,
 ) -> Result<RefundOutcome> {
-    let partial = PartialRefund::parse(refund, total)?;
     let orders = client.order();
     // Another order was processed automatically with capture_mode set to manual.
     let id = format!("ORD{sale}").parse()?;
     let reference = format!("card-{sale}");
     let hold = orders.get(&id).await?;
     let card = payment(&hold, &reference, total)?;
-    let original_payment = card.id.as_ref().ok_or("missing authorized payment")?;
+    // The fixture records both IDs at authorization. Never derive a provider
+    // payment ID from an order ID in a real integration.
+    let original_payment = format!("PAY{sale}").parse::<Id>()?;
+    let partial = PartialRefund::new(&original_payment, refund, total)?;
     let terms = card_terms(card)?;
     // The meaning of confirmed_amount during a hold is unknown. Check it at accreditation.
     if hold.id != id
+        || card.id.as_ref() != Some(&original_payment)
         || hold.processing_mode.as_deref() != Some("automatic")
         || hold.capture_mode.as_deref() != Some("manual")
         || hold.status.as_deref() != Some("action_required")
@@ -746,14 +764,14 @@ async fn capture_and_refund(
     let paid = orders.get(&id).await?;
     let captured = accredited_card(&paid, &reference, total)?;
     if paid.id != id
-        || captured.id.as_ref() != Some(original_payment)
+        || captured.id.as_ref() != Some(&original_payment)
         || card_terms(captured)? != terms
         || paid.capture_mode != hold.capture_mode
         || paid.processing_mode != hold.processing_mode
     {
         return Err("capture readback differs from the hold".into());
     }
-    request_partial(client, sale, &paid, original_payment, partial).await
+    request_partial(client, sale, &paid, partial).await
 }
 
 // Use the same refund request and reconciliation for either capture mode.
@@ -761,19 +779,15 @@ async fn request_partial(
     client: &Client,
     sale: u64,
     paid: &order::OrderResponse,
-    original_payment: &Id,
     refund: PartialRefund,
 ) -> Result<RefundOutcome> {
     let orders = client.order();
-    let partial = order::Refund {
-        transactions: Some(vec![order::TransactionRefundRequest {
-            id: Some(original_payment.clone()),
-            amount: Some(refund.amount),
-        }]),
-        ..Default::default()
-    };
     match orders
-        .refund(&paid.id, &partial, &format!("partial-{sale}").parse()?)
+        .refund(
+            &paid.id,
+            &refund.request,
+            &format!("partial-{sale}").parse()?,
+        )
         .await
     {
         Ok(receipt) => {
@@ -802,8 +816,8 @@ async fn automatic_refund_control(client: &Client, sale: &VisaSale) -> Result {
     if paid.id != sale.order || payment != &sale.payment {
         return Err("automatic sale changed before refund".into());
     }
-    let partial = PartialRefund::parse("501.00", VISA_CENTS)?;
-    if request_partial(client, 4, &paid, payment, partial).await? != RefundOutcome::Failed {
+    let partial = PartialRefund::new(payment, "501.00", VISA_CENTS)?;
+    if request_partial(client, 4, &paid, partial).await? != RefundOutcome::Failed {
         return Err("expected a failed automatic sale refund".into());
     }
     Ok(())
@@ -1178,6 +1192,34 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn another_payment_cannot_authorize_capture() -> Result {
+        for id in ["PAY7", "ORD6"] {
+            let mut hold = brief::order("action_required", "waiting_capture", "0", "0");
+            hold["transactions"]["payments"][0]["id"] = json!(id);
+            rejected(brief_sale, vec![server::Step::get("/v1/orders/ORD6", hold)]).await?;
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn refund_readback_requires_consistent_gross_amounts() -> Result {
+        for (path, field) in [
+            ("", "total_paid_amount"),
+            ("/transactions/payments/0", "paid_amount"),
+            ("/transactions/payments/0", "confirmed_amount"),
+        ] {
+            let mut current = brief::order("processed", "partially_refunded", "1200.00", "100.00");
+            current["transactions"]["refunds"] = brief::refund()["transactions"]["refunds"].take();
+            current.pointer_mut(path).ok_or("missing receipt")?[field] = json!("1199.99");
+            let mut steps =
+                brief::steps(brief::capture("processing", "in_process"), brief::refund())?;
+            steps[4] = server::Step::get("/v1/orders/ORD6", current);
+            rejected(brief_sale, steps).await?;
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn payment_or_refund_activity_blocks_capture() -> Result {
         let mut paid = brief::order("action_required", "waiting_capture", "0", "0");
         paid["transactions"]["payments"][0]["paid_amount"] = json!("0.01");
@@ -1270,6 +1312,23 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn invalid_partial_scale_stops_before_manual_capture() -> Result {
+        let mut steps = failed::steps(failed::current())?;
+        steps.truncate(1);
+        let (client, server) = server::simulate(steps).await?;
+        let result = capture_and_refund(&client, 7, VISA_CENTS, "501.0").await;
+        server.await??;
+        assert!(matches!(
+            result
+                .err()
+                .ok_or("accepted bad scale")?
+                .downcast_ref::<Error>(),
+            Some(Error::InvalidInput(_))
+        ));
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn pending_readback_cannot_authorize_a_refund() -> Result {
         let mut steps = brief::steps(brief::capture("processing", "in_process"), brief::refund())?;
         steps[2] = server::Step::get(
@@ -1291,6 +1350,8 @@ mod tests {
             (refund, "amount", json!("100.01")),
             (refund, "status", json!("processing")),
             (refund, "id", json!(null)),
+            (refund, "id", json!("PAY6")),
+            (refund, "id", json!("ORD6")),
         ] {
             let mut receipt = brief::refund();
             receipt.pointer_mut(path).ok_or("missing refund field")?[field] = value;

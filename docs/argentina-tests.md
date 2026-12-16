@@ -481,6 +481,8 @@ A later GET explicitly reported `capture_mode: automatic`. The [independent read
 
 The failure occurred with both capture modes. These results establish neither the cause nor a successful partial refund. The signed event covered order processing. Delivery of a refund event, QR events and Point events remains unverified.
 
+See the [HTTP 422 investigation](refund-422.md) for the local timing evidence, reports from other integrations, available balance requirements and a way to test the timing hypothesis.
+
 ## Checkout environment diagnostics
 
 **Can `live_mode: true` appear during a test?** We observed it during several Argentine tests. The cause is unconfirmed. A flag alone cannot establish that money moved or that a credential is safe to use. Verify the application and test seller independently.

@@ -45,6 +45,34 @@ async fn point_only_simulation_rejects_invalid_combinations_before_dispatch() {
     assert!(request.body.contains("insufficient_amount"));
 }
 #[tokio::test]
+async fn online_partial_refunds_preserve_scale_and_send_one_payment() {
+    let payment = || "PAY1".parse().unwrap();
+    for amount in ["0", "0.00", "1.2", "1.230", "0.001"] {
+        assert!(matches!(
+            Refund::online_partial(payment(), amount.parse().unwrap()),
+            Err(Error::InvalidInput(_))
+        ));
+    }
+    for amount in ["1", "0.01", "501.00", "1.20"] {
+        let (client, request) = common::mock(201, r#"{"id":"ORD1"}"#);
+        let partial = Refund::online_partial(payment(), amount.parse().unwrap()).unwrap();
+        client
+            .order()
+            .refund(&id(), &partial, &key())
+            .await
+            .unwrap();
+        let sent = request.await.unwrap();
+        assert_eq!(sent.method, "POST");
+        assert_eq!(sent.target, "/v1/orders/ORD1/refund");
+        assert_eq!(sent.headers["x-idempotency-key"], "one-intent");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&sent.body).unwrap(),
+            json!({"transactions":[{"id":"PAY1","amount":amount}]})
+        );
+    }
+}
+
+#[tokio::test]
 async fn partial_refunds_cannot_fall_back_to_full() {
     let (c, rx) = common::mock(201, r#"{"id":"ORD1"}"#);
     for data in [
@@ -387,7 +415,7 @@ async fn refund_422_requires_reconciliation_without_replaying_the_write() {
     let expected = json!({
         "transactions":[{"id":"PAY1", "amount":"2.50"}]
     });
-    let partial = serde_json::from_value(expected.clone()).unwrap();
+    let partial = Refund::online_partial("PAY1".parse().unwrap(), "2.50".parse().unwrap()).unwrap();
     let orders = client.order();
     let write = orders.refund(&id(), &partial, &key()).await.unwrap_err();
     let read = orders.get(&id()).await.unwrap_err();

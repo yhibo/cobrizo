@@ -227,6 +227,7 @@ impl<'a> Api<'a> {
     }
 
     /// Refund specified positive amounts by transaction or by split participant.
+    /// For a single online payment, build the request with [`Refund::online_partial`].
     /// Use a single identifier kind per split batch. For a full refund of one
     /// participant, call [`Self::refund_split_total`]. Persist one key per intent.
     /// # Errors
@@ -470,6 +471,44 @@ impl Events {
     }
 }
 impl Refund {
+    /// Build a [Checkout API partial refund](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-api/refund-order/post)
+    /// for one payment in an online order. Keeps the amount's exact wire scale.
+    ///
+    /// Use the original `transactions.payments[].id`. Check the remaining
+    /// refundable balance separately. This constructor validates the initial
+    /// request only. Pass it unchanged to [`Api::refund`] with a persisted key.
+    ///
+    /// ```
+    /// use cobrizo::order::Refund;
+    /// let request = Refund::online_partial("PAY1".parse()?, "501.00".parse()?)?;
+    /// let body = serde_json::to_value(request)?;
+    /// assert_eq!(body["transactions"][0]["amount"], "501.00");
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    ///
+    /// # Errors
+    /// Returns [`Error::InvalidInput`] for zero or a fractional part other
+    /// than two digits. Whole numbers are accepted without a decimal point.
+    pub fn online_partial(payment_id: crate::Id, amount: crate::Amount) -> Result<Self, Error> {
+        let value = amount.as_str();
+        crate::positive(value)?;
+        if value
+            .split_once('.')
+            .is_some_and(|(_, fraction)| fraction.len() != 2)
+        {
+            return Err(Error::InvalidInput(
+                "expected a whole amount or two decimal places",
+            ));
+        }
+        Ok(Self {
+            transactions: Some(vec![TransactionRefundRequest {
+                id: Some(payment_id),
+                amount: Some(amount),
+            }]),
+            splits: None,
+        })
+    }
+
     fn validate(&self) -> Result<(), Error> {
         let invalid = Error::InvalidInput("expected distinct refund targets with positive amounts");
         match (&self.transactions, &self.splits) {

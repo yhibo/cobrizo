@@ -408,6 +408,61 @@ async fn online_order_retries_only_the_capture_readback_then_refunds_one_transac
     );
 }
 
+#[tokio::test]
+async fn short_order_refund_receipts_preserve_each_identifier_without_payment_rows() {
+    // Synthetic counterparts of the partial and total receipts in the Java
+    // 3.8.0 and PHP 3.17.0 SDKs. The POST response omits the payment balance.
+    for (sale, payment, refund, reference, amount, total) in [
+        ("ORD71", "PAY71", "REF71", "0071", "3.70", false),
+        ("ORD72", "PAY72", "REF72", "0072", "48.00", true),
+        ("sale73", "pay_73", "ref_73", "return-73", "6.25", false),
+        ("sale74", "pay_74", "ref_74", "return-74", "59.90", true),
+    ] {
+        let (status, detail) = if total {
+            ("refunded", "refunded")
+        } else {
+            ("processed", "partially_refunded")
+        };
+        let response = json!({
+            "id":sale, "status":status, "status_detail":detail,
+            "transactions":{"refunds":[{
+                "id":refund, "transaction_id":payment, "reference_id":reference,
+                "amount":amount, "status":"processed"
+            }]}
+        });
+        let (client, request) = common::mock(201, &response.to_string());
+        let orders = client.order();
+        let id = sale.parse().unwrap();
+        let intent = key(&format!("return-{sale}"));
+        let expected = (!total).then(|| json!({"transactions":[{"id":payment,"amount":amount}]}));
+        let receipt = if let Some(body) = &expected {
+            let partial = serde_json::from_value(body.clone()).unwrap();
+            orders.refund(&id, &partial, &intent).await.unwrap()
+        } else {
+            orders.refund_total(&id, &intent).await.unwrap()
+        };
+        check(
+            &request.await.unwrap(),
+            "POST",
+            &format!("/v1/orders/{sale}/refund"),
+            Some(intent.as_str()),
+            expected,
+        );
+        assert_eq!(receipt.id, id);
+        assert_eq!(receipt.status.as_deref(), Some(status));
+        assert_eq!(receipt.status_detail.as_deref(), Some(detail));
+        assert!(receipt.total_paid_amount.is_none());
+        let tx = receipt.transactions.unwrap();
+        assert!(tx.payments.is_none());
+        let row = single(tx.refunds.as_deref());
+        assert_eq!(row.id.as_ref().map(Id::as_str), Some(refund));
+        assert_eq!(row.transaction_id.as_deref(), Some(payment));
+        assert_eq!(row.reference_id.as_deref(), Some(reference));
+        assert_eq!(row.amount.as_ref().map(Amount::as_str), Some(amount));
+        assert_eq!(row.status.as_deref(), Some("processed"));
+    }
+}
+
 fn manual_card_readback(status: &str, detail: &str, paid: &str) -> Value {
     json!({
         "id":"ORDTST13","type":"online","external_reference":"card-13",
@@ -463,12 +518,15 @@ fn linked_card_refund<'a>(
     let [refund] = tx.refunds.as_deref()? else {
         return None;
     };
+    let refund_id = refund.id.as_ref()?;
     if current.reports_live_mode()
         || current.status.as_deref() != Some("processed")
         || current.status_detail.as_deref() != Some("partially_refunded")
         || payment.status != current.status
         || payment.status_detail != current.status_detail
         || payment.id.as_ref() != Some(payment_id)
+        || refund_id == payment_id
+        || refund_id == &current.id
         || refund.transaction_id.as_deref() != Some(payment_id.as_str())
         || refund.status.as_deref() != Some("processed")
         || cents(&payment.refunded_amount) != Some(amount)
@@ -476,7 +534,7 @@ fn linked_card_refund<'a>(
     {
         return None;
     }
-    refund.id.as_ref()
+    Some(refund_id)
 }
 
 #[tokio::test]
@@ -612,6 +670,8 @@ fn manual_capture_partial_refund_requires_a_unique_link_to_the_payment() {
     for (path, value) in [
         ("/transactions/refunds/0/transaction_id", json!("PAY14")),
         ("/transactions/refunds/0/id", Value::Null),
+        ("/transactions/refunds/0/id", json!("ORDTST13")),
+        ("/transactions/refunds/0/id", json!("PAY13")),
         ("/transactions/refunds/0/status", json!("processing")),
         ("/transactions/refunds/0/amount", json!("10.41")),
         ("/transactions/refunds", json!([refund, refund])),
@@ -627,11 +687,11 @@ fn manual_capture_partial_refund_requires_a_unique_link_to_the_payment() {
         ("/status_detail", json!("accredited")),
     ] {
         let mut changed = original.clone();
-        *changed.pointer_mut(path).unwrap() = value;
+        *changed.pointer_mut(path).unwrap() = value.clone();
         let current = serde_json::from_value(changed).unwrap();
         assert!(
             linked_card_refund(&current, &payment_id, 1040).is_none(),
-            "{path}"
+            "{path} = {value}"
         );
     }
 }

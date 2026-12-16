@@ -2,6 +2,8 @@
 
 ## 0.1.0 · Unreleased
 
+- Added `order::Refund::online_partial` for one online payment, strict readback checks and an [HTTP 422 investigation](docs/refund-422.md). The Checkout API example checks the authorized payment before capture and verifies gross amounts and distinct refund IDs on readback.
+
 - Verified [signed Checkout API delivery in Argentina](docs/argentina-tests.md#signed-order-webhook-and-automatic-capture) for a simulation and an online test purchase. The [local tests](tests/checkout_order_webhook.rs) cover missing notification IDs, conflicting environment flags and a failed refund on an accredited sale.
 - Reproduced the [HTTP 422 partial refund failure after automatic capture](docs/argentina-tests.md#partial-refund-after-automatic-capture). Added an independent read-only check and extended the [executable example](examples/checkout_api.rs) to reconcile both capture modes.
 - Mark HTTP 422 on any write as indeterminate while retaining `Failure::Validation`. [An Argentine manual capture](docs/argentina-tests.md#manual-visa-capture-and-a-failed-partial-refund) succeeded, and a subsequent rejected partial refund left a failed record. Added a read-only test for this outcome.
