@@ -16,7 +16,7 @@ pub enum Failure {
     NotFound,
     /// Conflict, including reuse of an idempotency key.
     Conflict,
-    /// The body failed semantic validation.
+    /// HTTP 422. The API could not process the request and may have recorded an attempt.
     Validation,
     /// Another operation holds the resource.
     Locked,
@@ -85,9 +85,10 @@ pub enum Error {
 impl Error {
     /// Whether a dispatched write might have taken effect.
     ///
-    /// A write returning HTTP 402 can create an order with a failed transaction.
-    /// Reconcile it by ID or by the original external reference. A `false` result
-    /// cannot rule out effects from an earlier attempt on the same intent.
+    /// An HTTP 402 response can accompany a new order with a failed payment.
+    /// An HTTP 422 response can leave a failed refund on an existing order.
+    /// Reconcile by ID or by the original external reference before another write.
+    /// A `false` result cannot rule out effects from an earlier attempt on the same intent.
     pub fn is_indeterminate(&self) -> bool {
         matches!(
             self,

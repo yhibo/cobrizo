@@ -5,7 +5,8 @@
 | Build fails inside AWS-LC | Check the Rust version, C compiler, CMake and platform build tools. Use `cargo tree -e features` to inspect unified TLS providers in the consuming application. |
 | Local simulator times out | Allow TCP on the loopback interface. Check that the Tokio runtime has timers and networking enabled. Use the two requests in the example in order. |
 | `InvalidInput` | Check the field format, precision, ID, key and product restrictions. Construction or validation failed locally. |
-| 400 or 422 | Compare the typed request with the country and product contract. Check omitted versus null fields, payment method and currency. Resolve the reported cause privately. |
+| 400 or a 422 on a read | Compare the typed request with the country and product contract. Check omitted versus null fields, payment method and currency. Resolve the reported cause privately. |
+| 422 on a write | Cobrizo returns `Failure::Validation` with `is_indeterminate() == true`. Read the original resource before considering any further action. In an [Orders test](argentina-tests.md#manual-visa-capture-and-a-failed-partial-refund), Mercado Pago persisted a failed refund even though the payment stayed accredited. |
 | 401, 403 or unexpected 404 | Check application, seller, permissions, product availability and resource ownership. Avoid retrying another route or switching credentials automatically. |
 | 402 on a write | [Checkout API](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-api/create-order/post) can create an order even when a payment fails. The SDK returns `Failure::Payment` and sets `is_indeterminate()` on writes. Reconcile the order before deciding what to do next. |
 | 409, 423, 424, 425 or 408 on a write | The request may conflict with an operation already in progress. Keep the original key and reconcile. |

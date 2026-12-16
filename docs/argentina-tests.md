@@ -444,6 +444,20 @@ A new Argentine Checkout API Orders test on December 15, 2026 used the [fictiona
 
 A private test program performed both GETs. The IDs came from reconciliation after the failed request. No second POST was made. Other `OTHE` runs could yield a different reason. The [offline example](../examples/checkout_api.rs) uses an empty first result to demonstrate how to recover. The [optional reader](verification.md#optional-checkout-readback) checks an already identified pair by GET. We tested its `api_card_declined` branch with synthetic receipts only.
 
+### Manual Visa capture and a failed partial refund
+
+On December 16, 2026, we compared the **Prueba** application number with the dedicated test credentials and matched the seller to the Argentine test account. `GET /users/me` confirmed `test_user`, `AR` and `MLA`. [Fields](https://www.mercadopago.com.ar/developers/es/docs/checkout-api-orders/integration-test/cards) returned `live_mode: true` for the fictional Visa credit token in the approval scenario. We used one installment, a fresh sale reference and distinct persisted keys for creation, capture and refund. Each POST ran once.
+
+| Operation | Provider evidence |
+| --- | --- |
+| [Reserve](https://www.mercadopago.com.ar/developers/es/docs/checkout-api-orders/payment-management/reserve-capture-cancel) ARS 2,501.00 | Creation returned HTTP 201. The order used automatic processing with manual capture. Two GETs showed `action_required/waiting_capture` for both the order and payment. The order reported zero paid. The payment omitted paid, confirmed and refunded amounts. |
+| Capture the full amount | HTTP 200. The short response in the test log included the original payment ID and accreditation but omitted the seller, order type and paid total. Two GETs confirmed `processed/accredited` and ARS 2,501.00 paid on both records. The payment omitted `confirmed_amount` and `refunded_amount`. |
+| [Request a partial refund](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-api/refund-order/post) of ARS 501.00 | The test log confirmed one transaction with the captured payment ID and the requested amount. HTTP 422 returned `unprocessable_entity` without a specific cause. A GET found one `failed` refund linked to that transaction for the expected amount. The order and payment still reported `processed/accredited` with the gross paid amounts. |
+
+The authenticated reads matched the order, payment, reference, seller, application, card terms and ARS currency. Neither resource reported an explicit live signal. This verifies a **manual capture** and a **rejected refund attempt**. We could not establish why the processor rejected the refund. Do not infer a refunded balance or permission to retry from the HTTP status or an omitted amount.
+
+Reproduce the decision locally with the [Checkout API example](flows.md#manual-capture-and-partial-refunds). A later GET and the [independent reader](verification.md#optional-checkout-readback) in `api_card_refund_failed` mode confirmed one matching failed attempt and the same gross amounts. This reader sends no writes.
+
 ## Checkout environment diagnostics
 
 **Can `live_mode: true` appear during a test?** We observed it during several Argentine tests. The cause is unconfirmed. A flag alone cannot establish that money moved or that a credential is safe to use. Verify the application and test seller independently.

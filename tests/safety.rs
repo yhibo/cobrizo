@@ -361,6 +361,78 @@ async fn payment_failure_can_leave_an_order_created_without_replaying_the_write(
 }
 
 #[tokio::test]
+async fn refund_422_requires_reconciliation_without_replaying_the_write() {
+    let (client, listener) = common::listener();
+    let client = client
+        .with_options(Options {
+            read_retry: Some(cobrizo::ReadRetry {
+                max_retries: 1,
+                on_retry: Some(std::sync::Arc::new(|_, _| panic!("unexpected 422 retry"))),
+                ..Default::default()
+            }),
+            ..Default::default()
+        })
+        .unwrap();
+    let rejection = (422, r#"{"message":"sensitive-response"}"#.to_owned());
+    let receipt = json!({
+        "id":"ORD1", "status":"processed", "status_detail":"accredited",
+        "transactions":{"refunds":[{
+            "id":"REF1", "transaction_id":"PAY1", "amount":"2.50", "status":"failed"
+        }]}
+    });
+    let server = tokio::spawn(sequence::serve(
+        listener,
+        vec![rejection.clone(), rejection, (200, receipt.to_string())],
+    ));
+    let expected = json!({
+        "transactions":[{"id":"PAY1", "amount":"2.50"}]
+    });
+    let partial = serde_json::from_value(expected.clone()).unwrap();
+    let orders = client.order();
+    let write = orders.refund(&id(), &partial, &key()).await.unwrap_err();
+    let read = orders.get(&id()).await.unwrap_err();
+    for error in [&write, &read] {
+        assert!(matches!(
+            error,
+            Error::Request {
+                kind: Failure::Validation,
+                status: Some(422),
+                ..
+            }
+        ));
+        let rendered = format!("{error:?} {error}");
+        assert!(!rendered.contains("sensitive-response"));
+        assert!(!rendered.contains("one-intent"));
+    }
+    assert!(write.is_indeterminate());
+    assert!(!read.is_indeterminate());
+
+    let order = orders.get(&id()).await.unwrap();
+    assert_eq!(order.id, id());
+    assert_eq!(order.status.as_deref(), Some("processed"));
+    assert_eq!(order.status_detail.as_deref(), Some("accredited"));
+    let refunds = order.transactions.unwrap().refunds.unwrap();
+    assert_eq!(refunds.len(), 1);
+    assert_eq!(refunds[0].id.as_ref().unwrap().as_str(), "REF1");
+    assert_eq!(refunds[0].transaction_id.as_deref(), Some("PAY1"));
+    assert_eq!(refunds[0].amount.as_ref().unwrap().as_str(), "2.50");
+    assert_eq!(refunds[0].status.as_deref(), Some("failed"));
+    let requests = server.await.unwrap();
+    assert_eq!(requests[0].method, "POST");
+    assert_eq!(requests[0].target, "/v1/orders/ORD1/refund");
+    assert_eq!(requests[0].headers["x-idempotency-key"], "one-intent");
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&requests[0].body).unwrap(),
+        expected
+    );
+    for request in &requests[1..] {
+        assert_eq!(request.method, "GET");
+        assert_eq!(request.target, "/v1/orders/ORD1");
+        assert!(!request.headers.contains_key("x-idempotency-key"));
+    }
+}
+
+#[tokio::test]
 async fn every_status_maps_without_server_data() {
     for (status, expected) in [
         (400, Failure::BadRequest),
