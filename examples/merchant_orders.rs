@@ -108,6 +108,64 @@ fn test_order(order: &merchant_order::MerchantOrderResponse) -> bool {
         })
 }
 
+fn hosted_search(preference_id: &Id) -> merchant_order::Search {
+    merchant_order::Search {
+        preference_id: Some(preference_id.as_str().into()),
+        application_id: Some("43".into()),
+        external_reference: Some("hosted-1".into()),
+        site_id: Some("MLA".into()),
+        limit: Some(2),
+        offset: Some(0),
+        ..Default::default()
+    }
+}
+
+// An empty first page only describes this lookup. It cannot authorize
+// another POST, cancellation or fulfillment.
+fn reports_zero_matches(page: &merchant_order::MerchantOrderSearchResultsPage) -> bool {
+    page.total == Some(0)
+        && page.elements.as_ref().is_none_or(Vec::is_empty)
+        && page.next_offset.is_none_or(|offset| offset == 0)
+}
+
+// Search can return a summary. Reject any conflicting identity before
+// following its ID, then require the complete identity on the direct GET.
+fn matching_candidate<'a>(
+    page: &'a merchant_order::MerchantOrderSearchResultsPage,
+    preference_id: &Id,
+    registered_buyer: u64,
+) -> Result<&'a merchant_order::MerchantOrderResponse> {
+    let Some([candidate]) = page.elements.as_deref() else {
+        return Err("missing or ambiguous Merchant Order".into());
+    };
+    if page.total != Some(1)
+        || !test_order(candidate)
+        || candidate.preference_id.as_deref() != Some(preference_id.as_str())
+        || candidate
+            .application_id
+            .as_deref()
+            .is_some_and(|s| s != "43")
+        || candidate.site_id.as_deref().is_some_and(|s| s != "MLA")
+        || candidate
+            .external_reference
+            .as_deref()
+            .is_some_and(|s| s != "hosted-1")
+        || candidate
+            .collector
+            .as_ref()
+            .and_then(|c| c.id)
+            .is_some_and(|id| id != 42)
+        || candidate
+            .payer
+            .as_ref()
+            .and_then(|p| p.id)
+            .is_some_and(|id| id != registered_buyer)
+    {
+        return Err("unexpected Merchant Order search result".into());
+    }
+    Ok(candidate)
+}
+
 async fn reconcile_hosted_sale(
     client: &Client,
     preference_id: &Id,
@@ -117,27 +175,8 @@ async fn reconcile_hosted_sale(
         return Err("expected a registered buyer distinct from the seller".into());
     }
     let orders = client.merchant_order();
-    let page = orders
-        .search(&merchant_order::Search {
-            preference_id: Some(preference_id.as_str().into()),
-            limit: Some(2),
-            ..Default::default()
-        })
-        .await?;
-    let Some([candidate]) = page.elements.as_deref() else {
-        return Err("missing or ambiguous Merchant Order".into());
-    };
-    if page.total != Some(1)
-        || !test_order(candidate)
-        || candidate.preference_id.as_deref() != Some(preference_id.as_str())
-        || candidate
-            .payer
-            .as_ref()
-            .and_then(|p| p.id)
-            .is_some_and(|id| id != registered_buyer)
-    {
-        return Err("unexpected Merchant Order search result".into());
-    }
+    let page = orders.search(&hosted_search(preference_id)).await?;
+    let candidate = matching_candidate(&page, preference_id, registered_buyer)?;
     let order = orders.get(&candidate.id).await?;
     let Some([leg]) = order.payments.as_deref() else {
         return Err("this example requires one payment".into());
@@ -241,11 +280,20 @@ async fn main() -> Result {
     // The shop already knows this buyer's Mercado Pago ID before checkout.
     let registered_buyer = 44;
     let preference_id = recover_preference(&client).await?;
+    let before = client
+        .merchant_order()
+        .search(&hosted_search(&preference_id))
+        .await?;
+    if !reports_zero_matches(&before) {
+        return Err("unexpected Merchant Orders page before checkout".into());
+    }
+    // The simulator advances to a later payment event. A real shop would
+    // wait for a verified notification or a scheduled reconciliation.
     reconcile_hosted_sale(&client, &preference_id, registered_buyer).await?;
     separate_merchant_order(&client).await?;
     server.await??;
     println!(
-        "Recovered a local preference, reconciled one payment and updated a separate unpaid Merchant Order."
+        "Recovered a local preference, observed zero matches, reconciled a later payment and updated a separate unpaid Merchant Order."
     );
     Ok(())
 }
@@ -253,6 +301,18 @@ async fn main() -> Result {
 #[test]
 fn reconcile_a_registered_buyer_and_update_a_separate_unpaid_order() -> Result {
     main()
+}
+
+#[test]
+fn zero_matches_requires_an_explicit_count_and_no_conflicts() {
+    use serde_json::json;
+    let check = |json| reports_zero_matches(&serde_json::from_value(json).unwrap());
+    assert!(check(json!({"total":0,"elements":null,"next_offset":0})));
+    assert!(check(json!({"total":0,"elements":[]})));
+    assert!(!check(json!({"elements":null})));
+    assert!(!check(json!({"total":1,"elements":[]})));
+    assert!(!check(json!({"total":0,"elements":[{"id":501}]})));
+    assert!(!check(json!({"total":0,"elements":null,"next_offset":2})));
 }
 
 #[test]
@@ -269,4 +329,32 @@ fn a_test_merchant_order_must_not_mask_a_conflicting_payment() {
         assert!(!check(conflict));
     }
     assert!(!check(serde_json::json!({"id":1,"live_mode":false})));
+}
+
+#[test]
+fn only_one_consistent_candidate_can_supply_an_order_id() {
+    use serde_json::json;
+    let id = "PREF1".parse().unwrap();
+    let accepts = |json| {
+        let page = serde_json::from_value(json).unwrap();
+        matching_candidate(&page, &id, 44).is_ok()
+    };
+    let row = json!({"id":501,"is_test":true,"preference_id":"PREF1","application_id":"43",
+        "site_id":"MLA","external_reference":"hosted-1","collector":{"id":42},"payer":{"id":44}});
+    assert!(accepts(json!({"total":1,"elements":[row]})));
+    assert!(!accepts(json!({"total":0,"elements":null})));
+    assert!(!accepts(json!({"total":2,"elements":[row]})));
+    assert!(!accepts(json!({"total":1,"elements":[row,row]})));
+    for (key, other) in [
+        ("preference_id", json!("PREF2")),
+        ("application_id", json!("99")),
+        ("site_id", json!("MLB")),
+        ("external_reference", json!("hosted-2")),
+        ("collector", json!({"id":99})),
+        ("payer", json!({"id":99})),
+    ] {
+        let mut conflict = row.clone();
+        conflict[key] = other;
+        assert!(!accepts(json!({"total":1,"elements":[conflict]})), "{key}");
+    }
 }

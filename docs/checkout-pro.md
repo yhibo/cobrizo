@@ -29,7 +29,11 @@ The example checks the JSON for two notebooks at ARS 1,250.50 each. It sends a P
 
 ### Reconcile a registered buyer
 
-Run `cargo run --locked --example merchant_orders` for a separate [local sale](../examples/merchant_orders.rs). The merchant already knows the registered buyer's Mercado Pago ID. The example checks `payer.id` on both the Merchant Order and the payment against that saved ID. Two receipts can agree with one another and still belong to someone else. The [fulfillment test](../tests/hosted_checkout.rs) covers this case as well as missing buyer data and conflicting refunds.
+Run `cargo run --locked --example merchant_orders` for a separate [local sale](../examples/merchant_orders.rs). The merchant already knows the registered buyer's Mercado Pago ID.
+
+1. Before payment, search by preference ID, application, site and sale reference. To report zero matches, require `total: 0`, no rows and no indication of another page. This describes only that lookup. Never repeat creation or release goods on that basis.
+2. On a verified notification or scheduled reconciliation, search again with the same filters. Reject ambiguous or conflicting results before looking up an order by ID.
+3. Check `payer.id` on both the Merchant Order and the payment against the saved ID. Two receipts can agree with one another and still belong to someone else. The [fulfillment test](../tests/hosted_checkout.rs) covers this case as well as missing buyer data and conflicting refunds.
 
 Apply this requirement only when the sale is tied to a known account. A guest payment may lack a buyer ID. Keep the [hosted checkout result](argentina-tests.md#hosted-checkout-from-a-preference) separate from the local simulation.
 

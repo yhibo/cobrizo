@@ -4,6 +4,10 @@ use cobrizo::Error;
 use serde_json::json;
 
 pub(super) fn steps() -> Result<Vec<Step>, Error> {
+    let search = concat!(
+        "/merchant_orders/search?application_id=43&external_reference=hosted-1",
+        "&limit=2&offset=0&preference_id=PREF1&site_id=MLA"
+    );
     let cart = json!({"external_reference":"hosted-1","items":[
         {"id":"A5","title":"Notebook","quantity":2,"currency_id":"ARS","unit_price":600}
     ]});
@@ -40,8 +44,9 @@ pub(super) fn steps() -> Result<Vec<Step>, Error> {
             json!({"additional_info":"Gift wrap"}),
             wrapped,
         ),
+        Step::get(search, json!({"total":0,"elements":null,"next_offset":0})),
         Step::get(
-            "/merchant_orders/search?limit=2&offset=0&preference_id=PREF1",
+            search,
             json!({"total":1,"elements":[{"id":501,"is_test":true,"preference_id":"PREF1"}]}),
         ),
         Step::get(

@@ -48,7 +48,7 @@ Replace `qr_cart` with any name below. The merchant displays the ticket. The [bu
 | [`checkout_api`](examples/checkout_api.rs) | Verify Visa approval, recover a decline after HTTP 402, edit transactions, capture and refund, including one split recipient. |
 | [`vouchers`](examples/vouchers.rs) | Check unpaid Rapipago and Pago Fácil vouchers, then cancel Pago Fácil. |
 | [`checkout_mode`](examples/checkout_mode.rs) | Detect conflicting `live_mode` signals before proceeding. |
-| [`merchant_orders`](examples/merchant_orders.rs) | Recover a preference and match the merchant order and payment to the expected registered buyer. |
+| [`merchant_orders`](examples/merchant_orders.rs) | Recover a preference, handle zero search results and match a later order and payment to the registered buyer. |
 | [`payment`](examples/payment.rs) | Inspect exact payment and partial refund serialization. |
 | [`payments`](examples/payments.rs) | Authorize, search, capture, cancel and refund through Payments. |
 | [`catalog`](examples/catalog.rs) | Check seller, documents, methods, installment quotes and a read retry. |

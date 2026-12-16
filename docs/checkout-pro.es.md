@@ -27,6 +27,16 @@ Si la prueba sale bien, vas a ver `Verified a local Checkout Pro preference in A
 
 El ejemplo comprueba el JSON de dos cuadernos de ARS 1.250,50 cada uno. Envía un POST y un GET a un [simulador HTTP local](../examples/support/server.rs) y compara el ID, la referencia de la venta y los artículos. No necesitás cuenta ni credenciales. El ejemplo no se conecta a Mercado Pago ni prueba un pago del comprador.
 
+### Conciliá una venta con un comprador registrado
+
+Ejecutá `cargo run --locked --example merchant_orders` para seguir [otra venta local](../examples/merchant_orders.rs). El comercio ya conoce el ID del comprador en Mercado Pago.
+
+1. Antes del pago, buscá por ID de preferencia, aplicación, sitio y referencia de venta. Para informar cero coincidencias, exigí `total: 0`, ninguna fila y ningún indicio de otra página. Esto solo describe la consulta de ese momento. No repitas el alta ni entregues el pedido por ese resultado.
+2. Cuando llegue una notificación verificada o toque conciliar, repetí la búsqueda con los mismos filtros. Descartá resultados ambiguos o contradictorios antes de consultar la orden por ID.
+3. Compará `payer.id` tanto en la orden comercial como en el pago con el ID guardado. Los dos comprobantes podrían coincidir entre sí y ser de otra persona. La [prueba de entrega](../tests/hosted_checkout.rs) cubre ese caso, la falta de datos del comprador y los reembolsos contradictorios.
+
+Aplicá este control de identidad solo si la venta está vinculada a una cuenta conocida. En un pago como invitado puede faltar el ID. Consultá por separado el [resultado de la prueba externa](argentina-tests.md#hosted-checkout-from-a-preference).
+
 ## Armá la solicitud en el servidor
 
 Usá los precios de tu catálogo. Antes de enviar la solicitud, verificá el ID del artículo, el título, la cantidad positiva, la moneda y el precio. Los [modelos de Rust](../src/preference/models.rs) permiten omitir campos, así que serializar el JSON por sí solo no garantiza que se cumplan las reglas del producto.

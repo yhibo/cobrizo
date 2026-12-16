@@ -48,7 +48,7 @@ Reemplazá `qr_cart` por cualquier nombre de la tabla. El ticket lo muestra el c
 | [`checkout_api`](examples/checkout_api.rs) | Verificá una aprobación de Visa, conciliá un rechazo tras un HTTP 402, editá transacciones, capturá y devolvé incluso a un receptor del pago dividido. |
 | [`vouchers`](examples/vouchers.rs) | Verificá cupones impagos de Rapipago y Pago Fácil. Cancelá el de Pago Fácil. |
 | [`checkout_mode`](examples/checkout_mode.rs) | Detectá señales contradictorias de `live_mode` antes de avanzar. |
-| [`merchant_orders`](examples/merchant_orders.rs) | Recuperá una preferencia y verificá que la orden comercial y el pago correspondan al comprador registrado esperado. |
+| [`merchant_orders`](examples/merchant_orders.rs) | Recuperá una preferencia, manejá una búsqueda sin resultados y verificá que la orden y el pago posteriores correspondan al comprador registrado. |
 | [`payment`](examples/payment.rs) | Revisá cómo se serializan un pago y una devolución parcial. |
 | [`payments`](examples/payments.rs) | Autorizá, buscá, capturá, cancelá y devolvé con Payments. |
 | [`catalog`](examples/catalog.rs) | Consultá vendedor, documentos, medios y cuotas. Probá un reintento de lectura. |
