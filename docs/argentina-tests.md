@@ -496,7 +496,23 @@ In a separate run on December 15, 2026, we checked **Prueba** for Checkout Pro v
 4. The selector displayed **Productos** and ARS 2,501. It did not list the notebook title on that screen. The cash option showed Rapipago and Pago Fácil. We did not issue a voucher. The card form recognized the test Visa and retained the `APRO` test data. We stopped before submitting the card.
 5. We repeated the seller lookup, preference GET, preference search and Merchant Orders search after opening checkout and again after inspecting the payment forms. All four returned HTTP 200 in both rounds. The cart still matched. The scoped Merchant Orders total remained zero.
 
-This verifies the redirect and payment selection screen. It does not establish buyer authentication, payment approval or why search reported a live flag before checkout. The [registered buyer example](../examples/merchant_orders.rs) demonstrates the remaining identity checks on loopback.
+**December 16, 2026.** In the same test application, GET and search by reference again matched the December 15 cart. GET still supplied no boolean for `live_mode`, while search reported `true`. The scoped Merchant Orders search again reported zero matches.
+
+In Chrome Incognito, the sign-in form rejected the Argentine test buyer's numeric user ID and accepted the full username. Entering the password opened the buyer's home page. We checked the original preference and redirect again and opened the same cart in the signed-in window. Checkout recognized the test buyer and initially selected wallet funds. We chose **Nueva tarjeta** instead. The form recognized the test Visa and the `APRO` cardholder name. A subsequent lookup still reported zero Merchant Orders. This verifies access to the signed-in checkout. It does not confirm payment or explain the environment flag. The [registered buyer example](../examples/merchant_orders.rs) checks buyer identity on synthetic receipts.
+
+### Catalog and empty searches in the Preferences application
+
+On December 16, 2026, we ran [two catalog checks](../tests/sandbox/catalog.rs) in the same Argentine test application. These read-only checks used no card data and did not create a preference or a payment.
+
+- `isolated_credit_offer_readback` passed. It matched the test seller, found DNI and an active Visa credit entry, and verified one credit quote with both a single payment of ARS 1,000.00 and an eligible multi-installment plan.
+- `isolated_catalog_readback` reported `payment type absent or different from credit card` before requesting a quote. This check requires **every** Visa entry to report `credit_card`. The result does not distinguish an absent type from another type.
+
+For both searches we used one new synthetic reference unrelated to the December 15 cart, with `limit=2` and `offset=0`. Both returned HTTP 200.
+
+| Search | Additional filter | Empty result |
+|---|---|---|
+| Preferences | Site `MLA` | `elements: []`, top-level `total: 0`, no decoded `paging` object |
+| Payments | Five-minute `date_created` window | `results: []`, `paging.total: 0` |
 
 ## Merchant Orders search
 
